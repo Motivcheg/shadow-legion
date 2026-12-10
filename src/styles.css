@@ -29,3 +29,10 @@ h2{color:var(--gold);font-size:19px;margin:14px 0 8px}
 .xpbar{height:8px;background:#241d3d;border-radius:4px;overflow:hidden;margin-top:4px}
 .xpbar i{display:block;height:100%;background:var(--gold)}
 .chip{display:inline-block;background:#241d3d;border:1px solid #3a2f55;border-radius:12px;padding:2px 10px;font-size:12px;color:var(--dim);margin:2px 4px 2px 0}
+#world-wrap{position:relative}
+#world-canvas{width:100%;border-radius:10px;border:1px solid #2b2342;background:#0a0812}
+#world-canvas canvas{display:block;margin:0 auto}
+#world-prompt{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;background:rgba(13,11,20,.92);border:1px solid var(--gold);border-radius:8px;padding:6px 12px;font-size:13px;color:var(--txt);display:none;z-index:6;white-space:nowrap}
+#world-dialog{position:absolute;left:8px;right:8px;bottom:8px;background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:10px 12px;display:none;z-index:7}
+#world-dialog b{color:var(--gold)}
+#world-dialog p{font-size:14px;margin:6px 0 8px;line-height:1.5}

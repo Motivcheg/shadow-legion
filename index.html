@@ -23,6 +23,7 @@
   <p class="muted" id="hud-xptxt" style="margin:4px 0 10px"></p>
   <button class="btn gold" data-action="openCampaign">Кампания</button>
   <button class="btn" data-action="openArena">Арена</button>
+  <button class="btn" data-action="openWorld">Мир</button>
   <button class="btn" data-action="openSquad">Отряд</button>
   <button class="btn" data-action="openRecruit">Наёмники</button>
   <button class="btn" data-action="openForge">Кузница</button>
@@ -52,6 +53,20 @@
 <div id="screen-arena" class="screen">
   <div class="topnav"><button class="backbtn" data-action="hub">‹ В лагерь</button><b>Арена</b><span></span></div>
   <div id="arena-body"></div>
+</div>
+
+<div id="screen-world" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="worldLeave">‹ В лагерь</button><b id="hud-area">Тенистая Пустошь</b><span></span></div>
+  <div id="world-wrap">
+    <div id="world-canvas"></div>
+    <div id="world-prompt"></div>
+    <div id="world-dialog">
+      <b id="wd-name"></b>
+      <p id="wd-text"></p>
+      <button class="btn small" data-action="npcClose">Дальше</button>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:6px">WASD / стрелки / палец — движение. E или тап по NPC — разговор.</p>
 </div>
 
 <div id="screen-battle" class="screen">

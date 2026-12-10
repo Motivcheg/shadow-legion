@@ -3,6 +3,7 @@ import { show, el } from './ui/router';
 import { renderTitle, hub, bootFromSave, openSquad, openRecruit, openForge, openCampaign, openArena,
   pickClass, hardReset, assignMerc, removeMerc, recruit, upGearAction, startCampaign, startArena } from './ui/menus';
 import { toggleSpeed, retreat, battleFinish, retryBattle } from './ui/battle';
+import { openWorld, worldLeave, npcClose } from './ui/worldui';
 
 type Args = { arg1?: string; arg2?: string };
 const actions: Record<string, (args: Args) => void> = {
@@ -12,6 +13,9 @@ const actions: Record<string, (args: Args) => void> = {
   openForge: () => openForge(),
   openCampaign: () => openCampaign(),
   openArena: () => openArena(),
+  openWorld: () => openWorld(),
+  worldLeave: () => worldLeave(),
+  npcClose: () => npcClose(),
   pickClass: (a) => { if (a.arg1) pickClass(a.arg1); },
   hardReset: () => hardReset(),
   assignMerc: (a) => { if (a.arg1) assignMerc(a.arg1); },
