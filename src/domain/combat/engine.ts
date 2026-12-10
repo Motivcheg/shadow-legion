@@ -1,0 +1,237 @@
+import type { SkillDef } from '../../data/types';
+import type { Stats } from '../character/stats';
+
+export type Side = 'L' | 'R';
+
+export interface CombatUnit {
+  id: string;
+  name: string;
+  side: Side;
+  color: string;
+  maxHp: number;
+  hp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  skill: SkillDef;
+  rage: number;
+  shield: number;
+  alive: boolean;
+  x: number;
+  y: number;
+  w: number;
+  isBoss: boolean;
+  atkT: number;
+  hitFlash: number;
+}
+
+export type CombatEvent =
+  | { type: 'damage'; unit: CombatUnit; amount: number }
+  | { type: 'heal'; unit: CombatUnit; amount: number }
+  | { type: 'shield'; unit: CombatUnit; amount: number }
+  | { type: 'skill'; unit: CombatUnit; skill: string }
+  | { type: 'death'; unit: CombatUnit }
+  | { type: 'end'; winner: Side };
+
+export interface UnitSpec {
+  id: string;
+  name: string;
+  side: Side;
+  stats: Stats;
+  x: number;
+  y: number;
+  w: number;
+  isBoss?: boolean;
+}
+
+export type Rng = () => number;
+
+export function mulberry32(seed: number): Rng {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function damage(att: Stats, dfn: Stats, mult: number, rng: Rng): number {
+  const red = dfn.def / (dfn.def + 250);
+  let dmg = att.atk * mult * (0.9 + rng() * 0.2) * (1 - red);
+  if (rng() < 0.1) dmg *= 1.6;
+  return Math.max(1, Math.round(dmg));
+}
+
+function toStats(u: CombatUnit): Stats {
+  return { name: u.name, cls: '', hp: u.maxHp, atk: u.atk, def: u.def, spd: u.spd, color: u.color, skill: u.skill };
+}
+
+export class Battle {
+  readonly units: CombatUnit[];
+  events: CombatEvent[] = [];
+  private rng: Rng;
+  private clock = 0;
+  private endWinner: Side | null = null;
+
+  constructor(allies: UnitSpec[], enemies: UnitSpec[], seed = 1) {
+    this.rng = mulberry32(seed);
+    this.units = [...allies, ...enemies].map((spec) => ({
+      id: spec.id,
+      name: spec.name,
+      side: spec.side,
+      color: spec.stats.color,
+      maxHp: spec.stats.hp,
+      hp: spec.stats.hp,
+      atk: spec.stats.atk,
+      def: spec.stats.def,
+      spd: spec.stats.spd,
+      skill: spec.stats.skill,
+      rage: 0,
+      shield: 0,
+      alive: true,
+      x: spec.x,
+      y: spec.y,
+      w: spec.w,
+      isBoss: !!spec.isBoss,
+      atkT: 0.4 + this.rng() * 0.6,
+      hitFlash: 0,
+    }));
+  }
+
+  side(side: Side): CombatUnit[] {
+    return this.units.filter((u) => u.side === side);
+  }
+
+  get over(): boolean { return this.endWinner !== null; }
+  get winner(): Side | null { return this.endWinner; }
+  get time(): number { return this.clock; }
+
+  takeEvents(): CombatEvent[] {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  frontOf(list: CombatUnit[]): CombatUnit | null {
+    let best: CombatUnit | null = null;
+    for (const u of list) {
+      if (!u.alive) continue;
+      if (!best) best = u;
+      else if (u.side === 'R' && u.x < best.x) best = u;
+      else if (u.side === 'L' && u.x > best.x) best = u;
+    }
+    return best;
+  }
+
+  private applyDamage(u: CombatUnit, dmg: number): void {
+    let rest = dmg;
+    if (u.shield > 0) {
+      const absorbed = Math.min(u.shield, rest);
+      u.shield -= absorbed;
+      rest -= absorbed;
+    }
+    u.hp -= rest;
+    u.rage = Math.min(100, u.rage + 6);
+    if (u.hp <= 0) {
+      u.hp = 0;
+      u.alive = false;
+      this.events.push({ type: 'death', unit: u });
+    }
+    this.events.push({ type: 'damage', unit: u, amount: dmg });
+  }
+
+  private doAttack(att: CombatUnit, target: CombatUnit, mult: number): void {
+    const dmg = damage(toStats(att), toStats(target), mult, this.rng);
+    this.applyDamage(target, dmg);
+    att.rage = Math.min(100, att.rage + 12);
+    target.hitFlash = 1;
+  }
+
+  private healAllies(u: CombatUnit, friends: CombatUnit[], mult: number): void {
+    for (const a of friends) {
+      if (!a.alive) continue;
+      const heal = Math.round(u.atk * mult);
+      a.hp = Math.min(a.maxHp, a.hp + heal);
+      this.events.push({ type: 'heal', unit: a, amount: heal });
+    }
+  }
+
+  private shieldAllies(friends: CombatUnit[], mult: number): void {
+    for (const a of friends) {
+      if (!a.alive) continue;
+      const amount = Math.round(a.maxHp * mult);
+      a.shield = amount;
+      this.events.push({ type: 'shield', unit: a, amount });
+    }
+  }
+
+  private castSkill(u: CombatUnit, foes: CombatUnit[], friends: CombatUnit[]): void {
+    const sk = u.skill;
+    const aliveFoes = foes.filter((f) => f.alive);
+    switch (sk.kind) {
+      case 'heal':
+        this.healAllies(u, friends, sk.mult);
+        break;
+      case 'shield':
+        this.shieldAllies(friends, sk.mult);
+        break;
+      case 'aoe':
+        for (const f of foes) if (f.alive) this.doAttack(u, f, sk.mult);
+        break;
+      case 'multi': {
+        for (let i = 0; i < (sk.hits ?? 3) && aliveFoes.length; i++) {
+          const f = aliveFoes[Math.floor(this.rng() * aliveFoes.length)];
+          if (f && f.alive) this.doAttack(u, f, sk.mult);
+        }
+        break;
+      }
+      case 'weakest': {
+        let t: CombatUnit | null = null;
+        for (const f of aliveFoes) if (!t || f.hp <= t.hp) t = f;
+        if (t) this.doAttack(u, t, sk.mult);
+        break;
+      }
+      default: {
+        const t = this.frontOf(foes);
+        if (t) this.doAttack(u, t, sk.mult);
+        break;
+      }
+    }
+    this.events.push({ type: 'skill', unit: u, skill: sk.name });
+  }
+
+  private finish(winner: Side): void {
+    this.endWinner = winner;
+    this.events.push({ type: 'end', winner });
+  }
+
+  step(dt: number): void {
+    if (this.over) return;
+    this.clock += dt;
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      u.atkT -= dt;
+      if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 3);
+      if (u.atkT > 0) continue;
+      u.atkT = 1 / u.spd;
+      const foes = this.side(u.side === 'L' ? 'R' : 'L');
+      const friends = this.side(u.side);
+      if (!foes.some((f) => f.alive)) continue;
+      if (u.rage >= 100) {
+        u.rage = 0;
+        this.castSkill(u, foes, friends);
+      } else {
+        let t: CombatUnit | null = null;
+        if (u.skill.kind === 'weakest') {
+          for (const f of foes) if (f.alive && (!t || f.hp <= t.hp)) t = f;
+        } else {
+          t = this.frontOf(foes);
+        }
+        if (t) this.doAttack(u, t, 1);
+      }
+    }
+    if (!this.side('L').some((u) => u.alive)) this.finish('R');
+    else if (!this.side('R').some((u) => u.alive)) this.finish('L');
+  }
+}

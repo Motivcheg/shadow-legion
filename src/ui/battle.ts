@@ -1,0 +1,195 @@
+import { getGame, statsOf } from '../app/state';
+import type { Battle, CombatEvent, UnitSpec } from '../domain/combat/engine';
+import { Battle as BattleClass } from '../domain/combat/engine';
+import { hub } from './menus';
+import { spendCampaignRewards } from './menus';
+import { el, show } from './router';
+
+interface BattleConfig {
+  title: string;
+  enemies: { name: string; hp: number; atk: number; def: number; spd: number; color: string;
+    skill: { name: string; kind: string; mult: number; hits?: number }; isBoss: boolean }[];
+  reward: { gold: number; xp: number };
+  onComplete(win: boolean): void;
+}
+
+let battle: Battle | null = null;
+let cfg: BattleConfig | null = null;
+let speed = 1;
+let floaties: { x: number; y: number; vy: number; t: number; text: string; color: string }[] = [];
+let effects: { x: number; y: number; r: number; t: number; color: string }[] = [];
+let raf = 0;
+
+const cv = () => el<HTMLCanvasElement>('cv');
+const ctx = () => cv().getContext('2d') as CanvasRenderingContext2D;
+
+function unitSpecFromStats(id: string, idx: number): UnitSpec {
+  const st = statsOf(id);
+  return { id, name: st.name, side: 'L', stats: st, x: 130, y: 100 + idx * 80, w: 24 };
+}
+
+function enemySpec(idx: number): UnitSpec {
+  if (!cfg) throw new Error('Конфигурация боя не задана');
+  const e = cfg.enemies[idx];
+  return {
+    id: 'enemy_' + idx, name: e.name, side: 'R',
+    stats: { name: e.name, cls: 'enemy', hp: e.hp, atk: e.atk, def: e.def, spd: e.spd, color: e.color, skill: { ...e.skill } as never },
+    x: 770, y: 100 + idx * 80, w: e.isBoss ? 32 : 24, isBoss: e.isBoss,
+  };
+}
+
+export function startBattle(config: BattleConfig): void {
+  cfg = config;
+  const s = getGame();
+  const allyIds = ['hero_' + s.cls, ...s.mercs.filter((m): m is string => !!m)];
+  const seed = Math.floor((Date.now() % 2147483647) || 1);
+  battle = new BattleClass(allyIds.map(unitSpecFromStats), config.enemies.map((_, i) => enemySpec(i)), seed);
+  el('battle-title').textContent = config.title;
+  el('log').innerHTML = '';
+  el('battle-overlay').style.display = 'none';
+  el('btn-speed').textContent = 'x1';
+  show('screen-battle');
+  loop();
+}
+
+export function toggleSpeed(): void {
+  if (!battle) return;
+  speed = speed === 1 ? 2 : speed === 2 ? 3 : 1;
+  el('btn-speed').textContent = 'x' + speed;
+}
+
+export function retreat(): void {
+  if (!battle || battle.over) return;
+  finishBattle(false);
+}
+
+function finishBattle(win: boolean): void {
+  if (!cfg) return;
+  if (win) spendCampaignRewards(cfg.reward.gold, cfg.reward.xp);
+  cfg.onComplete(win);
+  const ov = el('battle-overlay');
+  ov.innerHTML = `<h2 style="color:${win ? 'var(--gold)' : '#ff8080'}">${win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}</h2>
+    ${win ? `<p class="muted">+${cfg.reward.gold} золота · +${cfg.reward.xp} опыта</p>` : '<p class="muted">Отряд разбит. Стройте состав и качайте снаряжение.</p>'}
+    <button class="btn gold" style="max-width:240px" data-action="battleFinish">Продолжить</button>
+    ${win ? '' : '<button class="btn" style="max-width:240px" data-action="retryBattle">Ещё раз</button>'}`;
+  ov.style.display = 'flex';
+}
+
+export function battleFinish(): void { battle = null; cfg = null; hub(); }
+export function retryBattle(): void {
+  if (!cfg) { battleFinish(); return; }
+  const copy = { ...cfg, enemies: cfg.enemies.map((e) => ({ ...e, skill: { ...e.skill } })), reward: { ...cfg.reward } };
+  battle = null;
+  startBattle(copy);
+}
+
+function loop(): void {
+  if (!battle) return;
+  let last = performance.now();
+  const tick = (now: number) => {
+    if (!battle) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!battle.over) {
+      const sdt = dt * speed;
+      battle.step(sdt);
+      for (const ev of battle.takeEvents()) handleEvent(ev);
+      for (const f of floaties) { f.t -= sdt * 0.9; f.y += f.vy * sdt; }
+      floaties = floaties.filter((f) => f.t > 0);
+      for (const e of effects) { e.t -= sdt; e.r += sdt * 260; }
+      effects = effects.filter((e) => e.t > 0);
+      if (battle.over) finishBattle(battle.winner === 'L');
+    }
+    draw();
+    raf = requestAnimationFrame(tick);
+  };
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(tick);
+}
+
+function handleEvent(ev: CombatEvent): void {
+  if (ev.type === 'damage') addFloaty(ev.unit, '-' + ev.amount, '#ff8080');
+  else if (ev.type === 'heal') addFloaty(ev.unit, '+' + ev.amount, '#7fe08f');
+  else if (ev.type === 'shield') addFloaty(ev.unit, 'щит', '#9fc8ff');
+  else if (ev.type === 'death') log('› ' + ev.unit.name + ' пал!');
+  else if (ev.type === 'skill') { addEffect(ev.unit); log('› ' + ev.unit.name + ' применяет «' + ev.skill + '»'); }
+}
+
+function log(t: string): void {
+  const l = el('log');
+  l.innerHTML = t + '<br>' + l.innerHTML;
+  const parts = l.innerHTML.split('<br>');
+  if (parts.length > 4) l.innerHTML = parts.slice(0, 4).join('<br>');
+}
+
+function addFloaty(u: { x: number; y: number }, text: string, color: string): void {
+  floaties.push({ x: u.x, y: u.y - 70, vy: -40, t: 1, text, color });
+}
+function addEffect(u: { x: number; y: number; color: string }): void {
+  effects.push({ x: u.x, y: u.y - 30, r: 6, t: 0.5, color: u.color });
+}
+
+function draw(): void {
+  if (!battle) return;
+  const c = ctx();
+  c.clearRect(0, 0, cv().width, cv().height);
+  const g = c.createLinearGradient(0, 0, 0, cv().height);
+  g.addColorStop(0, '#151022'); g.addColorStop(1, '#0a0812');
+  c.fillStyle = g; c.fillRect(0, 0, cv().width, cv().height);
+  c.fillStyle = 'rgba(212,169,78,.08)';
+  c.fillRect(0, cv().height - 70, cv().width, 70);
+  c.fillStyle = 'rgba(255,255,255,.05)';
+  c.fillRect(0, cv().height - 70, cv().width, 2);
+  for (const u of battle.units) if (u.alive) drawUnit(c, u);
+  for (const e of effects) {
+    c.strokeStyle = e.color; c.globalAlpha = Math.max(0, e.t * 2); c.lineWidth = 3;
+    c.beginPath(); c.arc(e.x, e.y, e.r, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1;
+  }
+  for (const f of floaties) {
+    c.globalAlpha = Math.min(1, f.t * 1.5);
+    c.fillStyle = f.color; c.font = 'bold 20px Arial'; c.textAlign = 'center';
+    c.fillText(f.text, f.x, f.y);
+    c.globalAlpha = 1;
+  }
+}
+
+function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function drawUnit(c: CanvasRenderingContext2D, u: { x: number; y: number; color: string; hp: number; maxHp: number; rage: number; shield: number; isBoss: boolean; hitFlash: number; name: string }): void {
+  const s = u.isBoss ? 1.35 : 1;
+  const w = 36 * s, h = 46 * s;
+  c.save();
+  c.translate(u.x, u.y);
+  if (u.hitFlash > 0) { c.shadowColor = '#ff5050'; c.shadowBlur = 18; }
+  c.fillStyle = u.color;
+  roundRect(c, -w / 2, -h, w, h, 8 * s); c.fill();
+  c.fillStyle = '#f0e6d2';
+  c.beginPath(); c.arc(0, -h - 8 * s, 10 * s, 0, Math.PI * 2); c.fill();
+  c.shadowBlur = 0;
+  c.fillStyle = '#0d0b14'; c.font = 'bold ' + (9 * s) + 'px Arial'; c.textAlign = 'center';
+  c.fillText(u.name.slice(0, 1).toUpperCase(), 0, -h - 4 * s);
+  c.fillStyle = u.color; c.font = '11px Arial'; c.textAlign = 'center';
+  c.fillText(u.name, 0, 14);
+  const bw = 54 * s;
+  c.fillStyle = '#3a1a1a'; roundRect(c, -bw / 2, -h - 26 * s, bw, 6, 3); c.fill();
+  c.fillStyle = '#4fc46a';
+  roundRect(c, -bw / 2, -h - 26 * s, bw * Math.max(0, u.hp / u.maxHp), 6, 3); c.fill();
+  c.fillStyle = '#241d3d'; roundRect(c, -bw / 2, -h - 18 * s, bw, 4, 2); c.fill();
+  c.fillStyle = '#e8c040';
+  roundRect(c, -bw / 2, -h - 18 * s, bw * (u.rage / 100), 4, 2); c.fill();
+  if (u.shield > 0) {
+    c.strokeStyle = '#9fc8ff'; c.lineWidth = 2;
+    roundRect(c, -w / 2 - 3, -h - 3, w + 6, h + 6, 10); c.stroke();
+  }
+  c.restore();
+}
+
+void getGame;
