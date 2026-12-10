@@ -1,3 +1,1 @@
 # Shadow Legion
-
-Initial commit.
