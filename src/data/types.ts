@@ -18,4 +18,6 @@ export interface UnitDef {
   spd: number;
   color: string;
   skill: SkillDef;
+  skill2?: SkillDef;
+  passive?: { name: string; txt: string };
 }

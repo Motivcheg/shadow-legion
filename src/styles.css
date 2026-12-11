@@ -36,3 +36,6 @@ h2{color:var(--gold);font-size:19px;margin:14px 0 8px}
 #world-dialog{position:absolute;left:8px;right:8px;bottom:8px;background:var(--panel);border:1px solid var(--gold);border-radius:10px;padding:10px 12px;display:none;z-index:7}
 #world-dialog b{color:var(--gold)}
 #world-dialog p{font-size:14px;margin:6px 0 8px;line-height:1.5}
+.portrait{width:56px;height:56px;border-radius:50%;border:2px solid var(--gold);box-shadow:0 0 12px rgba(0,0,0,.6);flex-shrink:0}
+.skill{border-top:1px solid #2b2342;padding:8px 0 2px}
+.skill b{color:var(--txt)}

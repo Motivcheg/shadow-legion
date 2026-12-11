@@ -14,6 +14,8 @@ export interface CombatUnit {
   def: number;
   spd: number;
   skill: SkillDef;
+  skill2?: SkillDef;
+  s2cd: number;
   rage: number;
   shield: number;
   alive: boolean;
@@ -38,6 +40,7 @@ export interface UnitSpec {
   name: string;
   side: Side;
   stats: Stats;
+  skill2?: SkillDef;
   x: number;
   y: number;
   w: number;
@@ -87,6 +90,8 @@ export class Battle {
       def: spec.stats.def,
       spd: spec.stats.spd,
       skill: spec.stats.skill,
+      skill2: spec.skill2,
+      s2cd: 0,
       rage: 0,
       shield: 0,
       alive: true,
@@ -166,8 +171,7 @@ export class Battle {
     }
   }
 
-  private castSkill(u: CombatUnit, foes: CombatUnit[], friends: CombatUnit[]): void {
-    const sk = u.skill;
+  private castSkill(u: CombatUnit, foes: CombatUnit[], friends: CombatUnit[], sk: SkillDef): void {
     const aliveFoes = foes.filter((f) => f.alive);
     switch (sk.kind) {
       case 'heal':
@@ -215,12 +219,17 @@ export class Battle {
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 3);
       if (u.atkT > 0) continue;
       u.atkT = 1 / u.spd;
+      if (u.s2cd > 0) u.s2cd--;
       const foes = this.side(u.side === 'L' ? 'R' : 'L');
       const friends = this.side(u.side);
       if (!foes.some((f) => f.alive)) continue;
       if (u.rage >= 100) {
         u.rage = 0;
-        this.castSkill(u, foes, friends);
+        this.castSkill(u, foes, friends, u.skill);
+      } else if (u.skill2 && u.s2cd <= 0 && u.rage >= 60) {
+        u.rage -= 60;
+        u.s2cd = 4;
+        this.castSkill(u, foes, friends, u.skill2);
       } else {
         let t: CombatUnit | null = null;
         if (u.skill.kind === 'weakest') {

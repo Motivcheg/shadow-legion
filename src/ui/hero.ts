@@ -1,0 +1,59 @@
+// Экран персонажа: статы, снаряжение, классовые навыки. Только отображение:
+// все расчёты — в domain/app, данные — в data.
+
+import { show, el } from './router';
+import { getGame, statsOf, powerOf, needXp, gearOf } from '../app/state';
+import { HEROES } from '../data/heroes';
+import { upgradeCost } from '../domain/character/stats';
+
+function statRow(label: string, value: string | number): string {
+  return `<div class="row"><span class="muted">${label}</span><b>${value}</b></div>`;
+}
+
+export function openHero(): void {
+  show('screen-hero');
+  const s = getGame();
+  const def = HEROES[s.cls];
+  const id = 'hero_' + s.cls;
+  const st = statsOf(id);
+  const g = gearOf(id);
+  const need = needXp();
+  const pct = Math.min(100, Math.round((s.xp / need) * 100));
+  const dps = Math.round(st.atk * st.spd * 1.06); // средний урон в секунду с учётом крита
+  const parts: string[] = [];
+
+  parts.push(`<div class="card">
+    <div class="row">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="portrait" style="background:${st.color}"></div>
+        <div><b style="color:var(--gold)">${def.name}</b><div class="statline">${def.cls}</div></div>
+      </div>
+      <div style="text-align:right"><b>Ур. ${s.level}</b><div class="statline">Сила: ${powerOf(id)}</div></div>
+    </div>
+    <div class="xpbar"><i style="width:${pct}%"></i></div>
+    <p class="statline">Опыт: ${s.xp} / ${need}</p>
+  </div>`);
+
+  parts.push(`<div class="card"><b>Статы</b>
+    ${statRow('Здоровье', st.hp)}
+    ${statRow('Атака', st.atk)}
+    ${statRow('Защита', st.def)}
+    ${statRow('Скорость', st.spd.toFixed(2) + ' уд/с')}
+    ${statRow('Оценка урона/сек', dps)}
+  </div>`);
+
+  parts.push(`<div class="card"><b>Снаряжение</b>
+    ${statRow('Оружие', '+' + g.w + ' (урон +6% за уровень)')}
+    ${statRow('Броня', '+' + g.a + ' (HP +6%, защита +2 за уровень)')}
+    <p class="statline">Улучшения — в кузнице: оружие ${upgradeCost(g.w)}, броня ${upgradeCost(g.a)} золота.</p>
+  </div>`);
+
+  parts.push(`<div class="card"><b>Навыки</b>
+    <div class="skill"><b>Базовая атака</b><div class="statline">Удар по переднему врагу. Ярость: +12 за удар, +6 за полученный урон.</div></div>
+    ${def.skill2 ? `<div class="skill"><b>${def.skill2.name}</b><div class="statline">${def.skill2.txt}. Требует 60 ярости, перезарядка 4 действия.</div></div>` : ''}
+    <div class="skill"><b>${def.skill.name}</b><div class="statline">${def.skill.txt}. Ульта: требует 100 ярости.</div></div>
+    ${def.passive ? `<div class="skill"><b>${def.passive.name} (пассивно)</b><div class="statline">${def.passive.txt}</div></div>` : ''}
+  </div>`);
+
+  el<HTMLElement>('hero-body').innerHTML = parts.join('');
+}
