@@ -2,8 +2,9 @@
 // все расчёты — в domain/app, данные — в data.
 
 import { show, el } from './router';
-import { getGame, statsOf, powerOf, needXp, gearOf } from '../app/state';
+import { getGame, statsOf, powerOf, needXp, gearOf, equippedOf, equipBonusStats } from '../app/state';
 import { HEROES } from '../data/heroes';
+import { findItem } from '../data/items';
 import { upgradeCost } from '../domain/character/stats';
 
 function statRow(label: string, value: string | number): string {
@@ -40,6 +41,23 @@ export function openHero(): void {
     ${statRow('Защита', st.def)}
     ${statRow('Скорость', st.spd.toFixed(2) + ' уд/с')}
     ${statRow('Оценка урона/сек', dps)}
+  </div>`);
+
+  const eq = equippedOf();
+  const bonus = equipBonusStats();
+  const slotRow = (label: string, slot: 'w' | 'a' | 't'): string => {
+    const itemId = eq[slot];
+    const item = itemId ? findItem(itemId) : undefined;
+    return `<div class="row"><span class="muted">${label}</span><b style="color:${item ? item.color : 'inherit'}">${item ? item.name : 'пусто'}</b>
+      ${item ? `<button class="btn small" data-action="unequip" data-arg1="${slot}">Снять</button>` : ''}</div>`;
+  };
+
+  parts.push(`<div class="card"><b>Экипировка</b>
+    ${slotRow('Оружие', 'w')}
+    ${slotRow('Броня', 'a')}
+    ${slotRow('Амулет', 't')}
+    <p class="statline">Бонус предметов: Атака +${bonus.atk} · Здоровье +${bonus.hp} · Защита +${bonus.def}</p>
+    <p class="statline">Надевается из сумки (иконка 🎒), снятое возвращается в сумку.</p>
   </div>`);
 
   parts.push(`<div class="card"><b>Снаряжение</b>

@@ -14,6 +14,7 @@ export interface GameState {
   gear: Record<string, Gear>;
   pref?: Record<string, 'front' | 'weakest'>;
   inventory?: Record<string, number>;
+  equipped?: Partial<Record<'w' | 'a' | 't', string>>;
   chapter: number;
   wave: number;
   streak: number;
@@ -33,6 +34,7 @@ export function defaultState(cls: string): GameState {
     gear,
     pref: {},
     inventory: {},
+    equipped: {},
     chapter: 1, wave: 1, streak: 0, arenaWins: 0,
   };
 }
@@ -49,11 +51,35 @@ export function setGame(s: GameState): void { state = s; }
 export function isHero(id: string): boolean { return id.startsWith('hero_'); }
 export function defOf(id: string) { return isHero(id) ? HEROES[id.slice(5)] : findMerc(id); }
 export function gearOf(id: string): Gear { return state ? (state.gear[id] ?? emptyGear()) : emptyGear(); }
+
+export type EquipSlot = 'w' | 'a' | 't';
+export function equippedOf(): Partial<Record<EquipSlot, string>> {
+  return state?.equipped ?? {};
+}
+/** Сумма свойств надетых предметов — чистые данные из items.ts. */
+export function equipBonusStats(): { atk: number; hp: number; def: number } {
+  const e = equippedOf();
+  let atk = 0, hp = 0, def = 0;
+  for (const slot of ['w', 'a', 't'] as const) {
+    const id = e[slot];
+    if (!id) continue;
+    const d = findItem(id);
+    if (!d) continue;
+    atk += d.atk ?? 0;
+    hp += d.hp ?? 0;
+    def += d.def ?? 0;
+  }
+  return { atk, hp, def };
+}
 export function unitLevel(id: string): number { return isHero(id) ? getGame().level : 1; }
 export function statsOf(id: string) {
   const def = defOf(id);
   if (!def) throw new Error('Неизвестный юнит: ' + id);
-  return unitStats(def, unitLevel(id), gearOf(id));
+  const base = unitStats(def, unitLevel(id), gearOf(id));
+  if (!isHero(id)) return base;
+  const b = equipBonusStats();
+  if (!b.atk && !b.hp && !b.def) return base;
+  return { ...base, hp: base.hp + b.hp, atk: base.atk + b.atk, def: base.def + b.def };
 }
 export function powerOf(id: string): number { return unitPower(statsOf(id)); }
 export function teamPower(): number {
@@ -116,6 +142,31 @@ export function sellItem(id: string): boolean {
   s.inventory![id] = c - 1;
   if (!s.inventory![id]) delete s.inventory![id];
   s.gold += sellPriceOf(id);
+  return true;
+}
+
+/** Надеть предмет из сумки в слот героя. Предмет из занятого слота возвращается в сумку. */
+export function equipItem(id: string): boolean {
+  const s = getGame();
+  const c = s.inventory?.[id] ?? 0;
+  if (c <= 0) return false;
+  const d = findItem(id);
+  if (!d) return false;
+  s.equipped = s.equipped ?? {};
+  const prev = s.equipped[d.slot];
+  if (prev) addItem(prev, 1);
+  s.inventory![id] = c - 1;
+  if (!s.inventory![id]) delete s.inventory![id];
+  s.equipped[d.slot] = id;
+  return true;
+}
+/** Снять предмет из слота героя обратно в сумку. */
+export function unequipItem(slot: EquipSlot): boolean {
+  const s = getGame();
+  const id = s.equipped?.[slot];
+  if (!id) return false;
+  delete s.equipped![slot];
+  addItem(id, 1);
   return true;
 }
 

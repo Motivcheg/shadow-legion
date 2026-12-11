@@ -8,8 +8,10 @@ import { upgradeCost } from '../domain/character/stats';
 import { persist, loadState, clearState } from '../services/save';
 import { show, el } from './router';
 import { openWorld } from './worldui';
-import { sellItem } from '../app/state';
-import { findItem, itemStatLine, RARITY_LABEL } from '../data/items';
+import { openHero } from './hero';
+import { renderHud } from './hud';
+import { sellItem, equipItem, unequipItem } from '../app/state';
+import { findItem, itemStatLine, RARITY_LABEL, SLOT_LABEL } from '../data/items';
 import { startBattle } from './battle';
 
 export function renderTitle(): void {
@@ -244,7 +246,7 @@ export function openInventory(): void {
   const s = getGame();
   const inv = s.inventory ?? {};
   const ids = Object.keys(inv).filter((id) => (inv[id] ?? 0) > 0);
-  let html = '<p class="muted">Трофеи с врагов. Продавайте за золото — экипировка предметов в слоты появится дальше.</p>';
+  let html = '<p class="muted">Трофеи с врагов. Надевайте предметы — они усиливают героя — или продавайте за золото.</p>';
   if (ids.length === 0) {
     html += '<div class="card"><span class="muted">Сумка пуста. Побеждайте в кампании и на арене — враги роняют предметы, а боссы дропают всегда.</span></div>';
   }
@@ -254,6 +256,7 @@ export function openInventory(): void {
     const n = inv[id];
     html += `<div class="card"><div class="row"><b style="color:${d.color}">${d.name}</b><span class="chip">${RARITY_LABEL[d.rarity]} ×${n}</span></div>
       <div class="statline">${itemStatLine(d)} · Цена продажи: ${d.sell} золота</div>
+      <button class="btn small gold" data-action="equipItem" data-arg1="${id}">Надеть — ${SLOT_LABEL[d.slot]}</button>
       <button class="btn small" data-action="sellItem" data-arg1="${id}">Продать — ${d.sell}з</button></div>`;
   }
   el('inventory-body').innerHTML = html;
@@ -262,6 +265,16 @@ export function openInventory(): void {
 
 export function sellAction(id: string): void {
   if (sellItem(id)) { persist(getGame()); openInventory(); }
+}
+
+export function equipAction(id: string): void {
+  if (equipItem(id)) { persist(getGame()); renderHud(); openInventory(); }
+}
+
+export function unequipAction(slot: string): void {
+  if (slot === 'w' || slot === 'a' || slot === 't') {
+    if (unequipItem(slot)) { persist(getGame()); openHero(); }
+  }
 }
 
 function logOnce(t: string): void {

@@ -22,6 +22,12 @@ export const RARITY_LABEL: Record<Rarity, string> = {
   epic: 'эпический',
 };
 
+export const SLOT_LABEL: Record<'w' | 'a' | 't', string> = {
+  w: 'оружие',
+  a: 'броня',
+  t: 'амулет',
+};
+
 const RARITY_COLOR: Record<Rarity, string> = {
   common: '#cfc6b8',
   rare: '#7fc7ff',

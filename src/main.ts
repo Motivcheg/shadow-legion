@@ -2,7 +2,7 @@ import './styles.css';
 import { show, el } from './ui/router';
 import { renderTitle, bootFromSave, openSquad, openRecruit, openForge, openCampaign, openArena,
   pickClass, hardReset, assignMerc, removeMerc, recruit, upGearAction, toggleTargetAction, startCampaign, startArena, openMenu,
-  openInventory, sellAction } from './ui/menus';
+  openInventory, sellAction, equipAction, unequipAction } from './ui/menus';
 import { toggleSpeed, retreat, battleFinish, retryBattle } from './ui/battle';
 import { openHero } from './ui/hero';
 import { openWorld, npcClose } from './ui/worldui';
@@ -18,6 +18,8 @@ const actions: Record<string, (args: Args) => void> = {
   openMenu: () => openMenu(),
   openInventory: () => openInventory(),
   sellItem: (a) => { if (a.arg1) sellAction(a.arg1); },
+  equipItem: (a) => { if (a.arg1) equipAction(a.arg1); },
+  unequip: (a) => { if (a.arg1) unequipAction(a.arg1); },
   openHero: () => openHero(),
   npcClose: () => npcClose(),
   pickClass: (a) => { if (a.arg1) pickClass(a.arg1); },
