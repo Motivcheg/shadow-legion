@@ -18,6 +18,7 @@ export interface CombatUnit {
   s2cd: number;
   crit: number;
   passive?: string;
+  pref: 'front' | 'weakest';
   rage: number;
   shield: number;
   alive: boolean;
@@ -30,7 +31,7 @@ export interface CombatUnit {
 }
 
 export type CombatEvent =
-  | { type: 'damage'; unit: CombatUnit; amount: number; crit?: boolean }
+  | { type: 'damage'; unit: CombatUnit; amount: number; crit?: boolean; from?: string }
   | { type: 'heal'; unit: CombatUnit; amount: number }
   | { type: 'shield'; unit: CombatUnit; amount: number }
   | { type: 'skill'; unit: CombatUnit; skill: string }
@@ -44,6 +45,7 @@ export interface UnitSpec {
   stats: Stats;
   skill2?: SkillDef;
   passive?: string;
+  pref?: 'front' | 'weakest';
   x: number;
   y: number;
   w: number;
@@ -102,6 +104,7 @@ export class Battle {
       s2cd: 0,
       crit: spec.passive === 'focus' ? 0.2 : 0.1,
       passive: spec.passive,
+      pref: spec.pref ?? 'front',
       rage: 0,
       shield: 0,
       alive: true,
@@ -139,7 +142,21 @@ export class Battle {
     return best;
   }
 
-  private applyDamage(u: CombatUnit, dmg: number, crit = false): void {
+  weakestOf(list: CombatUnit[]): CombatUnit | null {
+    let best: CombatUnit | null = null;
+    for (const u of list) {
+      if (!u.alive) continue;
+      if (!best || u.hp <= best.hp) best = u;
+    }
+    return best;
+  }
+
+  /** Выбор цели для базовой атаки: приоритет задаётся в отряде. */
+  private pickTarget(u: CombatUnit, foes: CombatUnit[]): CombatUnit | null {
+    return u.pref === 'weakest' ? this.weakestOf(foes) : this.frontOf(foes);
+  }
+
+  private applyDamage(u: CombatUnit, dmg: number, crit = false, from?: string): void {
     if (u.passive === 'brave') dmg = Math.max(1, Math.round(dmg * 0.9));
     let rest = dmg;
     if (u.shield > 0) {
@@ -154,12 +171,12 @@ export class Battle {
       u.alive = false;
       this.events.push({ type: 'death', unit: u });
     }
-    this.events.push({ type: 'damage', unit: u, amount: dmg, crit: crit || undefined });
+    this.events.push({ type: 'damage', unit: u, amount: dmg, crit: crit || undefined, from });
   }
 
   private doAttack(att: CombatUnit, target: CombatUnit, mult: number): void {
     const res = damageEx(toStats(att), toStats(target), mult, this.rng, att.crit);
-    this.applyDamage(target, res.amount, res.crit);
+    this.applyDamage(target, res.amount, res.crit, att.name);
     att.rage = Math.min(100, att.rage + 12);
     target.hitFlash = 1;
   }
@@ -203,8 +220,7 @@ export class Battle {
         break;
       }
       case 'weakest': {
-        let t: CombatUnit | null = null;
-        for (const f of aliveFoes) if (!t || f.hp <= t.hp) t = f;
+        const t = this.weakestOf(aliveFoes);
         if (t) this.doAttack(u, t, sk.mult * boost);
         break;
       }
@@ -243,12 +259,7 @@ export class Battle {
         u.s2cd = 4;
         this.castSkill(u, foes, friends, u.skill2);
       } else {
-        let t: CombatUnit | null = null;
-        if (u.skill.kind === 'weakest') {
-          for (const f of foes) if (f.alive && (!t || f.hp <= t.hp)) t = f;
-        } else {
-          t = this.frontOf(foes);
-        }
+        const t = u.skill.kind === 'weakest' ? this.weakestOf(foes) : this.pickTarget(u, foes);
         if (t) this.doAttack(u, t, 1);
       }
     }

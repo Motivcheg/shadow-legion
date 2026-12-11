@@ -1,7 +1,7 @@
 import './styles.css';
 import { show, el } from './ui/router';
 import { renderTitle, hub, bootFromSave, openSquad, openRecruit, openForge, openCampaign, openArena,
-  pickClass, hardReset, assignMerc, removeMerc, recruit, upGearAction, startCampaign, startArena } from './ui/menus';
+  pickClass, hardReset, assignMerc, removeMerc, recruit, upGearAction, toggleTargetAction, startCampaign, startArena } from './ui/menus';
 import { toggleSpeed, retreat, battleFinish, retryBattle } from './ui/battle';
 import { openHero } from './ui/hero';
 import { openWorld, worldLeave, npcClose } from './ui/worldui';
@@ -24,6 +24,7 @@ const actions: Record<string, (args: Args) => void> = {
   removeMerc: (a) => { if (a.arg1) removeMerc(Number(a.arg1)); },
   recruit: () => recruit(),
   upGear: (a) => { if (a.arg1 && (a.arg2 === 'w' || a.arg2 === 'a')) upGearAction(a.arg1, a.arg2); },
+  setTarget: (a) => { if (a.arg1) toggleTargetAction(a.arg1); },
   startCampaign: (a) => { if (a.arg1 && a.arg2) startCampaign(Number(a.arg1), Number(a.arg2)); },
   startArena: (a) => { if (a.arg1) startArena(Number(a.arg1)); },
   toggleSpeed: () => toggleSpeed(),

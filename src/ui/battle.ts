@@ -1,4 +1,4 @@
-import { getGame, statsOf } from '../app/state';
+import { getGame, statsOf, prefOf } from '../app/state';
 import type { Battle, CombatEvent, UnitSpec } from '../domain/combat/engine';
 import { Battle as BattleClass } from '../domain/combat/engine';
 import { hub } from './menus';
@@ -24,9 +24,9 @@ let raf = 0;
 const cv = () => el<HTMLCanvasElement>('cv');
 const ctx = () => cv().getContext('2d') as CanvasRenderingContext2D;
 
-function unitSpecFromStats(id: string, idx: number, passive?: string): UnitSpec {
+function unitSpecFromStats(id: string, idx: number, passive?: string, pref?: 'front' | 'weakest'): UnitSpec {
   const st = statsOf(id);
-  return { id, name: st.name, side: 'L', stats: st, x: 130, y: 100 + idx * 80, w: 24, passive };
+  return { id, name: st.name, side: 'L', stats: st, x: 130, y: 100 + idx * 80, w: 24, passive, pref };
 }
 
 function enemySpec(idx: number): UnitSpec {
@@ -45,7 +45,7 @@ export function startBattle(config: BattleConfig): void {
   const allyIds = ['hero_' + s.cls, ...s.mercs.filter((m): m is string => !!m)];
   const seed = Math.floor((Date.now() % 2147483647) || 1);
   const heroPassive = HEROES[s.cls].passive?.kind;
-  battle = new BattleClass(allyIds.map((id, i) => unitSpecFromStats(id, i, i === 0 ? heroPassive : undefined)), config.enemies.map((_, i) => enemySpec(i)), seed);
+  battle = new BattleClass(allyIds.map((id, i) => unitSpecFromStats(id, i, i === 0 ? heroPassive : undefined, prefOf(id))), config.enemies.map((_, i) => enemySpec(i)), seed);
   el('battle-title').textContent = config.title;
   el('log').innerHTML = '';
   el('battle-overlay').style.display = 'none';
@@ -110,7 +110,10 @@ function loop(): void {
 }
 
 function handleEvent(ev: CombatEvent): void {
-  if (ev.type === 'damage') addFloaty(ev.unit, '-' + ev.amount + (ev.crit ? '!' : ''), ev.crit ? '#e8b64a' : '#ff8080');
+  if (ev.type === 'damage') {
+    addFloaty(ev.unit, '-' + ev.amount + (ev.crit ? '!' : ''), ev.crit ? '#e8b64a' : '#ff8080');
+    if (ev.crit && ev.from) log('› КРИТ! ' + ev.from + ' → ' + ev.unit.name + ': -' + ev.amount);
+  }
   else if (ev.type === 'heal') addFloaty(ev.unit, '+' + ev.amount, '#7fe08f');
   else if (ev.type === 'shield') addFloaty(ev.unit, 'щит', '#9fc8ff');
   else if (ev.type === 'death') log('› ' + ev.unit.name + ' пал!');

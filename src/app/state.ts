@@ -11,6 +11,7 @@ export interface GameState {
   owned: string[];
   mercs: (string | null)[];
   gear: Record<string, Gear>;
+  pref?: Record<string, 'front' | 'weakest'>;
   chapter: number;
   wave: number;
   streak: number;
@@ -28,6 +29,7 @@ export function defaultState(cls: string): GameState {
     owned: ['guard', 'priest'],
     mercs: ['guard', null, null, null],
     gear,
+    pref: {},
     chapter: 1, wave: 1, streak: 0, arenaWins: 0,
   };
 }
@@ -87,4 +89,13 @@ export function upgradeGear(id: string, slot: 'w' | 'a'): boolean {
   s.gear[id] = g;
   return true;
 }
+export function prefOf(id: string): 'front' | 'weakest' {
+  return (state?.pref ?? {})[id] ?? 'front';
+}
+export function toggleTarget(id: string): void {
+  const s = getGame();
+  s.pref = s.pref ?? {};
+  s.pref[id] = s.pref[id] === 'weakest' ? 'front' : 'weakest';
+}
+
 export { RECRUIT_COST };

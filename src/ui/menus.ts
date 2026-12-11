@@ -1,5 +1,5 @@
 import { getGame, hasSave, initNewGame, setGame, statsOf, powerOf, teamPower,
-  addGold, addXp, freeMercs, recruitPool, upgradeGear, gearOf, RECRUIT_COST } from '../app/state';
+  addGold, addXp, freeMercs, recruitPool, upgradeGear, gearOf, prefOf, toggleTarget, RECRUIT_COST } from '../app/state';
 import { HEROES } from '../data/heroes';
 import { MERCS, findMerc } from '../data/mercenaries';
 import { CH_NAMES, BOSS_NAMES, WAVES_PER_CH } from '../data/chapters';
@@ -40,11 +40,15 @@ export function openSquad(): void {
   const hero = HEROES[s.cls];
   const hs = statsOf('hero_' + s.cls);
   let html = `<div class="card sel"><div class="row"><b style="color:${hero.color}">${hero.name} (вы) · ур. ${s.level}</b><span class="chip">${hero.cls}</span></div>
-    <div class="statline">Здоровье ${hs.hp} · Атака ${hs.atk} · Сила ${powerOf('hero_' + s.cls)}</div></div><h2>Слоты отряда</h2>`;
+    <div class="statline">Здоровье ${hs.hp} · Атака ${hs.atk} · Сила ${powerOf('hero_' + s.cls)}</div>
+    <button class="btn small" data-action="setTarget" data-arg1="hero_${s.cls}">Цель: ${prefOf('hero_' + s.cls) === 'weakest' ? 'Раненый' : 'Передний'}</button></div>
+    <h2>Слоты отряда</h2>
+    <p class="muted">Кнопка «Цель» задаёт приоритет атаки: «Передний» — ближний враг, «Раненый» — добить слабейшего.</p>`;
   s.mercs.forEach((id, i) => {
     if (id) {
       const st = statsOf(id);
       html += `<div class="card"><div class="row"><b style="color:${st.color}">${st.name}</b>
+        <button class="btn small" data-action="setTarget" data-arg1="${id}">Цель: ${prefOf(id) === 'weakest' ? 'Раненый' : 'Передний'}</button>
         <button class="btn small" data-action="removeMerc" data-arg1="${i}">Снять</button></div>
         <div class="statline">${st.cls} · Здоровье ${st.hp} · Атака ${st.atk} · Сила ${powerOf(id)}</div></div>`;
     } else {
@@ -225,6 +229,12 @@ export function recruit(): void {
 
 export function upGearAction(id: string, slot: 'w' | 'a'): void {
   if (upgradeGear(id, slot)) { persist(getGame()); openForge(); }
+}
+
+export function toggleTargetAction(id: string): void {
+  toggleTarget(id);
+  persist(getGame());
+  openSquad();
 }
 
 export function spendCampaignRewards(gold: number, xp: number): void {
