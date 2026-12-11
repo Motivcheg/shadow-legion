@@ -3,6 +3,7 @@ import type { Battle, CombatEvent, UnitSpec } from '../domain/combat/engine';
 import { Battle as BattleClass } from '../domain/combat/engine';
 import { hub } from './menus';
 import { spendCampaignRewards } from './menus';
+import { HEROES } from '../data/heroes';
 import { el, show } from './router';
 
 interface BattleConfig {
@@ -23,9 +24,9 @@ let raf = 0;
 const cv = () => el<HTMLCanvasElement>('cv');
 const ctx = () => cv().getContext('2d') as CanvasRenderingContext2D;
 
-function unitSpecFromStats(id: string, idx: number): UnitSpec {
+function unitSpecFromStats(id: string, idx: number, passive?: string): UnitSpec {
   const st = statsOf(id);
-  return { id, name: st.name, side: 'L', stats: st, x: 130, y: 100 + idx * 80, w: 24 };
+  return { id, name: st.name, side: 'L', stats: st, x: 130, y: 100 + idx * 80, w: 24, passive };
 }
 
 function enemySpec(idx: number): UnitSpec {
@@ -43,7 +44,8 @@ export function startBattle(config: BattleConfig): void {
   const s = getGame();
   const allyIds = ['hero_' + s.cls, ...s.mercs.filter((m): m is string => !!m)];
   const seed = Math.floor((Date.now() % 2147483647) || 1);
-  battle = new BattleClass(allyIds.map(unitSpecFromStats), config.enemies.map((_, i) => enemySpec(i)), seed);
+  const heroPassive = HEROES[s.cls].passive?.kind;
+  battle = new BattleClass(allyIds.map((id, i) => unitSpecFromStats(id, i, i === 0 ? heroPassive : undefined)), config.enemies.map((_, i) => enemySpec(i)), seed);
   el('battle-title').textContent = config.title;
   el('log').innerHTML = '';
   el('battle-overlay').style.display = 'none';
@@ -108,7 +110,7 @@ function loop(): void {
 }
 
 function handleEvent(ev: CombatEvent): void {
-  if (ev.type === 'damage') addFloaty(ev.unit, '-' + ev.amount, '#ff8080');
+  if (ev.type === 'damage') addFloaty(ev.unit, '-' + ev.amount + (ev.crit ? '!' : ''), ev.crit ? '#e8b64a' : '#ff8080');
   else if (ev.type === 'heal') addFloaty(ev.unit, '+' + ev.amount, '#7fe08f');
   else if (ev.type === 'shield') addFloaty(ev.unit, 'щит', '#9fc8ff');
   else if (ev.type === 'death') log('› ' + ev.unit.name + ' пал!');
@@ -188,6 +190,10 @@ function drawUnit(c: CanvasRenderingContext2D, u: { x: number; y: number; color:
   if (u.shield > 0) {
     c.strokeStyle = '#9fc8ff'; c.lineWidth = 2;
     roundRect(c, -w / 2 - 3, -h - 3, w + 6, h + 6, 10); c.stroke();
+  }
+  if (u.rage >= 100) {
+    c.strokeStyle = '#e8b64a'; c.lineWidth = 3;
+    roundRect(c, -w / 2 - 5, -h - 5, w + 10, h + 10, 11); c.stroke();
   }
   c.restore();
 }

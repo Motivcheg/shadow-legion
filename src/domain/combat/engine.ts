@@ -16,6 +16,8 @@ export interface CombatUnit {
   skill: SkillDef;
   skill2?: SkillDef;
   s2cd: number;
+  crit: number;
+  passive?: string;
   rage: number;
   shield: number;
   alive: boolean;
@@ -28,7 +30,7 @@ export interface CombatUnit {
 }
 
 export type CombatEvent =
-  | { type: 'damage'; unit: CombatUnit; amount: number }
+  | { type: 'damage'; unit: CombatUnit; amount: number; crit?: boolean }
   | { type: 'heal'; unit: CombatUnit; amount: number }
   | { type: 'shield'; unit: CombatUnit; amount: number }
   | { type: 'skill'; unit: CombatUnit; skill: string }
@@ -41,6 +43,7 @@ export interface UnitSpec {
   side: Side;
   stats: Stats;
   skill2?: SkillDef;
+  passive?: string;
   x: number;
   y: number;
   w: number;
@@ -59,11 +62,16 @@ export function mulberry32(seed: number): Rng {
   };
 }
 
-export function damage(att: Stats, dfn: Stats, mult: number, rng: Rng): number {
+export function damageEx(att: Stats, dfn: Stats, mult: number, rng: Rng, critChance = 0.1): { amount: number; crit: boolean } {
   const red = dfn.def / (dfn.def + 250);
   let dmg = att.atk * mult * (0.9 + rng() * 0.2) * (1 - red);
-  if (rng() < 0.1) dmg *= 1.6;
-  return Math.max(1, Math.round(dmg));
+  const crit = rng() < critChance;
+  if (crit) dmg *= 1.6;
+  return { amount: Math.max(1, Math.round(dmg)), crit };
+}
+
+export function damage(att: Stats, dfn: Stats, mult: number, rng: Rng): number {
+  return damageEx(att, dfn, mult, rng).amount;
 }
 
 function toStats(u: CombatUnit): Stats {
@@ -92,6 +100,8 @@ export class Battle {
       skill: spec.stats.skill,
       skill2: spec.skill2,
       s2cd: 0,
+      crit: spec.passive === 'focus' ? 0.2 : 0.1,
+      passive: spec.passive,
       rage: 0,
       shield: 0,
       alive: true,
@@ -129,7 +139,8 @@ export class Battle {
     return best;
   }
 
-  private applyDamage(u: CombatUnit, dmg: number): void {
+  private applyDamage(u: CombatUnit, dmg: number, crit = false): void {
+    if (u.passive === 'brave') dmg = Math.max(1, Math.round(dmg * 0.9));
     let rest = dmg;
     if (u.shield > 0) {
       const absorbed = Math.min(u.shield, rest);
@@ -143,12 +154,12 @@ export class Battle {
       u.alive = false;
       this.events.push({ type: 'death', unit: u });
     }
-    this.events.push({ type: 'damage', unit: u, amount: dmg });
+    this.events.push({ type: 'damage', unit: u, amount: dmg, crit: crit || undefined });
   }
 
   private doAttack(att: CombatUnit, target: CombatUnit, mult: number): void {
-    const dmg = damage(toStats(att), toStats(target), mult, this.rng);
-    this.applyDamage(target, dmg);
+    const res = damageEx(toStats(att), toStats(target), mult, this.rng, att.crit);
+    this.applyDamage(target, res.amount, res.crit);
     att.rage = Math.min(100, att.rage + 12);
     target.hitFlash = 1;
   }
@@ -173,6 +184,7 @@ export class Battle {
 
   private castSkill(u: CombatUnit, foes: CombatUnit[], friends: CombatUnit[], sk: SkillDef): void {
     const aliveFoes = foes.filter((f) => f.alive);
+    const boost = sk === u.skill && u.passive === 'echo' ? 1.2 : 1;
     switch (sk.kind) {
       case 'heal':
         this.healAllies(u, friends, sk.mult);
@@ -181,24 +193,24 @@ export class Battle {
         this.shieldAllies(friends, sk.mult);
         break;
       case 'aoe':
-        for (const f of foes) if (f.alive) this.doAttack(u, f, sk.mult);
+        for (const f of foes) if (f.alive) this.doAttack(u, f, sk.mult * boost);
         break;
       case 'multi': {
         for (let i = 0; i < (sk.hits ?? 3) && aliveFoes.length; i++) {
           const f = aliveFoes[Math.floor(this.rng() * aliveFoes.length)];
-          if (f && f.alive) this.doAttack(u, f, sk.mult);
+          if (f && f.alive) this.doAttack(u, f, sk.mult * boost);
         }
         break;
       }
       case 'weakest': {
         let t: CombatUnit | null = null;
         for (const f of aliveFoes) if (!t || f.hp <= t.hp) t = f;
-        if (t) this.doAttack(u, t, sk.mult);
+        if (t) this.doAttack(u, t, sk.mult * boost);
         break;
       }
       default: {
         const t = this.frontOf(foes);
-        if (t) this.doAttack(u, t, sk.mult);
+        if (t) this.doAttack(u, t, sk.mult * boost);
         break;
       }
     }

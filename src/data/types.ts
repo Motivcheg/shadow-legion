@@ -19,5 +19,5 @@ export interface UnitDef {
   color: string;
   skill: SkillDef;
   skill2?: SkillDef;
-  passive?: { name: string; txt: string };
+  passive?: { name: string; txt: string; kind?: 'brave' | 'focus' | 'echo' };
 }
