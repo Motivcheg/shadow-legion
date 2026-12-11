@@ -2,7 +2,7 @@
 // Мир — основа интерфейса: все меню открываются поверх карты и возвращаются на неё.
 
 import { show, el } from './router';
-import { launchWorld, setDialogOpen, worldRefresh } from '../game/world';
+import { launchWorld, setDialogOpen, destroyWorld, getHeroPos } from '../game/world';
 import { NPCS, AREA_NAME, type NpcDef } from '../data/world';
 import { getGame } from '../app/state';
 import { HEROES } from '../data/heroes';
@@ -13,7 +13,12 @@ let active = false;
 export function openWorld(): void {
   renderHud();
   show('screen-world');
-  if (active) { worldRefresh(); return; }
+  let start: { x: number; y: number } | undefined;
+  if (active) {
+    start = getHeroPos() ?? undefined;
+    destroyWorld();
+    active = false;
+  }
   active = true;
   el<HTMLElement>('hud-area').textContent = AREA_NAME;
   setDialogOpen(false);
@@ -24,6 +29,7 @@ export function openWorld(): void {
   launchWorld(el('world-canvas'), {
     heroColor: hero.color,
     heroName: hero.name,
+    start,
     onLeave: () => { /* оставлено под двери в другие локации (M5) */ },
     onPrompt: (text) => setPrompt(text),
     onTalk: (npc) => showDialog(npc),
