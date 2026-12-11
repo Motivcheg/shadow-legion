@@ -7,6 +7,7 @@ import { MAP_H, MAP_W, TILE, tileAt, NPCS, START, type NpcDef } from '../data/wo
 export interface WorldConfig {
   heroColor: string;
   heroName: string;
+  start?: { x: number; y: number };
   onLeave: () => void;
   onPrompt: (text: string | null) => void;
   onTalk: (npc: NpcDef) => void;
@@ -30,10 +31,10 @@ export function launchWorld(parent: HTMLElement, cfg: WorldConfig): void {
   });
 }
 
-/** Пересчитать масштаб канваса: экран мира прячется через display:none во время боёв и меню,
- *  и Phaser может остаться с нулевым размером родителя. Вызывать после каждого показа экрана мира. */
-export function worldRefresh(): void {
-  game?.scale.refresh();
+/** Позиция героя в пикселях карты: мир пересоздаётся при каждом возврате на карту,
+ *  и без сохранения позиции герой начинал бы заново с точки спавна. */
+export function getHeroPos(): { x: number; y: number } | null {
+  return scene ? scene.getHeroPos() : null;
 }
 
 export function destroyWorld(): void {
@@ -60,9 +61,9 @@ function noiseDots(ctx: CanvasRenderingContext2D, w: number, h: number, colors: 
   let a = seed >>> 0;
   const rnd = () => {
     a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    let t = Math.imul(a ^ (a >>> 15), 1 | t);
+    t = (t ^ (t >>> 14)) >>> 0;
+    return t / 4294967296;
   };
   for (let i = 0; i < n; i++) {
     ctx.fillStyle = colors[Math.floor(rnd() * colors.length)];
@@ -108,7 +109,9 @@ class WorldScene extends Phaser.Scene {
       }
     }
 
-    this.hero = this.physics.add.sprite(START.x * TILE + TILE / 2, START.y * TILE + TILE / 2, 'spr_hero');
+    const sx = this.cfg.start ? this.cfg.start.x : START.x * TILE + TILE / 2;
+    const sy = this.cfg.start ? this.cfg.start.y : START.y * TILE + TILE / 2;
+    this.hero = this.physics.add.sprite(sx, sy, 'spr_hero');
     this.hero.setDepth(10);
     this.hero.body?.setSize(18, 20);
     this.physics.add.collider(this.hero, walls);
@@ -173,6 +176,10 @@ class WorldScene extends Phaser.Scene {
   setDialog(open: boolean): void {
     this.dialog = open;
     if (open) this.hero.setVelocity(0, 0);
+  }
+
+  getHeroPos(): { x: number; y: number } {
+    return { x: this.hero.x, y: this.hero.y };
   }
 
   update(): void {
