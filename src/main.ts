@@ -9,6 +9,7 @@ import { openWorld, npcClose } from './ui/worldui';
 
 type Args = { arg1?: string; arg2?: string };
 const actions: Record<string, (args: Args) => void> = {
+  openWorld: () => openWorld(),
   openSquad: () => openSquad(),
   openRecruit: () => openRecruit(),
   openForge: () => openForge(),
