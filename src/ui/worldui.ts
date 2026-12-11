@@ -2,7 +2,7 @@
 // Мир — основа интерфейса: все меню открываются поверх карты и возвращаются на неё.
 
 import { show, el } from './router';
-import { launchWorld, setDialogOpen } from '../game/world';
+import { launchWorld, setDialogOpen, worldRefresh } from '../game/world';
 import { NPCS, AREA_NAME, type NpcDef } from '../data/world';
 import { getGame } from '../app/state';
 import { HEROES } from '../data/heroes';
@@ -13,7 +13,7 @@ let active = false;
 export function openWorld(): void {
   renderHud();
   show('screen-world');
-  if (active) return;
+  if (active) { worldRefresh(); return; }
   active = true;
   el<HTMLElement>('hud-area').textContent = AREA_NAME;
   setDialogOpen(false);

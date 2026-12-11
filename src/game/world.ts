@@ -30,6 +30,12 @@ export function launchWorld(parent: HTMLElement, cfg: WorldConfig): void {
   });
 }
 
+/** Пересчитать масштаб канваса: экран мира прячется через display:none во время боёв и меню,
+ *  и Phaser может остаться с нулевым размером родителя. Вызывать после каждого показа экрана мира. */
+export function worldRefresh(): void {
+  game?.scale.refresh();
+}
+
 export function destroyWorld(): void {
   if (!game) return;
   game.destroy(true);
