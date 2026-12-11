@@ -7,6 +7,7 @@ import { arenaTeam, campaignTeam, powerAtLevel1 } from '../data/enemies';
 import { upgradeCost } from '../domain/character/stats';
 import { persist, loadState, clearState } from '../services/save';
 import { show, el } from './router';
+import { openWorld } from './worldui';
 import { startBattle } from './battle';
 
 export function renderTitle(): void {
@@ -20,19 +21,8 @@ export function renderTitle(): void {
   }).join('');
 }
 
-export function renderHub(): void {
-  const s = getGame();
-  el('hud-gold').textContent = String(s.gold);
-  el('hud-lvl').textContent = String(s.level);
-  el('hud-power').textContent = String(teamPower());
-  const need = 150 * s.level;
-  el('hud-xp').style.width = Math.min(100, (s.xp / need) * 100) + '%';
-  el('hud-xptxt').textContent = 'Опыт: ' + s.xp + ' / ' + need;
-}
-
 export function hub(): void {
-  renderHub();
-  show('screen-hub');
+  openWorld();
 }
 
 export function openSquad(): void {
@@ -181,13 +171,17 @@ export function pickClass(cls: string): void {
   if (!confirm('Выбрать класс «' + HEROES[cls].name + '»?')) return;
   initNewGame(cls);
   persist(getGame());
-  hub();
+  openWorld();
 }
 
 export function hardReset(): void {
   if (!confirm('Сбросить весь прогресс?')) return;
   clearState();
   window.location.reload();
+}
+
+export function openMenu(): void {
+  show('screen-menu');
 }
 
 export function bootFromSave(): boolean {

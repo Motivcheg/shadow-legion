@@ -1,15 +1,17 @@
-// DOM-слой мира: открытие/закрытие сцены, подсказка взаимодействия, диалог NPC.
+// DOM-слой мира: открытие сцены, подсказка взаимодействия, диалог NPC, HUD.
+// Мир — основа интерфейса: все меню открываются поверх карты и возвращаются на неё.
 
 import { show, el } from './router';
-import { hub } from './menus';
-import { launchWorld, destroyWorld, setDialogOpen } from '../game/world';
+import { launchWorld, setDialogOpen } from '../game/world';
 import { NPCS, AREA_NAME, type NpcDef } from '../data/world';
 import { getGame } from '../app/state';
 import { HEROES } from '../data/heroes';
+import { renderHud } from './hud';
 
 let active = false;
 
 export function openWorld(): void {
+  renderHud();
   show('screen-world');
   if (active) return;
   active = true;
@@ -26,16 +28,6 @@ export function openWorld(): void {
     onPrompt: (text) => setPrompt(text),
     onTalk: (npc) => showDialog(npc),
   });
-}
-
-export function worldLeave(): void {
-  if (active) {
-    destroyWorld();
-    active = false;
-  }
-  hideDialog();
-  setPrompt(null);
-  hub();
 }
 
 export function npcClose(): void {

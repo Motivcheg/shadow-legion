@@ -16,63 +16,68 @@
   <p class="muted" style="margin-top:12px">Прототип v0.2. Прогресс сохраняется в браузере.</p>
 </div>
 
-<div id="screen-hub" class="screen">
-  <h1 style="font-size:21px">ТЕНЕВОЙ ЛЕГИОН</h1>
-  <div class="hudbar"><span>Золото: <b id="hud-gold"></b></span><span>Уровень: <b id="hud-lvl"></b></span><span>Сила: <b id="hud-power"></b></span></div>
-  <div class="xpbar"><i id="hud-xp" style="width:0%"></i></div>
-  <p class="muted" id="hud-xptxt" style="margin:4px 0 10px"></p>
-  <button class="btn gold" data-action="openCampaign">Кампания</button>
-  <button class="btn" data-action="openArena">Арена</button>
-  <button class="btn" data-action="openWorld">Мир</button>
-  <button class="btn" data-action="openHero">Персонаж</button>
-  <button class="btn" data-action="openSquad">Отряд</button>
-  <button class="btn" data-action="openRecruit">Наёмники</button>
-  <button class="btn" data-action="openForge">Кузница</button>
-  <button class="btn small" data-action="hardReset">Сбросить прогресс</button>
-</div>
-
-<div id="screen-hero" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="hub">‹ В лагерь</button><b>Персонаж</b><span></span></div>
-  <div id="hero-body"></div>
-</div>
-
-<div id="screen-squad" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="hub">‹ В лагерь</button><b>Отряд</b><span></span></div>
-  <div id="squad-body"></div>
-</div>
-
-<div id="screen-recruit" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="hub">‹ В лагерь</button><b>Вербовка</b><span></span></div>
-  <div id="recruit-body"></div>
-</div>
-
-<div id="screen-forge" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="hub">‹ В лагерь</button><b>Кузница</b><span></span></div>
-  <div id="forge-body"></div>
-</div>
-
-<div id="screen-campaign" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="hub">‹ В лагерь</button><b>Кампания</b><span></span></div>
-  <div id="campaign-body"></div>
-</div>
-
-<div id="screen-arena" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="hub">‹ В лагерь</button><b>Арена</b><span></span></div>
-  <div id="arena-body"></div>
-</div>
-
 <div id="screen-world" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="worldLeave">‹ В лагерь</button><b id="hud-area">Тенистая Пустошь</b><span></span></div>
+  <div class="hudbar"><b id="hud-area">Тенистая Пустошь</b><span>Золото: <b id="hud-gold"></b></span><span>Ур.: <b id="hud-lvl"></b></span><span>Сила: <b id="hud-power"></b></span></div>
+  <div class="xpbar"><i id="hud-xp" style="width:0%"></i></div>
+  <p class="muted" id="hud-xptxt" style="margin:2px 0 6px"></p>
   <div id="world-wrap">
     <div id="world-canvas"></div>
     <div id="world-prompt"></div>
     <div id="world-dialog">
       <b id="wd-name"></b>
       <p id="wd-text"></p>
+      <button class="btn small gold" data-action="openCampaign">Кампании</button>
       <button class="btn small" data-action="npcClose">Дальше</button>
+    </div>
+    <div id="world-menu">
+      <button class="icn" data-action="openCampaign" title="Кампании"><span>⚔</span><i>Кампания</i></button>
+      <button class="icn" data-action="openArena" title="Арена"><span>🏆</span><i>Арена</i></button>
+      <button class="icn" data-action="openSquad" title="Отряд"><span>👥</span><i>Отряд</i></button>
+      <button class="icn" data-action="openRecruit" title="Вербовка"><span>➕</span><i>Вербовка</i></button>
+      <button class="icn" data-action="openForge" title="Кузница"><span>⚒</span><i>Кузница</i></button>
+      <button class="icn" data-action="openHero" title="Персонаж"><span>👤</span><i>Персонаж</i></button>
+      <button class="icn" data-action="openMenu" title="Меню"><span>☰</span><i>Меню</i></button>
     </div>
   </div>
   <p class="muted" style="margin-top:6px">WASD / стрелки / палец — движение. E или тап по NPC — разговор.</p>
+</div>
+
+<div id="screen-hero" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Персонаж</b><span></span></div>
+  <div id="hero-body"></div>
+</div>
+
+<div id="screen-squad" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Отряд</b><span></span></div>
+  <div id="squad-body"></div>
+</div>
+
+<div id="screen-recruit" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Вербовка</b><span></span></div>
+  <div id="recruit-body"></div>
+</div>
+
+<div id="screen-forge" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Кузница</b><span></span></div>
+  <div id="forge-body"></div>
+</div>
+
+<div id="screen-campaign" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Кампания</b><span></span></div>
+  <div id="campaign-body"></div>
+</div>
+
+<div id="screen-arena" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Арена</b><span></span></div>
+  <div id="arena-body"></div>
+</div>
+
+<div id="screen-menu" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Меню</b><span></span></div>
+  <h1 style="font-size:21px">ТЕНЕВОЙ ЛЕГИОН</h1>
+  <p class="muted" style="text-align:center;margin-bottom:10px">Прототип v0.2. Прогресс сохраняется в браузере.</p>
+  <button class="btn" data-action="openWorld">На карту</button>
+  <button class="btn small" data-action="hardReset">Сбросить прогресс</button>
 </div>
 
 <div id="screen-battle" class="screen">

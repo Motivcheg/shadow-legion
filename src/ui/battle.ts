@@ -1,8 +1,8 @@
 import { getGame, statsOf, prefOf } from '../app/state';
 import type { Battle, CombatEvent, UnitSpec } from '../domain/combat/engine';
 import { Battle as BattleClass } from '../domain/combat/engine';
-import { hub } from './menus';
 import { spendCampaignRewards } from './menus';
+import { openWorld } from './worldui';
 import { HEROES } from '../data/heroes';
 import { el, show } from './router';
 
@@ -77,7 +77,7 @@ function finishBattle(win: boolean): void {
   ov.style.display = 'flex';
 }
 
-export function battleFinish(): void { battle = null; cfg = null; hub(); }
+export function battleFinish(): void { battle = null; cfg = null; openWorld(); }
 export function retryBattle(): void {
   if (!cfg) { battleFinish(); return; }
   const copy = { ...cfg, enemies: cfg.enemies.map((e) => ({ ...e, skill: { ...e.skill } })), reward: { ...cfg.reward } };
