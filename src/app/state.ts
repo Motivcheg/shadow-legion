@@ -1,6 +1,7 @@
 import { emptyGear, unitPower, unitStats, upgradeCost, xpNeed, type Gear } from '../domain/character/stats';
 import { HEROES } from '../data/heroes';
 import { MERCS, RECRUIT_COST, findMerc } from '../data/mercenaries';
+import { findItem } from '../data/items';
 
 export interface GameState {
   v: number;
@@ -12,6 +13,7 @@ export interface GameState {
   mercs: (string | null)[];
   gear: Record<string, Gear>;
   pref?: Record<string, 'front' | 'weakest'>;
+  inventory?: Record<string, number>;
   chapter: number;
   wave: number;
   streak: number;
@@ -30,6 +32,7 @@ export function defaultState(cls: string): GameState {
     mercs: ['guard', null, null, null],
     gear,
     pref: {},
+    inventory: {},
     chapter: 1, wave: 1, streak: 0, arenaWins: 0,
   };
 }
@@ -96,6 +99,24 @@ export function toggleTarget(id: string): void {
   const s = getGame();
   s.pref = s.pref ?? {};
   s.pref[id] = s.pref[id] === 'weakest' ? 'front' : 'weakest';
+}
+
+export function addItem(id: string, n = 1): void {
+  const s = getGame();
+  s.inventory = s.inventory ?? {};
+  s.inventory[id] = (s.inventory[id] ?? 0) + n;
+}
+export function sellPriceOf(id: string): number {
+  return findItem(id)?.sell ?? 0;
+}
+export function sellItem(id: string): boolean {
+  const s = getGame();
+  const c = s.inventory?.[id] ?? 0;
+  if (c <= 0) return false;
+  s.inventory![id] = c - 1;
+  if (!s.inventory![id]) delete s.inventory![id];
+  s.gold += sellPriceOf(id);
+  return true;
 }
 
 export { RECRUIT_COST };

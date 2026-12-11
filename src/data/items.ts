@@ -1,0 +1,60 @@
+// Предметы: статы, редкость, цена продажи и вес в лут-таблице.
+// Экипировка в слоты — следующий шаг (M4b); сейчас предметы падают в сумку и продаются.
+
+export type Rarity = 'common' | 'rare' | 'epic';
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  slot: 'w' | 'a' | 't'; // оружие, броня, амулет
+  rarity: Rarity;
+  atk?: number;
+  hp?: number;
+  def?: number;
+  sell: number; // цена продажи, золото
+  weight: number; // вес в лут-таблице
+  color: string;
+}
+
+export const RARITY_LABEL: Record<Rarity, string> = {
+  common: 'обычный',
+  rare: 'редкий',
+  epic: 'эпический',
+};
+
+const RARITY_COLOR: Record<Rarity, string> = {
+  common: '#cfc6b8',
+  rare: '#7fc7ff',
+  epic: '#d78cff',
+};
+
+function item(
+  id: string, name: string, slot: 'w' | 'a' | 't', rarity: Rarity,
+  stats: { atk?: number; hp?: number; def?: number }, sell: number, weight: number,
+): ItemDef {
+  return { id, name, slot, rarity, ...stats, sell, weight, color: RARITY_COLOR[rarity] };
+}
+
+export const ITEM_DEFS: ItemDef[] = [
+  item('rust_blade', 'Ржавый клинок', 'w', 'common', { atk: 6 }, 30, 10),
+  item('worn_mail', 'Поношенная кольчуга', 'a', 'common', { hp: 40, def: 4 }, 30, 10),
+  item('wooden_charm', 'Деревянный оберег', 't', 'common', { hp: 25 }, 25, 10),
+  item('bone_dagger', 'Костяной кинжал', 'w', 'common', { atk: 9 }, 35, 10),
+  item('moon_lance', 'Лунное копьё', 'w', 'rare', { atk: 17 }, 95, 3),
+  item('shadow_plate', 'Теневой панцирь', 'a', 'rare', { hp: 95, def: 9 }, 100, 3),
+  item('wolf_fang', 'Клык зимнего волка', 't', 'rare', { atk: 4, hp: 20 }, 90, 3),
+  item('void_reaver', 'Клинок пустоты', 'w', 'epic', { atk: 32 }, 320, 1),
+  item('twilight_aegis', 'Сумеречный эгид', 'a', 'epic', { hp: 165, def: 16 }, 340, 1),
+];
+
+export function findItem(id: string): ItemDef | undefined {
+  return ITEM_DEFS.find((d) => d.id === id);
+}
+
+export function itemStatLine(d: ItemDef): string {
+  const parts: string[] = [];
+  if (d.atk) parts.push('Атака +' + d.atk);
+  if (d.hp) parts.push('Здоровье +' + d.hp);
+  if (d.def) parts.push('Защита +' + d.def);
+  return parts.join(' · ') || 'Без свойств';
+}

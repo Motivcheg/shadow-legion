@@ -1,4 +1,6 @@
-import { getGame, statsOf, prefOf } from '../app/state';
+import { getGame, statsOf, prefOf, addItem } from '../app/state';
+import { rollLoot } from '../domain/inventory/loot';
+import { findItem, RARITY_LABEL } from '../data/items';
 import type { Battle, CombatEvent, UnitSpec } from '../domain/combat/engine';
 import { Battle as BattleClass } from '../domain/combat/engine';
 import { spendCampaignRewards } from './menus';
@@ -11,6 +13,7 @@ interface BattleConfig {
   enemies: { name: string; hp: number; atk: number; def: number; spd: number; color: string;
     skill: { name: string; kind: string; mult: number; hits?: number }; isBoss: boolean }[];
   reward: { gold: number; xp: number };
+  boss?: boolean;
   onComplete(win: boolean): void;
 }
 
@@ -67,11 +70,20 @@ export function retreat(): void {
 
 function finishBattle(win: boolean): void {
   if (!cfg) return;
-  if (win) spendCampaignRewards(cfg.reward.gold, cfg.reward.xp);
+  let dropLine = '';
+  if (win) {
+    spendCampaignRewards(cfg.reward.gold, cfg.reward.xp);
+    const dropId = rollLoot(Math.random, !!cfg.boss);
+    if (dropId) {
+      addItem(dropId);
+      const d = findItem(dropId);
+      if (d) dropLine = `<p style="color:${d.color}">Найдено: ${d.name} (${RARITY_LABEL[d.rarity]})</p>`;
+    }
+  }
   cfg.onComplete(win);
   const ov = el('battle-overlay');
   ov.innerHTML = `<h2 style="color:${win ? 'var(--gold)' : '#ff8080'}">${win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}</h2>
-    ${win ? `<p class="muted">+${cfg.reward.gold} золота · +${cfg.reward.xp} опыта</p>` : '<p class="muted">Отряд разбит. Стройте состав и качайте снаряжение.</p>'}
+    ${win ? `<p class="muted">+${cfg.reward.gold} золота · +${cfg.reward.xp} опыта</p>${dropLine}` : '<p class="muted">Отряд разбит. Стройте состав и качайте снаряжение.</p>'}
     <button class="btn gold" style="max-width:240px" data-action="battleFinish">Продолжить</button>
     ${win ? '' : '<button class="btn" style="max-width:240px" data-action="retryBattle">Ещё раз</button>'}`;
   ov.style.display = 'flex';

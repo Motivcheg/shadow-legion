@@ -8,6 +8,8 @@ import { upgradeCost } from '../domain/character/stats';
 import { persist, loadState, clearState } from '../services/save';
 import { show, el } from './router';
 import { openWorld } from './worldui';
+import { sellItem } from '../app/state';
+import { findItem, itemStatLine, RARITY_LABEL } from '../data/items';
 import { startBattle } from './battle';
 
 export function renderTitle(): void {
@@ -138,6 +140,7 @@ export function startCampaign(chapter: number, wave: number): void {
     title: CH_NAMES[chapter - 1] + ' — ' + (boss ? 'БОСС: ' + BOSS_NAMES[chapter - 1] : 'Волна ' + wave),
     enemies: team,
     reward: { gold, xp },
+    boss,
     onComplete(win: boolean) {
       const s = getGame();
       if (win) {
@@ -159,6 +162,7 @@ export function startArena(rating: number): void {
     title: 'Арена — бой ' + (s.arenaWins + 1),
     enemies: team,
     reward: { gold: Math.round(100 + 30 * s.streak), xp: Math.round(30 + 8 * s.streak) },
+    boss: false,
     onComplete(win: boolean) {
       const st = getGame();
       if (win) { st.streak++; st.arenaWins++; } else st.streak = 0;
@@ -234,6 +238,30 @@ export function toggleTargetAction(id: string): void {
 export function spendCampaignRewards(gold: number, xp: number): void {
   addGold(gold);
   addXp(xp).forEach((msg) => logOnce(msg));
+}
+
+export function openInventory(): void {
+  const s = getGame();
+  const inv = s.inventory ?? {};
+  const ids = Object.keys(inv).filter((id) => (inv[id] ?? 0) > 0);
+  let html = '<p class="muted">Трофеи с врагов. Продавайте за золото — экипировка предметов в слоты появится дальше.</p>';
+  if (ids.length === 0) {
+    html += '<div class="card"><span class="muted">Сумка пуста. Побеждайте в кампании и на арене — враги роняют предметы, а боссы дропают всегда.</span></div>';
+  }
+  for (const id of ids) {
+    const d = findItem(id);
+    if (!d) continue;
+    const n = inv[id];
+    html += `<div class="card"><div class="row"><b style="color:${d.color}">${d.name}</b><span class="chip">${RARITY_LABEL[d.rarity]} ×${n}</span></div>
+      <div class="statline">${itemStatLine(d)} · Цена продажи: ${d.sell} золота</div>
+      <button class="btn small" data-action="sellItem" data-arg1="${id}">Продать — ${d.sell}з</button></div>`;
+  }
+  el('inventory-body').innerHTML = html;
+  show('screen-inventory');
+}
+
+export function sellAction(id: string): void {
+  if (sellItem(id)) { persist(getGame()); openInventory(); }
 }
 
 function logOnce(t: string): void {
