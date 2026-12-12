@@ -1,3 +1,4 @@
+import { stage, advance, arenaReward } from '../domain/campaign';
 import { getGame, hasSave, initNewGame, setGame, statsOf, powerOf, teamPower,
   addGold, addXp, freeMercs, recruitPool, upgradeGear, gearOf, prefOf, toggleTarget, RECRUIT_COST } from '../app/state';
 import { HEROES } from '../data/heroes';
@@ -101,17 +102,18 @@ export function openForge(): void {
 
 export function openCampaign(): void {
   const s = getGame();
-  let html = '<p class="muted">Бои идут автоматически: ульта срабатывает при полной шкале ярости.</p>';
+  let html = '<p class="muted">Повтор даёт 50% золота и опыта. Босс всегда оставляет предмет.</p>';
+  if (s.chapter > CH_NAMES.length) html += '<h2>Кампания завершена!</h2>';
   for (let c = 1; c <= CH_NAMES.length; c++) {
     html += `<h2>${CH_NAMES[c - 1]}</h2>`;
     if (s.chapter < c) { html += '<p class="muted">Пройдите предыдущую главу.</p>'; continue; }
     for (let wv = 1; wv <= WAVES_PER_CH; wv++) {
-      const waveIdx = (c - 1) * WAVES_PER_CH + wv;
-      const done = waveIdx < (s.chapter - 1) * WAVES_PER_CH + s.wave;
-      const cur = c === s.chapter && wv === s.wave;
-      const boss = wv === WAVES_PER_CH;
-      html += `<div class="card${cur ? ' sel' : ''}"><div class="row"><b>${boss ? 'БОСС: ' + BOSS_NAMES[c - 1] : 'Волна ' + wv + ' — ' + CH_NAMES[c - 1]}</b>
-        ${done ? '<span class="chip">пройдено</span>' : (cur ? `<button class="btn small gold" data-action="startCampaign" data-arg1="${c}" data-arg2="${wv}">В бой</button>` : '<span class="chip">закрыто</span>')}</div></div>`;
+      const entry = stage(s, c, wv);
+      const cur = entry && !entry.replay;
+      const title = wv === WAVES_PER_CH ? BOSS_NAMES[c - 1] : 'Волна ' + wv;
+      html += `<div class="card${cur ? ' sel' : ''}"><div class="row"><b>${title}</b>
+        ${entry ? `<span class="muted">${entry.reward.gold} золота · ${entry.reward.xp} опыта</span>
+        <button class="btn small ${cur ? 'gold' : ''}" data-action="startCampaign" data-arg1="${c}" data-arg2="${wv}">${cur ? 'В бой' : 'Повторить'}</button>` : '<span class="chip">закрыто</span>'}</div></div>`;
     }
   }
   el('campaign-body').innerHTML = html;
@@ -130,25 +132,22 @@ export function openArena(): void {
 }
 
 export function startCampaign(chapter: number, wave: number): void {
-  const boss = wave === WAVES_PER_CH;
-  const waveIdx = (chapter - 1) * WAVES_PER_CH + wave;
+  const entry = stage(getGame(), chapter, wave);
+  if (!entry) return;
+  const { boss, reward } = entry;
   const team = campaignTeam(chapter, wave, WAVES_PER_CH).map((e, i) => ({
     name: e.isBoss ? BOSS_NAMES[chapter - 1] : e.name.replace('ENEMY', 'Противник ' + (i + 1)),
     hp: e.hp, atk: e.atk, def: e.def, spd: e.spd, color: e.color, skill: e.skill, isBoss: e.isBoss,
   }));
-  const gold = Math.round((60 + 18 * waveIdx) * (boss ? 2.5 : 1));
-  const xp = Math.round((40 + 12 * waveIdx) * (boss ? 2.5 : 1));
   startBattle({
     title: CH_NAMES[chapter - 1] + ' — ' + (boss ? 'БОСС: ' + BOSS_NAMES[chapter - 1] : 'Волна ' + wave),
     enemies: team,
-    reward: { gold, xp },
+    reward,
+    campaign: true,
     boss,
     onComplete(win: boolean) {
       const s = getGame();
-      if (win) {
-        if (wave === WAVES_PER_CH) { s.chapter = Math.max(s.chapter, chapter + 1); s.wave = 1; }
-        else if (s.chapter === chapter && s.wave === wave) s.wave = wave + 1;
-      }
+      if (win) advance(s, chapter, wave);
       persist(s);
     },
   });
@@ -163,7 +162,7 @@ export function startArena(rating: number): void {
   startBattle({
     title: 'Арена — бой ' + (s.arenaWins + 1),
     enemies: team,
-    reward: { gold: Math.round(100 + 30 * s.streak), xp: Math.round(30 + 8 * s.streak) },
+    reward: arenaReward(s.streak),
     boss: false,
     onComplete(win: boolean) {
       const st = getGame();

@@ -1,4 +1,6 @@
-import { getGame, statsOf, prefOf, addItem } from '../app/state';
+import { arenaReward } from '../domain/campaign';
+import { CH_NAMES, WAVES_PER_CH } from '../data/chapters';
+import { needXp, getGame, statsOf, prefOf, addItem } from '../app/state';
 import { rollLoot } from '../domain/inventory/loot';
 import { findItem, RARITY_LABEL } from '../data/items';
 import type { StatusDef } from '../data/types';
@@ -14,6 +16,7 @@ interface BattleConfig {
   enemies: { name: string; hp: number; atk: number; def: number; spd: number; color: string;
     skill: { name: string; kind: string; mult: number; hits?: number; status?: StatusDef }; isBoss: boolean }[];
   reward: { gold: number; xp: number };
+  campaign?: boolean;
   boss?: boolean;
   onComplete(win: boolean): void;
 }
@@ -44,6 +47,8 @@ function enemySpec(idx: number): UnitSpec {
 }
 
 export function startBattle(config: BattleConfig): void {
+  floaties = [];
+  effects = [];
   cfg = config;
   const s = getGame();
   const allyIds = ['hero_' + s.cls, ...s.mercs.filter((m): m is string => !!m)];
@@ -53,7 +58,7 @@ export function startBattle(config: BattleConfig): void {
   el('battle-title').textContent = config.title;
   el('log').innerHTML = '';
   el('battle-overlay').style.display = 'none';
-  el('btn-speed').textContent = 'x1';
+  el('btn-speed').textContent = 'x' + speed;
   show('screen-battle');
   loop();
 }
@@ -66,11 +71,15 @@ export function toggleSpeed(): void {
 
 export function retreat(): void {
   if (!battle || battle.over) return;
-  finishBattle(false);
+  finishBattle(false, true);
 }
 
-function finishBattle(win: boolean): void {
-  if (!cfg) return;
+function finishBattle(win: boolean, withdrew = false): void {
+  if (!cfg || !battle) return;
+  cancelAnimationFrame(raf);
+  battle = null;
+  const s = getGame();
+  const oldLevel = s.level;
   let dropLine = '';
   if (win) {
     spendCampaignRewards(cfg.reward.gold, cfg.reward.xp);
@@ -82,10 +91,14 @@ function finishBattle(win: boolean): void {
     }
   }
   cfg.onComplete(win);
+  const next = cfg.campaign && win && s.chapter <= CH_NAMES.length;
+  const progress = s.level === 60 ? 'Максимальный уровень' : `До уровня ${s.level + 1} осталось ${needXp() - s.xp} опыта`;
   const ov = el('battle-overlay');
-  ov.innerHTML = `<h2 style="color:${win ? 'var(--gold)' : '#ff8080'}">${win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}</h2>
-    ${win ? `<p class="muted">+${cfg.reward.gold} золота · +${cfg.reward.xp} опыта</p>${dropLine}` : '<p class="muted">Отряд разбит. Стройте состав и качайте снаряжение.</p>'}
-    <button class="btn gold" style="max-width:240px" data-action="battleFinish">Продолжить</button>
+  ov.innerHTML = `<h2 style="color:${win ? 'var(--gold)' : '#ff8080'}">${withdrew ? 'ОТСТУПЛЕНИЕ' : win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}</h2>
+    ${win ? `<p class="muted">+${cfg.reward.gold} золота · +${cfg.reward.xp} опыта</p>${dropLine}` : '<p class="muted">Наград нет. Попробуй изменить состав отряда или улучшить снаряжение.</p>'}
+    ${win ? `<p>${s.level > oldLevel ? 'Новый уровень ' + s.level + '! ' : ''}${progress}</p>` : ''}
+    ${next ? `<button class="btn gold" data-action="startCampaign" data-arg1="${s.chapter}" data-arg2="${s.wave}">${CH_NAMES[s.chapter - 1]} · ${s.wave === WAVES_PER_CH ? 'Босс' : 'Волна ' + s.wave} →</button>` : ''}
+    <button class="btn" data-action="battleFinish">В город</button>
     ${win ? '' : '<button class="btn" style="max-width:240px" data-action="retryBattle">Ещё раз</button>'}`;
   ov.style.display = 'flex';
 }
@@ -93,7 +106,7 @@ function finishBattle(win: boolean): void {
 export function battleFinish(): void { battle = null; cfg = null; openWorld(); }
 export function retryBattle(): void {
   if (!cfg) { battleFinish(); return; }
-  const copy = { ...cfg, enemies: cfg.enemies.map((e) => ({ ...e, skill: { ...e.skill } })), reward: { ...cfg.reward } };
+  const copy = { ...cfg, enemies: cfg.enemies.map((e) => ({ ...e, skill: { ...e.skill } })), reward: cfg.campaign ? cfg.reward : arenaReward(getGame().streak) };
   battle = null;
   startBattle(copy);
 }
@@ -113,7 +126,11 @@ function loop(): void {
       floaties = floaties.filter((f) => f.t > 0);
       for (const e of effects) { e.t -= sdt; e.r += sdt * 260; }
       effects = effects.filter((e) => e.t > 0);
-      if (battle.over) finishBattle(battle.winner === 'L');
+      if (battle.over) {
+        draw();
+        finishBattle(battle.winner === 'L');
+        return;
+      }
     }
     draw();
     raf = requestAnimationFrame(tick);
