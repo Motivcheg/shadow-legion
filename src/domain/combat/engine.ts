@@ -1,4 +1,4 @@
-import type { SkillDef } from '../../data/types';
+import type { SkillDef, StatusDef, StatusKind } from '../../data/types';
 import type { Stats } from '../character/stats';
 
 export type Side = 'L' | 'R';
@@ -26,6 +26,9 @@ export interface CombatUnit {
   y: number;
   w: number;
   isBoss: boolean;
+  stun: number;
+  bleed: number;
+  bleedDmg: number;
   atkT: number;
   hitFlash: number;
 }
@@ -36,6 +39,8 @@ export type CombatEvent =
   | { type: 'shield'; unit: CombatUnit; amount: number }
   | { type: 'skill'; unit: CombatUnit; skill: string }
   | { type: 'death'; unit: CombatUnit }
+  | { type: 'status'; unit: CombatUnit; kind: StatusKind; amount?: number }
+  | { type: 'skip'; unit: CombatUnit }
   | { type: 'end'; winner: Side };
 
 export interface UnitSpec {
@@ -112,6 +117,9 @@ export class Battle {
       y: spec.y,
       w: spec.w,
       isBoss: !!spec.isBoss,
+      stun: 0,
+      bleed: 0,
+      bleedDmg: 0,
       atkT: 0.4 + this.rng() * 0.6,
       hitFlash: 0,
     }));
@@ -181,6 +189,19 @@ export class Battle {
     target.hitFlash = 1;
   }
 
+  /** Наложение статуса с навыка: стун пропускает действия, кровотечение тикает уроном. */
+  private applyStatus(from: CombatUnit, target: CombatUnit, st?: StatusDef): void {
+    if (!st || !target.alive) return;
+    if (st.kind === 'stun') {
+      if (target.stun < st.dur) target.stun = st.dur;
+      this.events.push({ type: 'status', unit: target, kind: 'stun' });
+    } else {
+      target.bleed = st.dur;
+      target.bleedDmg = Math.max(1, Math.round(from.atk * (st.ratio ?? 0.4)));
+      this.events.push({ type: 'status', unit: target, kind: 'bleed', amount: target.bleedDmg });
+    }
+  }
+
   private healAllies(u: CombatUnit, friends: CombatUnit[], mult: number): void {
     for (const a of friends) {
       if (!a.alive) continue;
@@ -210,23 +231,23 @@ export class Battle {
         this.shieldAllies(friends, sk.mult);
         break;
       case 'aoe':
-        for (const f of foes) if (f.alive) this.doAttack(u, f, sk.mult * boost);
+        for (const f of foes) if (f.alive) { this.doAttack(u, f, sk.mult * boost); this.applyStatus(u, f, sk.status); }
         break;
       case 'multi': {
         for (let i = 0; i < (sk.hits ?? 3) && aliveFoes.length; i++) {
           const f = aliveFoes[Math.floor(this.rng() * aliveFoes.length)];
-          if (f && f.alive) this.doAttack(u, f, sk.mult * boost);
+          if (f && f.alive) { this.doAttack(u, f, sk.mult * boost); this.applyStatus(u, f, sk.status); }
         }
         break;
       }
       case 'weakest': {
         const t = this.weakestOf(aliveFoes);
-        if (t) this.doAttack(u, t, sk.mult * boost);
+        if (t) { this.doAttack(u, t, sk.mult * boost); this.applyStatus(u, t, sk.status); }
         break;
       }
       default: {
         const t = this.frontOf(foes);
-        if (t) this.doAttack(u, t, sk.mult * boost);
+        if (t) { this.doAttack(u, t, sk.mult * boost); this.applyStatus(u, t, sk.status); }
         break;
       }
     }
@@ -248,6 +269,16 @@ export class Battle {
       if (u.atkT > 0) continue;
       u.atkT = 1 / u.spd;
       if (u.s2cd > 0) u.s2cd--;
+      if (u.bleed > 0) {
+        u.bleed--;
+        this.applyDamage(u, u.bleedDmg, false, 'Кровотечение');
+        if (!u.alive) continue;
+      }
+      if (u.stun > 0) {
+        u.stun--;
+        this.events.push({ type: 'skip', unit: u });
+        continue;
+      }
       const foes = this.side(u.side === 'L' ? 'R' : 'L');
       const friends = this.side(u.side);
       if (!foes.some((f) => f.alive)) continue;
@@ -266,4 +297,4 @@ export class Battle {
     if (!this.side('L').some((u) => u.alive)) this.finish('R');
     else if (!this.side('R').some((u) => u.alive)) this.finish('L');
   }
-}
+        }
