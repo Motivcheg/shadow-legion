@@ -8,7 +8,7 @@ export function stickVector(dx: number, dy: number) {
   return { vx: x * speed, vy: y * speed, left: x * Math.min(radius,d), top: y * Math.min(radius,d) };
 }
 
-export function mountStick(canvas: HTMLCanvasElement, pad: HTMLElement, allowed: () => boolean) {
+export function mountStick(canvas: HTMLCanvasElement, pad: HTMLElement, allowed: (event: PointerEvent) => boolean) {
   const knob = pad.querySelector('i')!;
   const signal = new AbortController();
   const options = { signal: signal.signal };
@@ -24,7 +24,7 @@ export function mountStick(canvas: HTMLCanvasElement, pad: HTMLElement, allowed:
   }
 
   canvas.addEventListener('pointerdown', e => {
-    if (pointer !== null || e.button !== 0 || !allowed()) return;
+    if (pointer !== null || e.button !== 0 || !allowed(e)) return;
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
     x = e.clientX;
@@ -32,12 +32,12 @@ export function mountStick(canvas: HTMLCanvasElement, pad: HTMLElement, allowed:
     pad.style.left = x + 'px';
     pad.style.top = y + 'px';
     knob.style.transform = 'none';
-    pad.classList.add('held');
   }, options);
 
   canvas.addEventListener('pointermove', e => {
     if (e.pointerId !== pointer) return;
     const v = stickVector(e.clientX - x, e.clientY - y);
+    if (v.vx || v.vy) pad.classList.add('held');
     motion.vx = v.vx;
     motion.vy = v.vy;
     knob.style.transform = `translate(${v.left}px,${v.top}px)`;

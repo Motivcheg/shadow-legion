@@ -1,6 +1,6 @@
 import { beforeEach, it, expect } from 'vitest';
-import { defaultState, initNewGame, getGame, addItem, equipItem, sellItem, setGame, unequipItem, upgradeGear, statsOf } from '../src/app/state';
-import { forge, activeWeapon, toggleStone, sockets, type Stone } from '../src/domain/forge';
+import { defaultState, initNewGame, getGame, addItem, equipItem, sellItem, setGame, unequipItem, statsOf } from '../src/app/state';
+import { forge, activeWeapon, toggleStone, enhance, supplies, sockets, type Stone } from '../src/domain/forge';
 import { encounter, resetRun, run, exchange, routes } from '../src/domain/hunt';
 import { Battle, type UnitSpec } from '../src/domain/combat/engine';
 import { findItem } from '../src/data/items';
@@ -77,10 +77,11 @@ it('хранит вставки и заточку на конкретной ве
   addItem('bone_dagger',2);
   equipItem('bone_dagger');
   const w = activeWeapon(s);
+  supplies(s);
   f.gems.echo = 1;
-  expect(toggleStone(s,'echo')).toBe(false);
-  upgradeGear('hero_warrior','w');
   expect(toggleStone(s,'echo')).toBe(true);
+  expect(enhance(s,w.uid)).toBe(true);
+  expect(w.level).toBe(1);
   expect(f.gems.echo).toBe(0);
   unequipItem('w');
   expect(activeWeapon(s).gems).toEqual([]);

@@ -1,3 +1,4 @@
+import { supplies } from '../domain/forge';
 import { getGame } from '../app/state';
 import { HEROES } from '../data/heroes';
 import { Field, area, areas } from '../domain/field';
@@ -13,6 +14,10 @@ export function openWorld() {
   show('screen-world');
   renderHud();
   if (world) { world.refresh(); return; }
+  if (!getGame().stock) {
+    supplies(getGame());
+    persist(getGame());
+  }
   world=new Field(()=>{persist(getGame());renderHud();});
   mount(world);
 }
@@ -21,24 +26,38 @@ function mount(field:Field) {
   const canvas=el<HTMLCanvasElement>('field');
   const view=new FieldView(canvas);
   const active=()=>el('screen-world').classList.contains('active') && !isPaused();
-  const stick=mountStick(canvas,el('world-stick'),()=>active() && field.hp>0);
+  const stick=mountStick(canvas,el('world-stick'),e=>active() && field.hp>0 &&
+    e.clientX < innerWidth*.54 && e.clientY > innerHeight*.38 &&
+    !field.nearest(view.point(e.clientX,e.clientY),32));
+  const pause=el('pause-game');
+  pause.onpointerdown=e=>{
+    if(e.button===0 && active()) {
+      e.preventDefault();
+      show('screen-menu');
+    }
+  };
   const keys=new Set<string>();
   const attack=el('attack');
   const skill=el<HTMLButtonElement>('skill');
   const ultimate=el<HTMLButtonElement>('ultimate');
   const dash=el<HTMLButtonElement>('dash');
   let held:number|null=null;
-  let tap:PointerEvent|null=null;
-  function reset() { keys.clear();held=null;tap=null;stick.reset(); }
+  const taps=new Map<number,PointerEvent>();
+  function reset() { keys.clear();held=null;taps.clear();stick.reset(); }
   window.addEventListener('blur',reset);
   window.addEventListener('resize',reset);
   document.addEventListener('world-stop',reset);
-  canvas.onpointerdown=e=>{tap=e;};
+  canvas.onpointerdown=e=>{taps.set(e.pointerId,e);};
+  canvas.onpointercancel=e=>{taps.delete(e.pointerId);};
+  canvas.onpointermove=e=>{
+    const tap=taps.get(e.pointerId);
+    if(tap && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)>7) taps.delete(e.pointerId);
+  };
   canvas.onpointerup=e=>{
-    if (tap?.pointerId===e.pointerId && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<9) {
-      field.target=field.nearest(view.point(e.clientX,e.clientY),30);
-    }
-    tap=null;
+    const tap=taps.get(e.pointerId);
+    if (tap && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<=7)
+      field.target=field.nearest(view.point(e.clientX,e.clientY),32);
+    taps.delete(e.pointerId);
   };
   attack.onpointerdown=e=>{
     if (held!==null || e.button!==0) return;
@@ -51,9 +70,18 @@ function mount(field:Field) {
   }
   attack.onclick=e=>{if (!e.detail) field.act('attack');};
   canvas.oncontextmenu=attack.oncontextmenu=e=>e.preventDefault();
-  skill.onclick=()=>field.act('skill');
-  ultimate.onclick=()=>field.act('ultimate');
-  dash.onclick=()=>field.act('dash');
+  for (const [button,action] of [[skill,'skill'],[ultimate,'ultimate'],[dash,'dash']] as const) {
+    button.onpointerdown=e=>{
+      if(e.button!==0 || !active()) return;
+      e.preventDefault();
+      const {vx,vy}=stick.motion;
+      const length=Math.hypot(vx,vy);
+      if(action==='dash' && length) field.facing={x:vx/length,y:vy/length};
+      field.act(action);
+    };
+    button.onclick=e=>{if(e.detail===0) field.act(action);};
+    button.oncontextmenu=e=>e.preventDefault();
+  }
   el('revive').onclick=()=>{reset();field.revive();};
   window.addEventListener('keydown',e=>{
     if (!active() || e.ctrlKey || e.metaKey || e.altKey) return;

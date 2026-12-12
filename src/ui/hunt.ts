@@ -1,45 +1,125 @@
 import { getGame } from '../app/state';
-import { findItem, itemStatLine } from '../data/items';
-import { activeWeapon, forge, keys, sockets, stones, toggleStone, type Stone } from '../domain/forge';
+import { findItem, itemStatLine, RARITY_LABEL, SLOT_LABEL } from '../data/items';
+import { enhance, forge, keys, offer, sockets, stones, supplies, toggleStone, type Stone } from '../domain/forge';
 import { exchange, recipes } from '../domain/hunt';
 import { persist } from '../services/save';
+import { show, el } from './router';
 
-
-import { openForge } from './menus';
-
-function name(id: string) {
-  return findItem(id)?.name ?? stones[id as Stone]?.[0];
+const shapes:Record<string,string>={
+  rust_blade:'M8 28 26 6 34 5 32 14 13 32Z M5 22 19 35 M4 36 11 29',
+  bone_dagger:'M8 32 Q23 28 31 5 Q35 24 14 35Z M5 25 16 36',
+  moon_lance:'M4 36 26 14 M15 17 34 4 28 23 25 14Z M13 22 19 28',
+  void_reaver:'M6 34 17 22 16 15 34 4 25 23 18 23 8 36Z M6 18 21 33',
+  ash_blade:'M6 34 12 26 10 18 21 17 20 10 35 4 28 20 22 20 19 29Z M5 22 18 35',
+  wooden_charm:'M5 5 Q20 31 35 5 M20 15 29 24 20 35 11 24Z M20 21V28',
+  wolf_fang:'M6 5 20 14 34 5 M13 14 27 14 Q28 26 14 36 Q20 24 13 14Z',
+  worn_mail:'M5 11 14 5 Q20 15 26 5 L35 11 32 20 29 18 29 34 11 34 11 18 8 20Z M12 24H28',
+  shadow_plate:'M4 6 18 12 20 20 22 12 36 6 32 20 28 32 20 36 12 32 8 20Z M10 22 20 28 30 22',
+  twilight_aegis:'M4 9 20 4 36 9 Q35 30 20 36 Q5 29 4 9Z M20 9 27 19 20 30 13 19Z',
+};
+function icon(id:string) {
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${shapes[id] ?? shapes.rust_blade}"/></svg>`;
 }
 
-export function forgePanel() {
-  const s = getGame(), f = forge(s), w = activeWeapon(s);
-  return `<div class="row">
-    <button class="btn small" data-action="openInventory">Сумка</button><b>${s.gold} золота</b></div>
-    <div class="card"><b>${name(w.id) ?? 'Стартовое оружие'} +${w.level}</b>
-    <p>Гнёзда ${w.gems.length} / ${sockets(w)} · Осколки ${f.shards}</p>
-    <p class="statline">Первое гнездо на +1, второе у редких и эпических на +3, третье у эпических на +5. Снятие бесплатно. Заточка остаётся на вещи.</p>
-    ${keys.map(k => `<div class="stone"><b>${stones[k][0]} ×${f.gems[k]}</b> ${w.gems.includes(k) ? '· Вставлен' : ''}
-      <p class="statline">${stones[k][1]}</p>
-      <button class="btn small" data-action="craft" data-arg1="${k}" ${f.shards < recipes.shards ? 'disabled' : ''}>Создать · ${recipes.shards} оск.</button>
-      <button class="btn small gold" data-action="socket" data-arg1="${k}" ${!w.gems.includes(k) && (!f.gems[k] || sockets(w) <= w.gems.length) ? 'disabled' : ''}>${w.gems.includes(k) ? 'Снять' : 'Вставить'}</button></div>`).join('')}
-    <div class="stone"><b>Клятва пепла</b> · ${itemStatLine(findItem('ash_blade')!)}
-    <button class="btn small" data-action="craft" data-arg1="ash_blade" ${f.marks < recipes.marks ? 'disabled' : ''}>Заказать · ${f.marks}/${recipes.marks} знаков</button></div></div>`;
-}
-
-export function forgeAction(id: string, insert: boolean) {
-  if (insert ? toggleStone(getGame(), id as Stone) : exchange(id)) {
-    persist(getGame());
-    openForge();
+export function openInventory() {
+  const s=getGame(), f=forge(s), stock=supplies(s);
+  const items=f.weapons.filter(w=>w.uid!==f.active && w.id!=='starter')
+    .map(w=>({id:w.id,uid:w.uid,badge:'+'+w.level}));
+  for(const [id,n] of Object.entries(s.inventory ?? {})) {
+    const d=findItem(id);
+    if(d && d.slot!=='w' && n>0) items.push({id,uid:0,badge:n>1?'×'+n:''});
+  }
+  const slots=items.map(({id,uid,badge})=>{
+    const d=findItem(id)!;
+    return `<button class="bag-slot" style="--grade:${d.color}" aria-label="${d.name} ${badge}"
+      data-action="inspect" data-arg1="${id}" data-arg2="${uid}">${icon(id)}<span>${badge}</span></button>`;
+  });
+  const count=Math.max(36,Math.ceil(slots.length/6)*6);
+  el('inventory-body').innerHTML=`<div class="row"><b>${s.gold} золота · Рун ${stock.runes}</b>
+    <button class="btn small gold" data-action="openForge">Заточка</button></div>
+    <p class="statline">${slots.length?'Нажми или удерживай предмет, чтобы открыть его свойства.':'Сумка пуста. Ищи добычу к северу от лагеря.'}</p>
+    <div class="bag-grid">${slots.join('')}${'<i></i>'.repeat(count-slots.length)}</div>
+    <div class="card"><b>Талисманы</b><p>${keys.map(k=>stones[k][0]+' ×'+f.gems[k]).join(' · ')}</p>
+    <p class="statline">Знаки кузнеца · ${f.marks} · Осколки · ${f.shards}</p></div>`;
+  show('screen-inventory');
+  for(const slot of document.querySelectorAll<HTMLButtonElement>('.bag-slot')) {
+    let timer:number|undefined;
+    const cancel=()=>window.clearTimeout(timer);
+    slot.onpointerdown=e=>{
+      slot.setPointerCapture(e.pointerId);
+      const {clientX,clientY}=e;
+      slot.onpointermove=p=>{if(Math.hypot(p.clientX-clientX,p.clientY-clientY)>8) cancel();};
+      timer=window.setTimeout(()=>slot.click(),450);
+    };
+    slot.onpointercancel=slot.onpointerup=slot.onpointerleave=cancel;
+    slot.oncontextmenu=e=>e.preventDefault();
   }
 }
 
-export function weaponsPanel() {
-  const f = forge(getGame());
-  return f.weapons.filter(w => w.uid !== f.active && w.id !== 'starter').map(w => {
-    const d = findItem(w.id)!;
-    return `<div class="card"><b style="color:${d.color}">${d.name} +${w.level}</b> · №${w.uid}
-      <p class="statline">${itemStatLine(d)} · Гнёзда ${w.gems.length}/${sockets(w)} ${w.gems.map(k => stones[k][0]).join(' · ')}</p>
-      <button class="btn small gold" data-action="equipItem" data-arg1="${w.id}" data-arg2="${w.uid}">Надеть</button>
-      ${w.level || w.gems.length ? '<small>Улучшение защищает от продажи</small>' : `<button class="btn small" data-action="sellItem" data-arg1="${w.id}" data-arg2="${w.uid}">Продать · ${d.sell}з</button>`}</div>`;
-  }).join('');
+export function inspect(id:string,uid:number) {
+  const d=findItem(id), f=forge(getGame());
+  const w=f.weapons.find(item=>item.uid===uid && item.id===id);
+  if(!d || (d.slot==='w' && !w)) return;
+  const args=`data-arg1="${id}" data-arg2="${uid || ''}"`;
+  const box=el<HTMLDialogElement>('item-sheet');
+  box.innerHTML=`<div class="row"><b style="color:${d.color}">${d.name} ${w?'+'+w.level:''}</b>
+    <button class="btn small" data-action="closeItem">Закрыть</button></div>
+    <p>${SLOT_LABEL[d.slot]} · ${RARITY_LABEL[d.rarity]}</p>
+    <p>${itemStatLine(d)}</p>
+    ${w?`<p>Атака от заточки +${w.level*6}% · Гнёзда ${w.gems.length}/${sockets(w)}</p>
+      <p>${w.gems.map(k=>stones[k][0]).join(' · ')}</p>
+      <button class="btn" data-action="openForge" data-arg1="${uid}">Заточка и талисманы</button>`:''}
+    <button class="btn gold" data-action="equipItem" ${args}>Надеть</button>
+    ${w && (w.level || w.gems.length)?'<p>Улучшенная вещь защищена от продажи.</p>':
+      `<button class="btn" data-action="sellItem" ${args}>Продать за ${d.sell} золота</button>`}`;
+  if (!box.open) box.showModal();
+}
+
+let selected=0;
+export function openForge(uid=forge(getGame()).active,notice='') {
+  const s=getGame(), f=forge(s), stock=supplies(s);
+  const plan=offer(s,uid);
+  if(!plan) return;
+  selected=uid;
+  const {weapon:w,level,cost,chance}=plan;
+  const title=w ? findItem(w.id)?.name ?? 'Стартовое оружие' : 'Броня героя';
+  const space=w && sockets(w)>w.gems.length;
+  el('forge-body').innerHTML=`<div class="row">
+    <button class="btn small" data-action="openForge">Моё оружие</button>
+    <button class="btn small" data-action="openForge" data-arg1="0">Броня</button>
+    <button class="btn small" data-action="openInventory">Сумка</button></div>
+    <div class="card sel"><b>${title} +${level}</b> ${w && uid!==f.active?'· из сумки':''}
+    <p>${w?'Атака':'Здоровье'} +${level*6}%${w?'':' · Защита +'+2*level}</p>
+    <p>Рун заточки · ${stock.runes}</p>
+    ${chance?`<button class="btn gold" data-action="enhance" ${stock.runes<cost?'disabled':''}>Заточить до +${level+1} · ${chance}% · Рун ${cost}</button>
+    <p class="statline">${stock.runes<cost?'Не хватает рун. ':''}Каждый враг даёт руну, босс — пять. При неудаче теряются только руны, шанс растёт на 5 п. п.</p>`:'<p>Достигнут предел заточки</p>'}
+    <strong role="status">${notice}</strong></div>
+    ${w?`<h2>Талисманы · ${w.gems.length}/${sockets(w)}</h2>
+    <p class="statline">Каждый пятый враг даёт талисман. До следующего · ${5-stock.kills%5}. Снятие бесплатно. Второе гнездо у редких и эпических на +3, третье у эпических на +5.</p>
+    ${keys.map(k=>{
+      const inSlot=w.gems.includes(k);
+      return `<div class="card"><b>${stones[k][0]} ×${f.gems[k]}</b> ${inSlot?'· Вставлен':''}
+        <p class="statline">${stones[k][1]}</p>
+        <button class="btn" data-action="socket" data-arg1="${k}" ${!inSlot && (!space || !f.gems[k])?'disabled':''}>
+          ${inSlot?'Снять':!space?'Сначала освободи гнездо':f.gems[k]?'Вставить':'Найди на охоте'}</button>
+        ${f.shards>=recipes.shards?`<button class="btn small" data-action="craft" data-arg1="${k}">Создать за ${recipes.shards} осколков</button>`:''}</div>`;
+    }).join('')}`:''}
+    <div class="card"><b>Клятва пепла</b> · ${itemStatLine(findItem('ash_blade')!)}
+    <button class="btn" data-action="craft" data-arg1="ash_blade" ${f.marks<recipes.marks?'disabled':''}>Заказать · ${f.marks}/${recipes.marks} знаков</button></div>`;
+  show('screen-forge');
+  if(!notice) window.scrollTo(0,0);
+}
+
+export function forgeAction(id:string,insert:boolean) {
+  let message='';
+  if(id==='enhance'){
+    const result=enhance(getGame(),selected);
+    if(result===null) return;
+    message=result?'Успех! Уровень вырос.':'Неудача. Уровень сохранён.';
+  } else {
+    if(!(insert?toggleStone(getGame(),id as Stone,selected):exchange(id))) return;
+    message=insert?'Гнёзда обновлены':'Предмет создан';
+  }
+  persist(getGame());
+  openForge(selected,message);
 }

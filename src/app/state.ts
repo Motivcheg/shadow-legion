@@ -1,12 +1,13 @@
 import type { Mode, Path } from '../domain/legion';
 import { forge, activeWeapon, createWeapon, type newForge } from '../domain/forge';
-import { emptyGear, unitPower, unitStats, upgradeCost, xpNeed, type Gear } from '../domain/character/stats';
+import { emptyGear, unitPower, unitStats, xpNeed, type Gear } from '../domain/character/stats';
 import { HEROES } from '../data/heroes';
 import { MERCS, RECRUIT_COST, findMerc } from '../data/mercenaries';
 import { findItem } from '../data/items';
 
 export interface GameState {
   v: number;
+  stock?: { runes: number; kills: number; armorFails: number };
   mode?: Mode;
   veterans?: Record<string, number>;
   paths?: Record<string, Path>;
@@ -127,16 +128,6 @@ export function freeMercs(): string[] {
 export function recruitPool(): string[] {
   const s = getGame();
   return MERCS.filter((m) => !s.owned.includes(m.id)).map((m) => m.id);
-}
-export function upgradeGear(id: string, slot: 'w' | 'a'): boolean {
-  const s = getGame();
-  const g = gearOf(id);
-  const cost = upgradeCost(g[slot]);
-  if (s.gold < cost) return false;
-  s.gold -= cost;
-  if (id === 'hero_' + s.cls && slot === 'w') activeWeapon(s).level++;
-  else (s.gear[id] ??= emptyGear())[slot]++;
-  return true;
 }
 export function prefOf(id: string): 'front' | 'weakest' {
   return (state?.pref ?? {})[id] ?? 'front';

@@ -4,11 +4,11 @@ import { findItem } from '../data/items';
 export const stones = {
   split: ['Раскол', 'Обычные удары наносят щиту на 25% больше урона.'],
   echo: ['Отзвук', 'Каждая четвёртая обычная атака даёт до 10 ярости.'],
-  vow: ['Обет', 'Раз за бой при 35% здоровья и ниже даёт щит на 12% максимума.'],
+  vow: ['Обет', 'При 35% здоровья и ниже даёт щит на 12% максимума. Восстанавливается вне боя.'],
 } as const;
 export type Stone = keyof typeof stones;
 export const keys = Object.keys(stones) as Stone[];
-export interface Weapon { uid: number; id: string; level: number; gems: Stone[] }
+export interface Weapon { fails?: number; uid: number; id: string; level: number; gems: Stone[] }
 
 export function newForge() {
   return {
@@ -46,12 +46,13 @@ export function activeWeapon(s: GameState) {
 
 export function sockets(w: Weapon) {
   const rarity = findItem(w.id)?.rarity;
-  return Math.min(rarity === 'epic' ? 3 : rarity === 'rare' ? 2 : 1, Math.ceil(w.level / 2));
+  return Math.min(rarity === 'epic' ? 3 : rarity === 'rare' ? 2 : 1, Math.max(1,Math.ceil(w.level / 2)));
 }
 
-export function toggleStone(s: GameState, key: Stone) {
+export function toggleStone(s: GameState, key: Stone, uid=forge(s).active) {
   if (!keys.includes(key)) return false;
-  const w = activeWeapon(s), f = forge(s);
+  const f = forge(s), w = f.weapons.find(item=>item.uid===uid);
+  if (!w) return false;
   const i = w.gems.indexOf(key);
   if (i >= 0) {
     w.gems.splice(i, 1);
@@ -62,4 +63,43 @@ export function toggleStone(s: GameState, key: Stone) {
     w.gems.push(key);
   }
   return true;
+}
+
+export function supplies(s:GameState) {
+  if (!s.stock) {
+    s.stock={runes:3,kills:0,armorFails:0};
+    const f=forge(s);
+    if (!f.gems.echo && !f.weapons.some(w=>w.gems.includes('echo'))) f.gems.echo=1;
+  }
+  return s.stock;
+}
+
+const chances=[100,100,85,65,45,25,15,8,4,2];
+export function offer(s:GameState,uid:number) {
+  const stock=supplies(s);
+  const weapon=forge(s).weapons.find(w=>w.uid===uid);
+  const armor=s.gear['hero_'+s.cls];
+  if (uid!==0 && !weapon) return null;
+  const level=weapon?.level ?? armor.a;
+  const fails=weapon ? weapon.fails ?? 0 : stock.armorFails;
+  const chance=level>=chances.length ? 0 : Math.min(100,chances[level]+5*fails);
+  return {weapon,armor,level,chance,cost:1+Math.floor(level/2)};
+}
+
+// uid 0 refers to the hero's armor slot. Weapons have individual positive ids.
+export function enhance(s:GameState,uid:number,random=Math.random) {
+  const plan=offer(s,uid);
+  const stock=supplies(s);
+  if (!plan || !plan.chance || stock.runes<plan.cost) return null;
+  const {weapon,armor,cost,chance}=plan;
+  stock.runes-=cost;
+  const success=random()*100<chance;
+  if (weapon) {
+    if (success) weapon.level++;
+    weapon.fails=success ? 0 : (weapon.fails ?? 0)+1;
+  } else {
+    if (success) armor.a++;
+    stock.armorFails=success ? 0 : stock.armorFails+1;
+  }
+  return success;
 }

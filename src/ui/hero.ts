@@ -5,7 +5,7 @@ import { show, el } from './router';
 import { getGame, statsOf, powerOf, needXp, gearOf, equippedOf, equipBonusStats } from '../app/state';
 import { HEROES } from '../data/heroes';
 import { findItem } from '../data/items';
-import { upgradeCost } from '../domain/character/stats';
+import { ultimatePower } from '../domain/field';
 
 function statRow(label: string, value: string | number): string {
   return `<div class="row"><span class="muted">${label}</span><b>${value}</b></div>`;
@@ -63,13 +63,13 @@ export function openHero(): void {
   parts.push(`<div class="card"><b>Снаряжение</b>
     ${statRow('Оружие', '+' + g.w + ' (урон +6% за уровень)')}
     ${statRow('Броня', '+' + g.a + ' (HP +6%, защита +2 за уровень)')}
-    <p class="statline">Улучшения — в кузнице: оружие ${upgradeCost(g.w)}, броня ${upgradeCost(g.a)} золота.</p>
+    <p class="statline">Заточка за руны в кузнице. Первый слот талисмана открыт сразу.</p>
   </div>`);
 
   parts.push(`<div class="card"><b>Навыки</b>
     <div class="skill"><b>Базовая атака</b><div class="statline">Удар по выбранной или ближайшей цели. Ярость: +18 за удар, +6 за полученный урон.</div></div>
     ${def.skill2 ? `<div class="skill"><b>${def.skill2.name}</b><div class="statline">${s.cls==='mage'?'Урон и обездвиживание на 2 секунды':s.cls==='ranger'?'Урон залпа 180%':'Урон 220%'}. Перезарядка 4 секунды.</div></div>` : ''}
-    <div class="skill"><b>${def.skill.name}</b><div class="statline">Атака по области. Ульта: требует 100 ярости.</div></div>
+    <div class="skill"><b>${def.skill.name}</b><div class="statline">Урон по области ${Math.round(ultimatePower[s.cls]*100)}% атаки с учётом пассивных эффектов. Ульта: требует 100 ярости.</div></div>
     ${def.passive ? `<div class="skill"><b>${def.passive.name} (пассивно)</b><div class="statline">${def.passive.txt}</div></div>` : ''}
   </div>`);
 

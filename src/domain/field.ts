@@ -1,5 +1,5 @@
 import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
-import { activeWeapon, forge } from './forge';
+import { activeWeapon, forge, keys, stones, supplies } from './forge';
 import { findItem } from '../data/items';
 
 export type Point = { x: number; y: number };
@@ -20,10 +20,27 @@ const species = [
 function spawn(x:number,y:number,kind:number) {
   const def = species[kind];
   return {x,y,kind,home:{x,y},def,hp:def.hp,shield:kind===3?200:0,respawn:0,
-    attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
+    wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
 export type Mob = ReturnType<typeof spawn>;
 export type Effect = Point & { to: Point; color:string; text:string; life:number; burst:number };
+
+export const ultimatePower:Record<string,number>={warrior:4.2,ranger:3.6,mage:4.8};
+
+function wander(m:Mob,dt:number,random:()=>number) {
+  if (m.kind===5 || (m.wait-=dt)>0) return;
+  const d=distance(m,m.goal);
+  if(d<1) {
+    const angle=random()*Math.PI*2;
+    const radius=18+random()*35;
+    m.goal={x:m.home.x+Math.cos(angle)*radius,y:m.home.y+Math.sin(angle)*radius};
+    m.wait=1+random()*2;
+    return;
+  }
+  const stride=Math.min(d,dt*29);
+  m.x+=(m.goal.x-m.x)*stride/d;
+  m.y+=(m.goal.y-m.y)*stride/d;
+}
 
 export class Field {
   hero = {x:450,y:1370};
@@ -49,7 +66,7 @@ export class Field {
   vow = true;
   hits = 0;
   effects: Effect[] = [];
-  message = 'Иди на север ↑  Удерживай «Атака»';
+  message = 'Веди слева внизу ↑   Зажми «Атака»';
   notice = 7;
   constructor(private save:()=>void, private random = Math.random) {}
 
@@ -83,8 +100,17 @@ export class Field {
     const gold = Math.round(m.def.xp*.75);
     addGold(gold);
     const up = addXp(m.def.xp).length;
-    const loot = ['+'+m.def.xp+' опыта','+'+gold+' зол.'];
-    if (m.kind>=2) { f.shards++; loot.push('+1 осколок'); }
+    const stock=supplies(this.state);
+    const count=m.kind===5?5:1;
+    stock.runes+=count;
+    stock.kills++;
+    const loot = ['+'+m.def.xp+' опыта','+'+gold+' зол.','Руны +'+count];
+    if(stock.kills%5===0 || m.kind===5) {
+      const key=keys[Math.floor(this.random()*keys.length)];
+      f.gems[key]++;
+      loot.push(stones[key][0]);
+    }
+
     if (m.kind>=4) { f.marks++; loot.push('+1 знак'); }
     if (this.random()<m.def.chance) {
       addItem(m.def.item);
@@ -112,7 +138,7 @@ export class Field {
     const basic=move==='attack', special=move==='skill', ultimate=move==='ultimate';
     if ((basic && this.attack>0) || (special && this.skill>0) || (ultimate && this.rage<100)) return;
     const cls=this.state.cls, warrior=cls==='warrior';
-    const range=warrior ? (ultimate?112:76) : 184;
+    const range=warrior ? (ultimate?144:76) : 184;
     const enemy=this.target ?? this.nearest(this.hero,range);
     if (!enemy || distance(enemy,this.hero)>range || distance(enemy.home,this.hero)>275) {
       if (this.notice<=0) this.tell('Подойди ближе к цели');
@@ -128,10 +154,10 @@ export class Field {
     if (special) this.skill=4;
     if (ultimate) this.rage=0;
     const center=warrior ? this.hero : enemy;
-    const targets=ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=112) : [enemy];
-    if (ultimate) this.fx(center,center,'#ffca65','',112);
+    const targets=ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=144 && distance(m.home,this.hero)<=275) : [enemy];
+    if (ultimate) this.fx(center,center,'#ffca65','',144);
     if (special && cls==='mage') enemy.root=2;
-    const mult=ultimate ? this.stats.skill.mult*(cls==='mage'?1.2:1) :
+    const mult=ultimate ? ultimatePower[cls] :
       special ? (warrior?2.2:cls==='mage'?1.6:1.8) : 1;
     for (const m of targets) {
       m.aggro=true;
@@ -189,8 +215,11 @@ export class Field {
       m.root-=dt;
       m.attack-=dt;
       const d=distance(m,h);
-      if (d<115) m.aggro=true;
-      if (!m.aggro) continue;
+      if (d<115 && h.y<=1350) m.aggro=true;
+      if (!m.aggro) {
+        wander(m,dt,this.random);
+        continue;
+      }
       if (distance(h,m.home)>275 || h.y>1350) {
         Object.assign(m,spawn(m.home.x,m.home.y,m.kind));
         if (this.target===m) this.target=null;

@@ -168,7 +168,15 @@ export class FieldView {
     c.fillStyle='#6be0ad';c.fillRect(p.x-24,p.y+20,48*f.hp/f.stats.hp,5);
     for(const e of f.effects) {
       const t=1-e.life/.55;
-      if(e.burst) oval(c,e.x,e.y,e.burst*t,e.burst*t,'#ffe49644');
+      if(e.burst) {
+        const r=e.burst*(1-(1-t)**3);
+        oval(c,e.x,e.y,r,r,'#ffc66335');
+        c.strokeStyle='#ffdc87'; c.lineWidth=5*(1-t); c.stroke();
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6+t;
+          line(c,[e.x+r*.72*Math.cos(a-.22),e.y+r*.72*Math.sin(a-.22),e.x+r*Math.cos(a),e.y+r*Math.sin(a)],'#ffedb9',3*(1-t));
+        }
+      }
       else if(t<.35) {
         const path=[e.x,e.y,e.to.x+10,e.to.y-18,e.to.x,e.to.y];
         line(c,path,e.color+'55',8);line(c,path,e.color,2);
