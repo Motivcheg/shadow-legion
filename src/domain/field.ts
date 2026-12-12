@@ -1,6 +1,6 @@
 import { recordKill } from './bounties';
 import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
-import { activeWeapon, forge, keys, stones, supplies } from './forge';
+import { bonuses, activeWeapon, forge, keys, stones, supplies } from './forge';
 import { findItem } from '../data/items';
 
 export type Point = { x: number; y: number };
@@ -119,7 +119,7 @@ export class Field {
 
     if (m.kind>=4) { f.marks++; loot.push('+1 знак'); }
     if (this.random()<m.def.chance) {
-      addItem(m.def.item);
+      addItem(m.def.item,1,this.random);
       loot.push(findItem(m.def.item)!.name);
     }
     this.refresh();
@@ -153,9 +153,11 @@ export class Field {
       return;
     }
     this.target=enemy;
-    const gems=activeWeapon(this.state).gems;
+    const weapon=activeWeapon(this.state);
+    const gems=weapon.gems;
+    const perks=bonuses(weapon);
     if (basic) {
-      this.attack=1/this.stats.spd;
+      this.attack=1/(this.stats.spd*(1+perks.haste/100));
       this.hits++;
       this.rage=clamp(this.rage+18+(this.hits%4===0 && gems.includes('echo')?10:0),100);
     }
@@ -169,12 +171,17 @@ export class Field {
       special ? (warrior?2.2:cls==='mage'?1.6:1.8) : 1;
     for (const m of targets) {
       m.aggro=true;
-      const crit=this.random()<(cls==='ranger'?.2:.1);
+      const crit=this.random()<((cls==='ranger'?20:10)+perks.crit)/100;
       let damage=Math.round(this.stats.atk*mult*(crit?1.6:1));
       const bonus=basic && gems.includes('split')?1.25:1;
       const absorbed=Math.min(m.shield,Math.round(damage*bonus));
       m.shield-=absorbed;
       damage-=Math.round(absorbed/bonus);
+      const heal=Math.min(Math.floor(this.stats.hp-this.hp), Math.floor(Math.min(m.hp,damage)*perks.leech/100));
+      if(heal>0) {
+        this.hp+=heal;
+        this.fx(this.hero,this.hero,'#78efbc','+'+heal);
+      }
       m.hp=Math.max(0,m.hp-damage);
       m.flash=.14;
       this.fx(this.hero,m,crit?'#ffd060':special?'#87e6ff':'#fff4ce',String(damage+absorbed)+(crit?'!':''));

@@ -36,6 +36,16 @@ export function openWorld() {
 function mount(field:Field) {
   const canvas=el<HTMLCanvasElement>('field');
   const view=new FieldView(canvas);
+  function framePanel() {
+    const panel=document.querySelector<HTMLElement>('.drawer.active');
+    if (!panel) return;
+    const rect=panel.getBoundingClientRect();
+    field.refresh();
+    view.draw(field,rect.top>1 ? {x:innerWidth/2,y:rect.top*.54} : {x:rect.left/2,y:innerHeight/2});
+    el('pause-health').textContent='ОЗ '+Math.ceil(field.hp)+' / '+field.stats.hp;
+  }
+  document.addEventListener('panel-open',framePanel);
+  window.addEventListener('resize',framePanel);
   const active=()=>el('screen-world').classList.contains('active') && !isPaused();
   const stick=mountStick(canvas,el('world-stick'),e=>active() && field.hp>0 &&
     e.clientX < innerWidth*.54 && e.clientY > innerHeight*.38 &&

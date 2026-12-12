@@ -147,14 +147,14 @@ export class FieldView {
     this.forest=this.c.createPattern(trees,'repeat')!; }
   point(x:number,y:number) { return {x:x+this.x,y:y+this.y}; }
 
-  draw(f:Field) {
+  draw(f:Field,center?:Point) {
     const c=this.c, w=innerWidth,h=innerHeight, ratio=Math.min(2,devicePixelRatio);
     if(this.canvas.width!==Math.round(w*ratio)||this.canvas.height!==Math.round(h*ratio)) {
       this.canvas.width=Math.round(w*ratio);
       this.canvas.height=Math.round(h*ratio);
     }
-    this.x=Math.round(f.hero.x-w/2);
-    this.y=Math.round(f.hero.y-h*.51);
+    this.x=Math.round(f.hero.x-(center?.x ?? w/2));
+    this.y=Math.round(f.hero.y-(center?.y ?? h*.51));
     c.setTransform(ratio,0,0,ratio,0,0);
     c.translate(-this.x,-this.y);
     c.fillStyle=this.forest;

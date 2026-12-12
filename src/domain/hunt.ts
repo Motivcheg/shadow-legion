@@ -21,8 +21,24 @@ export const routes: Route[] = [
 ];
 
 export const recipes = { shards: 12, marks: 30 };
+export const patterns = [
+  {id:'bone_dagger', shards:6, gold:60},
+  {id:'moon_lance', shards:18, gold:220},
+  {id:'shadow_plate', shards:18, gold:220},
+  {id:'void_reaver', shards:45, gold:850},
+];
+
 export function exchange(id: string) {
   const f = forge(getGame());
+  const pattern=patterns.find(p=>p.id===id);
+  if (pattern) {
+    const s=getGame();
+    if(f.shards<pattern.shards || s.gold<pattern.gold) return false;
+    f.shards-=pattern.shards;
+    s.gold-=pattern.gold;
+    addItem(id);
+    return true;
+  }
   if (id === 'ash_blade' && f.marks >= recipes.marks) {
     f.marks -= recipes.marks;
     addItem(id);

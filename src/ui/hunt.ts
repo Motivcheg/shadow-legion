@@ -1,7 +1,7 @@
-import { getGame, previewEquipment } from '../app/state';
+import { getGame, previewEquipment, salvage, salvageValue } from '../app/state';
 import { findItem, itemStatLine, RARITY_LABEL, SLOT_LABEL } from '../data/items';
-import { activeWeapon, enhance, forge, keys, offer, sockets, stones, supplies, toggleStone, type Stone } from '../domain/forge';
-import { exchange, recipes } from '../domain/hunt';
+import { bonuses, perkText, perkLabels, activeWeapon, enhance, forge, keys, offer, sockets, stones, supplies, toggleStone, type Stone } from '../domain/forge';
+import { exchange, recipes, patterns } from '../domain/hunt';
 import { persist } from '../services/save';
 import { show, el } from './router';
 
@@ -65,6 +65,15 @@ function comparison(id:string,uid:number) {
   const weapon=slot==='w' ? activeWeapon(s) : undefined;
   const title=current ? findItem(current)?.name : weapon?'Стартовое оружие':'Пустой слот';
   const labels={power:'Сила',atk:'Атака',hp:'Макс. ОЗ',def:'Защита'};
+  const candidate=forge(s).weapons.find(w=>w.uid===uid);
+  const extra:string[]=[];
+  if (candidate && weapon) {
+    for(const key of Object.keys(perkLabels) as (keyof typeof perkLabels)[]) {
+      const from=bonuses(weapon)[key], to=bonuses(candidate)[key], diff=to-from;
+      if(from || to) extra.push(`<tr><th>${perkLabels[key]}</th><td>${from}%</td><td>${to}%</td>
+        <td class="${diff>0?'gain':diff<0?'loss':''}">${diff>0?'+'+diff:diff||'—'}</td></tr>`);
+    }
+  }
   const rows=(Object.keys(labels) as (keyof typeof labels)[]).map(key=>{
     const from=stats.before[key], to=stats.after[key], diff=to-from;
     return `<tr><th>${labels[key]}</th><td>${from}</td><td>${to}</td>
@@ -73,7 +82,8 @@ function comparison(id:string,uid:number) {
   return `<div class="compare"><small>Сейчас · ${title}${weapon?' +'+weapon.level:''}</small>
     ${weapon?.gems.length?'<p>На текущем оружии · '+weapon.gems.map(k=>stones[k][0]).join(' · ')+'</p>':''}
     <table><thead><tr><th>Герой</th><th>Сейчас</th><th>После</th><th>Разница</th></tr></thead>
-    <tbody>${rows.join('')}</tbody></table></div>`;
+    <tbody>${rows.join('')}${extra.join('')}</tbody></table>
+    ${extra.length?'<small>Сила не учитывает особые свойства оружия.</small>':''}</div>`;
 }
 
 export function inspect(id:string,uid:number) {
@@ -86,14 +96,26 @@ export function inspect(id:string,uid:number) {
     <button class="btn small" data-action="closeItem">Закрыть</button></div>
     <p>${SLOT_LABEL[d.slot]} · ${RARITY_LABEL[d.rarity]}</p>
     <p>${itemStatLine(d)}</p>
+    ${w && perkText(w)?'<p class="perk">'+perkText(w)+'</p>':''}
     ${comparison(id,uid)}
     ${w?`<p>Атака от заточки +${w.level*6}% · Гнёзда ${w.gems.length}/${sockets(w)}</p>
       <p>${w.gems.map(k=>stones[k][0]).join(' · ')}</p>
       <button class="btn" data-action="openForge" data-arg1="${uid}">Заточка и талисманы</button>`:''}
     <button class="btn gold" data-action="equipItem" ${args}>Надеть</button>
-    ${w && (w.level || w.gems.length)?'<p>Улучшенная вещь защищена от продажи.</p>':
-      `<button class="btn" data-action="sellItem" ${args}>Продать за ${d.sell} золота</button>`}`;
+    ${w && (w.level || w.gems.length)?'<p>Улучшенная вещь защищена от продажи и разбора.</p>':
+      `<button class="btn" data-action="sellItem" ${args}>Продать за ${d.sell} золота</button>`}
+    ${salvageValue(id) && !(w && (w.level || w.gems.length))?`<button class="btn" data-action="salvage" ${args}>Разобрать · Осколки +${salvageValue(id)}</button>`:''}`;
   if (!box.open) box.showModal();
+  box.scrollTop=0;
+}
+
+export function dismantle(id:string,uid?:number) {
+  const item=findItem(id);
+  if(!item || !confirm('Разобрать «'+item.name+'»? Получишь осколки ×'+salvageValue(id)+'. Восстановить вещь нельзя.')) return;
+  if(salvage(id,uid)) {
+    persist(getGame());
+    openInventory();
+  }
 }
 
 let selected=0;
@@ -111,6 +133,7 @@ export function openForge(uid=forge(getGame()).active,notice='') {
     <button class="btn small" data-action="openInventory">Сумка</button></div>
     <div class="card sel"><b>${title} +${level}</b> ${w && uid!==f.active?'· из сумки':''}
     <p>${w?'Атака':'Здоровье'} +${level*6}%${w?'':' · Защита +'+2*level}</p>
+    ${w && perkText(w)?'<p class="perk">'+perkText(w)+'</p>':''}
     <p>Рун заточки · ${stock.runes}</p>
     ${chance?`<button class="btn gold" data-action="enhance" ${stock.runes<cost?'disabled':''}>Заточить до +${level+1} · ${chance}% · Рун ${cost}</button>
     <p class="statline">${stock.runes<cost?'Не хватает рун. ':''}Каждый враг даёт руну, босс — пять. При неудаче теряются только руны, шанс растёт на 5 п. п.</p>`:'<p>Достигнут предел заточки</p>'}
@@ -125,10 +148,18 @@ export function openForge(uid=forge(getGame()).active,notice='') {
           ${inSlot?'Снять':!space?'Сначала освободи гнездо':f.gems[k]?'Вставить':'Найди на охоте'}</button>
         ${f.shards>=recipes.shards?`<button class="btn small" data-action="craft" data-arg1="${k}">Создать за ${recipes.shards} осколков</button>`:''}</div>`;
     }).join('')}`:''}
+    <h2>Создание снаряжения</h2>
+    <p class="statline">Осколки · ${f.shards} · Золото · ${s.gold}. Разбирай вещи в сумке. У нового оружия одно случайное свойство, у эпического — два.</p>
+    ${patterns.map(p=>{
+      const item=findItem(p.id)!;
+      return `<div class="card"><b style="color:${item.color}">${item.name}</b>
+        <p class="statline">${itemStatLine(item)}</p>
+        <button class="btn" data-action="craft" data-arg1="${p.id}" ${f.shards<p.shards || s.gold<p.gold?'disabled':''}>Создать · Осколки ${p.shards} · Золото ${p.gold}</button></div>`;
+    }).join('')}
     <div class="card"><b>Клятва пепла</b> · ${itemStatLine(findItem('ash_blade')!)}
     <button class="btn" data-action="craft" data-arg1="ash_blade" ${f.marks<recipes.marks?'disabled':''}>Заказать · ${f.marks}/${recipes.marks} знаков</button></div>`;
   show('screen-forge');
-  if(!notice) window.scrollTo(0,0);
+  if(!notice || notice==='Предмет создан') el('screen-forge').scrollTop=0;
 }
 
 export function forgeAction(id:string,insert:boolean) {

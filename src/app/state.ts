@@ -1,5 +1,5 @@
 import type { Mode, Path } from '../domain/legion';
-import { forge, activeWeapon, createWeapon, type newForge } from '../domain/forge';
+import { forge, activeWeapon, createWeapon, rollPerks, type newForge } from '../domain/forge';
 import { emptyGear, unitPower, unitStats, xpNeed, type Gear } from '../domain/character/stats';
 import { HEROES } from '../data/heroes';
 import { MERCS, RECRUIT_COST, findMerc } from '../data/mercenaries';
@@ -158,11 +158,11 @@ export function toggleTarget(id: string): void {
   s.pref[id] = s.pref[id] === 'weakest' ? 'front' : 'weakest';
 }
 
-export function addItem(id: string, n = 1): void {
+export function addItem(id: string, n = 1, random = Math.random): void {
   const s = getGame();
   if (findItem(id)?.slot === 'w') {
     const f = forge(s);
-    for (let i = 0; i < n; i++) createWeapon(f, id);
+    for (let i = 0; i < n; i++) createWeapon(f, id).perks=rollPerks(id,random);
   }
   s.inventory = s.inventory ?? {};
   s.inventory[id] = (s.inventory[id] ?? 0) + n;
@@ -175,7 +175,26 @@ function takeWeapon(s: GameState, id: string, uid?: number) {
   return f.weapons.find(w => w.id === id && w.uid !== f.active && (uid === undefined || uid === w.uid));
 }
 
-export function sellItem(id: string, uid?: number): boolean {
+export function salvageValue(id:string) {
+  const item=findItem(id);
+  if (!item || id==='frost_heart') return 0;
+  return {common:2,rare:5,epic:10}[item.rarity];
+}
+
+export function salvage(id:string,uid?:number) {
+  const value=salvageValue(id);
+  if(!value || (findItem(id)?.slot==='w' && !uid) || !removeFromBag(id,uid)) return false;
+  forge(getGame()).shards+=value;
+  return true;
+}
+
+export function sellItem(id:string,uid?:number) {
+  if (!removeFromBag(id,uid)) return false;
+  getGame().gold+=sellPriceOf(id);
+  return true;
+}
+
+function removeFromBag(id: string, uid?: number): boolean {
   const s = getGame();
   const c = s.inventory?.[id] ?? 0;
   if (c <= 0) return false;
@@ -187,7 +206,6 @@ export function sellItem(id: string, uid?: number): boolean {
   }
   s.inventory![id] = c - 1;
   if (!s.inventory![id]) delete s.inventory![id];
-  s.gold += sellPriceOf(id);
   return true;
 }
 

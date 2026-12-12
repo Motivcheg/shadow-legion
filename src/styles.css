@@ -185,3 +185,31 @@ summary{padding:12px 0;color:var(--gold);cursor:pointer}
 #jobs-body p{margin:8px 0;line-height:1.45}
 @media(max-height:500px){#jobs{top:auto;bottom:var(--edge-b)}}
 @media(max-width:365px){.compare{font-size:11px;padding:6px}}
+
+/* Карта остаётся под открытой панелью. */
+body:has(.drawer.active){overflow:hidden}
+#screen-world.behind{display:block}
+.behind .map-status,.behind #world-wrap>:not(#field){display:none}
+#map-return{position:fixed;inset:0;z-index:11;border:0;background:transparent;color:var(--txt);cursor:pointer;touch-action:manipulation}
+#map-return span{position:absolute;top:max(env(safe-area-inset-top),9px);left:max(env(safe-area-inset-left),10px);padding:7px 12px;border-radius:20px;background:#100e1fd9;color:#f8d995;font-size:12px}
+#pause-health{color:#a6f6cf}
+:root{--drawer-h:60dvh;--drawer-w:min(46vw,470px)}
+.drawer,#item-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,560px);height:var(--drawer-h);max-width:100%;max-height:var(--drawer-h);border:1px solid #6f577b;border-bottom:0;border-radius:20px 20px 0 0;padding:0 12px max(16px,env(safe-area-inset-bottom));background:#100e1bf5;box-shadow:0 -8px 24px #04030b55;overflow-y:auto;overscroll-behavior:contain}
+.drawer{z-index:12}
+.drawer .topnav,#item-sheet>.row:first-child{position:sticky;top:0;z-index:2;background:#141121;min-height:54px;margin:0 -12px 10px;padding:4px 12px;border-bottom:1px solid #574365}
+.drawer .topnav b{color:#edcf91}
+.drawer .backbtn{min-height:44px}
+#item-sheet::backdrop{background:transparent}
+.quick-menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick-menu .btn{margin:0;min-height:55px}
+#screen-menu details p{line-height:1.45;margin:8px 0}
+#screen-menu [data-action=hardReset]{color:#ce9b9b;margin-top:18px}
+@media (orientation:landscape),(min-width:800px){
+ .drawer,#item-sheet{inset:0 0 0 auto;width:var(--drawer-w);height:100dvh;max-height:100dvh;border-radius:18px 0 0 18px;padding-right:max(12px,env(safe-area-inset-right));padding-top:env(safe-area-inset-top)}
+}
+@media (orientation:landscape) and (max-width:710px){
+ :root{--drawer-w:min(62vw,340px)}
+ .bag-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+.perk{color:#7ee1c2;font-size:13px}
+#item-sheet{background:#100e1b}

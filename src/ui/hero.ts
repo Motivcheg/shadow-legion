@@ -1,3 +1,4 @@
+import { bonuses, perkText, activeWeapon } from '../domain/forge';
 // Экран персонажа: статы, снаряжение, классовые навыки. Только отображение:
 // все расчёты — в domain/app, данные — в data.
 
@@ -20,7 +21,11 @@ export function openHero(): void {
   const g = gearOf(id);
   const need = needXp();
   const pct = Math.min(100, Math.round((s.xp / need) * 100));
-  const dps = Math.round(st.atk * st.spd * 1.06); // средний урон в секунду с учётом крита
+  const w=activeWeapon(s);
+  const perks=bonuses(w);
+  const speed=st.spd*(1+perks.haste/100);
+  const crit=(s.cls==='ranger'?20:10)+perks.crit;
+  const dps=Math.round(st.atk*speed*(1+.006*crit));
   const parts: string[] = [];
 
   parts.push(`<div class="card">
@@ -39,7 +44,9 @@ export function openHero(): void {
     ${statRow('Здоровье', st.hp)}
     ${statRow('Атака', st.atk)}
     ${statRow('Защита', st.def)}
-    ${statRow('Скорость', st.spd.toFixed(2) + ' уд/с')}
+    ${statRow('Скорость', speed.toFixed(2) + ' уд/с')}
+    ${statRow('Шанс крита',crit+'%')}
+    ${statRow('Вампиризм',perks.leech+'%')}
     ${statRow('Оценка урона/сек', dps)}
   </div>`);
 
@@ -54,6 +61,7 @@ export function openHero(): void {
 
   parts.push(`<div class="card"><b>Экипировка</b>
     ${slotRow('Оружие', 'w')}
+    <p class="perk">${perkText(w)}</p>
     ${slotRow('Броня', 'a')}
     ${slotRow('Амулет', 't')}
     <p class="statline">Бонус предметов: Атака +${bonus.atk} · Здоровье +${bonus.hp} · Защита +${bonus.def}</p>

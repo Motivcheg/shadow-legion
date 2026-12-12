@@ -8,7 +8,31 @@ export const stones = {
 } as const;
 export type Stone = keyof typeof stones;
 export const keys = Object.keys(stones) as Stone[];
-export interface Weapon { fails?: number; uid: number; id: string; level: number; gems: Stone[] }
+export type Perks = {crit:number; haste:number; leech:number};
+export const perkLabels = {crit:'Крит',haste:'Скорость атак',leech:'Вампиризм'};
+export function bonuses(w:Weapon):Perks {
+  return w.perks ?? {crit:0,haste:0,leech:0};
+}
+
+export function perkText(w:Weapon) {
+  const values=bonuses(w);
+  return (Object.keys(perkLabels) as (keyof Perks)[]).filter(k=>values[k])
+    .map(k=>perkLabels[k]+' +'+values[k]+'%').join(' · ');
+}
+
+export function rollPerks(id:string,random:()=>number):Perks {
+  const rarity=findItem(id)?.rarity;
+  const tier=rarity==='epic'?3:rarity==='rare'?2:1;
+  const result={crit:0,haste:0,leech:0};
+  const pool:(keyof Perks)[]=['crit','haste','leech'];
+  for(let i=0;i<(tier===3?2:1);i++){
+    const [key]=pool.splice(Math.floor(random()*pool.length),1);
+    result[key]=tier+Math.floor(random()*(key==='leech'?2:4));
+  }
+  return result;
+}
+
+export interface Weapon { perks?: Perks; fails?: number; uid: number; id: string; level: number; gems: Stone[] }
 
 export function newForge() {
   return {
