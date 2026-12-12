@@ -1,3 +1,4 @@
+import { formation, move } from '../domain/formation';
 import { stage, advance, arenaReward } from '../domain/campaign';
 import { getGame, hasSave, initNewGame, setGame, statsOf, powerOf, teamPower,
   addGold, addXp, freeMercs, recruitPool, upgradeGear, gearOf, prefOf, toggleTarget, RECRUIT_COST } from '../app/state';
@@ -30,7 +31,21 @@ export function hub(): void {
   openWorld();
 }
 
-export function openSquad(): void {
+let selected: number | null = null;
+
+export function selectCell(slot: number): void {
+  const s = getGame();
+  if (selected === null) {
+    if (formation(s)[slot]) openSquad(slot);
+    return;
+  }
+  move(s, selected, slot);
+  persist(s);
+  openSquad();
+}
+
+export function openSquad(slot: number | null = null): void {
+  selected = slot;
   const s = getGame();
   const hero = HEROES[s.cls];
   const hs = statsOf('hero_' + s.cls);
@@ -59,7 +74,17 @@ export function openSquad(): void {
       <button class="btn small gold" data-action="assignMerc" data-arg1="${id}">В отряд</button></div>
       <div class="statline">${st.cls} · Здоровье ${st.hp} · Атака ${st.atk} · Ульта «${st.skill.name}»: ${st.skill.txt}</div></div>`;
   }
-  el('squad-body').innerHTML = html;
+  const cells = formation(s);
+  const grid = cells.map((id, i) => {
+    const unit = id ? statsOf(id) : null;
+    return `<button data-action="selectCell" data-arg1="${i}" aria-pressed="${i === slot}"
+      ${!id && slot === null ? 'disabled' : ''} style="color:${unit?.color ?? 'var(--dim)'}">
+      ${unit?.name ?? (slot === null ? '·' : 'Сюда')}</button>`;
+  }).join('');
+  el('squad-body').innerHTML = `<h2>Боевой строй</h2>
+    <p class="muted">Враг справа. Первым под удар попадает правый занятый ряд. В нём враг выбирает ближайшего по высоте бойца.</p>
+    <div class="formation"><span>ТЫЛ</span><span>ЦЕНТР</span><span>ФРОНТ →</span>${grid}</div>
+    <p class="muted" aria-live="polite">${slot === null ? 'Выбери бойца, чтобы переставить его.' : 'Выбери свободное место или другого бойца для обмена.'}</p>` + html;
   show('screen-squad');
 }
 
@@ -199,8 +224,9 @@ export function bootFromSave(): boolean {
 export function assignMerc(id: string): void {
   const s = getGame();
   const i = s.mercs.indexOf(null);
-  if (i < 0) return;
+  if (i < 0 || !freeMercs().includes(id)) return;
   s.mercs[i] = id;
+  s.formation = formation(s);
   persist(s);
   openSquad();
 }
@@ -208,6 +234,7 @@ export function assignMerc(id: string): void {
 export function removeMerc(slot: number): void {
   const s = getGame();
   s.mercs[slot] = null;
+  s.formation = formation(s);
   persist(s);
   openSquad();
 }

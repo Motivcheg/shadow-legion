@@ -60,3 +60,33 @@ describe('M3b: тактика цели', () => {
     expect(prefOf(heroId)).toBe('front');
   });
 });
+import { formation, move, position } from '../src/domain/formation';
+
+describe('Боевой строй', () => {
+  const squad = () => ({ cls: 'mage', mercs: ['guard', 'priest', null, null] });
+  it('расставляет старый отряд без сохранённого строя', () => {
+    expect(formation(squad())).toEqual(['priest', null, null, null, 'hero_mage', 'guard', null, null, null]);
+  });
+  it('переставляет и меняет местами без потерь при загрузке', () => {
+    const s = squad();
+    move(s, 0, 6);
+    move(s, 5, 4);
+    expect(formation(JSON.parse(JSON.stringify(s)))).toEqual([null,null,null,null,'guard','hero_mage','priest',null,null]);
+  });
+  it('убирает дубликаты и выбывших бойцов', () => {
+    const cells = formation({ ...squad(), formation: ['guard','guard','unknown'] });
+    expect(cells.filter(Boolean).sort()).toEqual(['guard','hero_mage','priest']);
+  });
+  it('прикрывает тыл, учитывает линию и открывает тыл после гибели фронта', () => {
+    const ally = (id: string, slot: number) => ({ ...spec(id, 'L', 900, 0), ...position(slot) });
+    const b = new Battle([ally('rear', 6), ally('top', 2), ally('bottom', 8)],
+      [{ ...spec('foe', 'R', 900, 0), ...position(8, true) }]);
+    const allies = b.units.filter(u => u.side === 'L');
+    const y = position(8).y;
+    expect(b.frontOf(allies, y)?.id).toBe('bottom');
+    allies[2].alive = false;
+    expect(b.frontOf(allies, y)?.id).toBe('top');
+    allies[1].alive = false;
+    expect(b.frontOf(allies, y)?.id).toBe('rear');
+  });
+});

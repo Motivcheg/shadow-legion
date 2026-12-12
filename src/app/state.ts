@@ -10,6 +10,7 @@ export interface GameState {
   xp: number;
   gold: number;
   owned: string[];
+  formation?: (string | null)[];
   mercs: (string | null)[];
   gear: Record<string, Gear>;
   pref?: Record<string, 'front' | 'weakest'>;

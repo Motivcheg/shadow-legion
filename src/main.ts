@@ -1,6 +1,6 @@
 import './styles.css';
 import { show, el } from './ui/router';
-import { renderTitle, bootFromSave, openSquad, openRecruit, openForge, openCampaign, openArena,
+import { renderTitle, bootFromSave, selectCell, openSquad, openRecruit, openForge, openCampaign, openArena,
   pickClass, hardReset, assignMerc, removeMerc, recruit, upGearAction, toggleTargetAction, startCampaign, startArena, openMenu,
   openInventory, sellAction, equipAction, unequipAction } from './ui/menus';
 import { toggleSpeed, retreat, battleFinish, retryBattle } from './ui/battle';
@@ -10,6 +10,7 @@ import { openWorld, npcClose } from './ui/worldui';
 type Args = { arg1?: string; arg2?: string };
 const actions: Record<string, (args: Args) => void> = {
   openWorld: () => openWorld(),
+  selectCell: (a) => selectCell(Number(a.arg1)),
   openSquad: () => openSquad(),
   openRecruit: () => openRecruit(),
   openForge: () => openForge(),

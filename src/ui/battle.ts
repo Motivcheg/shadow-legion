@@ -1,3 +1,4 @@
+import { formation, position } from '../domain/formation';
 import { arenaReward } from '../domain/campaign';
 import { CH_NAMES, WAVES_PER_CH } from '../data/chapters';
 import { needXp, getGame, statsOf, prefOf, addItem } from '../app/state';
@@ -33,7 +34,7 @@ const ctx = () => cv().getContext('2d') as CanvasRenderingContext2D;
 
 function unitSpecFromStats(id: string, idx: number, passive?: string, pref?: 'front' | 'weakest'): UnitSpec {
   const st = statsOf(id);
-  return { id, name: st.name, side: 'L', stats: st, x: 130, y: 100 + idx * 80, w: 24, passive, pref };
+  return { id, name: st.name, side: 'L', stats: st, ...position(idx), w: 24, passive, pref };
 }
 
 function enemySpec(idx: number): UnitSpec {
@@ -42,7 +43,7 @@ function enemySpec(idx: number): UnitSpec {
   return {
     id: 'enemy_' + idx, name: e.name, side: 'R',
     stats: { name: e.name, cls: 'enemy', hp: e.hp, atk: e.atk, def: e.def, spd: e.spd, color: e.color, skill: { ...e.skill } as never },
-    x: 770, y: 100 + idx * 80, w: e.isBoss ? 32 : 24, isBoss: e.isBoss,
+    ...position([5, 2, 8, 4][idx], true), w: e.isBoss ? 32 : 24, isBoss: e.isBoss,
   };
 }
 
@@ -51,10 +52,11 @@ export function startBattle(config: BattleConfig): void {
   effects = [];
   cfg = config;
   const s = getGame();
+  const cells = formation(s);
   const allyIds = ['hero_' + s.cls, ...s.mercs.filter((m): m is string => !!m)];
   const seed = Math.floor((Date.now() % 2147483647) || 1);
   const heroPassive = HEROES[s.cls].passive?.kind;
-  battle = new BattleClass(allyIds.map((id, i) => unitSpecFromStats(id, i, i === 0 ? heroPassive : undefined, prefOf(id))), config.enemies.map((_, i) => enemySpec(i)), seed);
+  battle = new BattleClass(allyIds.map((id, i) => unitSpecFromStats(id, cells.indexOf(id), i === 0 ? heroPassive : undefined, prefOf(id))), config.enemies.map((_, i) => enemySpec(i)), seed);
   el('battle-title').textContent = config.title;
   el('log').innerHTML = '';
   el('battle-overlay').style.display = 'none';

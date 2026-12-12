@@ -139,11 +139,12 @@ export class Battle {
     return e;
   }
 
-  frontOf(list: CombatUnit[]): CombatUnit | null {
+  frontOf(list: CombatUnit[], lane?: number): CombatUnit | null {
     let best: CombatUnit | null = null;
     for (const u of list) {
       if (!u.alive) continue;
       if (!best) best = u;
+      else if (lane !== undefined && u.x === best.x && Math.abs(u.y - lane) < Math.abs(best.y - lane)) best = u;
       else if (u.side === 'R' && u.x < best.x) best = u;
       else if (u.side === 'L' && u.x > best.x) best = u;
     }
@@ -161,7 +162,7 @@ export class Battle {
 
   /** Выбор цели для базовой атаки: приоритет задаётся в отряде. */
   private pickTarget(u: CombatUnit, foes: CombatUnit[]): CombatUnit | null {
-    return u.pref === 'weakest' ? this.weakestOf(foes) : this.frontOf(foes);
+    return u.pref === 'weakest' ? this.weakestOf(foes) : this.frontOf(foes, u.y);
   }
 
   private applyDamage(u: CombatUnit, dmg: number, crit = false, from?: string): void {
@@ -246,7 +247,7 @@ export class Battle {
         break;
       }
       default: {
-        const t = this.frontOf(foes);
+        const t = this.frontOf(foes, u.y);
         if (t) { this.doAttack(u, t, sk.mult * boost); this.applyStatus(u, t, sk.status); }
         break;
       }
