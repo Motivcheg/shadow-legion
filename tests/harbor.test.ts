@@ -107,6 +107,7 @@ it('опасные зоны совпадают с кругами, на штор�
 
 it('при попадании в стык кругов урон один, жемчуг есть, спутника нет',()=>{
   const f=new Field(()=>{},()=>.95);
+  f.state.level=6;f.refresh();
   const m=light(f);
   f.hero={...arena};advance(f,1);
   const before=f.hp;
@@ -119,6 +120,7 @@ it('при попадании в стык кругов урон один, жем
 });
 
 it('повторные рейсы, спутник, сохранение, обмен в городе и заточка отдельных копий',()=>{
+  getGame().level=12;
   const save=vi.fn();
   const f=new Field(save,()=>.93);
   expect(f.canVisit(harborId)).toBe(true);
@@ -156,7 +158,7 @@ it('панцирь даёт щит за боевой рывок, око даёт
   f.refresh();
   f.act('skill');
   expect(f.rage).toBe(0);
-  f.hero={x:488,y:1265};
+  f.hero={x:488,y:1065};
   f.act('skill');f.act('skill');
   expect(f.rage).toBe(12);
   f.act('dash');
@@ -172,7 +174,7 @@ it('модели гавани и обитателей не содержат по
 });
 
 for(const difficulty of [0,1]){
-  const level=difficulty===0?2:6;
+  const level=difficulty===0?6:12;
   it.each(['warrior','ranger','mage'])('герой %s уровня '+level+' может победить без экипировки, уходя от атак',cls=>{
     initNewGame(cls);
     getGame().level=level;

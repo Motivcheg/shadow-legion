@@ -1,3 +1,5 @@
+import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
+import { frontierStart,regions,southern } from './frontier';
 import { beacons, chargeRadius, chargeTime, harborId, landing, arena, leviathan, offers, struck, surge, type Beacon, type Surge } from './harbor';
 import { training } from './talents';
 import { hunts, ready, trace, unlocked, closeHall } from './seals';
@@ -28,13 +30,14 @@ const species = [
   {name:'Бронекраб',hp:720,atk:90,xp:33,item:'shadow_plate',chance:.035},
   {name:'Сирена',hp:865,atk:118,xp:47,item:'wolf_fang',chance:.035},
   {name:'Левиафан',hp:3900,atk:172,xp:215,item:'wave_breaker',chance:.035},
+  ...southernSpecies,
 ];
 
 function spawn(x:number,y:number,kind:number,storm=false) {
   const def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
-  return {x,y,kind,def,hp:def.hp,home:{x,y},respawn:0,
+  return {x,y,kind,def,level:threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
     storm,landed:false,surge:undefined as Surge|undefined,turn:0,cleave:false,ring:false,
-    elite:kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13 || kind===leviathan,
+    elite:kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
     shield:kind===14?130:kind===12?350:kind===3?200:kind===7?420:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
@@ -107,7 +110,7 @@ export class Field {
     this.charging=undefined;
     this.mobs.push(spawn(arena.x,arena.y,leviathan,site.mode==='storm'));
     this.destination=harborId;
-    this.tell(site.name+' · Левиафан на севере ↑');
+    this.tell(site.name+' · Левиафан · ур. '+threat(leviathan,site.mode==='storm')+' ↑');
   }
 
   get canSail(){
@@ -137,17 +140,32 @@ export class Field {
     this.save();
     return true;
   }
+  get resting(){
+    return this.hp>0 && !this.mobs.some(m=>m.hp>0 && m.aggro) &&
+      (inTown(this.hero) || regions.some(r=>distance(r,this.hero)<95));
+  }
+
+  cross(index:number){
+    if(!this.resting || (index!==0 && !this.state.stonesFound?.includes(index)))return false;
+    const site=places[index];
+    if(!site || (index!==0 && index<frontierStart))return false;
+    this.hero={x:site.x,y:site.y+(index===0?0:68)};
+    this.effects=[];this.evade=0;this.target=null;this.destination=undefined;
+    this.tell('Путь камней · '+areas[index]);
+    return true;
+  }
   hero = {x:450,y:1370};
   mobs = [
-    spawn(488,1240,0),spawn(315,1160,1),spawn(595,1090,0),spawn(455,992,1),
-    spawn(170,1045,0),spawn(742,1190,1),spawn(360,840,2),spawn(570,775,2),
+    spawn(488,1040,0),spawn(280,980,1),spawn(665,993,0),spawn(430,870,1),
+    spawn(108,1050,0),spawn(790,1030,1),spawn(275,803,2),spawn(570,775,2),
     spawn(205,680,3),spawn(460,605,3),spawn(705,560,2),spawn(313,395,4),
     spawn(621,365,4),spawn(450,165,5),
     spawn(352,-90,6),spawn(580,-132,6),spawn(175,-251,6),spawn(450,-278,7),
     spawn(721,-313,6),spawn(321,-405,7),spawn(635,-445,7),spawn(450,-658,8),
-    ...[9,10].flatMap(kind=>[[165,1445],[408,1340],[530,1130],[310,980],[465,800],[260,610],[435,416],[125,380]]
+    ...[9,10].flatMap(kind=>[[375,1490],[510,1290],[530,1090],[310,980],[465,800],[260,610],[435,416],[125,380]]
       .map(([x,y])=>spawn(kind===9?-x:900+x,y,kind))),
     spawn(1180,37,14),spawn(1540,37,14),spawn(1225,-246,15),spawn(1495,-246,15),
+    ...wildCamps().map(({x,y,kind})=>spawn(x,y,kind)),
   ];
   state = getGame();
   build=training(this.state);
@@ -166,13 +184,14 @@ export class Field {
   vow = true;
   hits = 0;
   effects: Effect[] = [];
-  message = 'Карта → Корабль в Грозовую гавань';
+  message = 'Южные ворота ↓ Волчий луг · ур. 1';
   notice = 7;
   lootTime=0;
   loot='';
-  private totals=new Map<string,number>();
-  private recordLoot(key:string,amount=1){
-    this.totals.set(key,(this.totals.get(key)??0)+amount);
+  lootRows:{text:string;color?:string}[]=[];
+  private totals=new Map<string,{n:number;color?:string}>();
+  private recordLoot(key:string,amount=1,color?:string){
+    this.totals.set(key,{n:(this.totals.get(key)?.n??0)+amount,color});
   }
 
   private finishHall(){
@@ -197,7 +216,7 @@ export class Field {
   }
 
   canVisit(index:number) {
-    return !!places[index] && (index===harborId || index<7 || (index===7 ? unlocked(this.state) : ready(this.state,hunts[index-8].elite)));
+    return !!places[index] && (index>=harborId || index<7 || (index===7 ? unlocked(this.state) : ready(this.state,hunts[index-8].elite)));
   }
 
   refresh() {
@@ -257,6 +276,11 @@ export class Field {
       this.tell(update);
     }
     let guaranteed=false;
+    if(m.kind>=firstWarden){
+      const wins=this.state.wardens??={};
+      wins[m.kind]=(wins[m.kind]??0)+1;
+      guaranteed=wins[m.kind]%4===0;
+    }
     if(m.kind===leviathan && this.beacon){
       const log=this.state.voyage??={pearls:0,calm:0,storm:0};
       if(!m.landed && log.ray===undefined){
@@ -280,14 +304,16 @@ export class Field {
     }
     if (guaranteed || this.random()<m.def.chance) {
       addItem(m.def.item,1,this.random);
-      this.recordLoot(findItem(m.def.item)!.name);
+      const drop=findItem(m.def.item)!;
+      this.recordLoot(drop.name,1,drop.color);
     }
     this.refresh();
     if (up) { this.hp=this.stats.hp; this.recordLoot('Уровень'); }
     const completed=recordKill(this.state,m.kind);
     if(completed && !this.clearedPort) this.tell('Готово · '+completed);
     this.lootTime=7;
-    this.loot=Array.from(this.totals,([label,n])=>label+' +'+n).reverse().join('\n');
+    this.lootRows=Array.from(this.totals,([label,{n,color}])=>({text:label+' +'+n,color})).reverse();
+    this.loot=this.lootRows.map(r=>r.text).join('\n');
     this.save();
   }
 
@@ -311,11 +337,16 @@ export class Field {
     const cls=this.state.cls, warrior=cls==='warrior';
     const range=warrior ? (ultimate?144:76) : this.build.has('reach')?219:184;
     const enemy=this.target ?? this.nearest(this.hero,range);
-    if (!enemy || distance(enemy,this.hero)>range || distance(enemy.home,this.hero)>275) {
+    if (!enemy || distance(enemy,this.hero)>range || distance(enemy.home,this.hero)>leash(enemy.kind)) {
       if (this.notice<=0) this.tell('Подойди ближе к цели');
       return;
     }
     this.target=enemy;
+    if(enemy.boss && this.state.level<enemy.level){
+      this.tell('Защита босса · нужен ур. '+enemy.level);
+      enemy.aggro=true;
+      return;
+    }
     const weapon=activeWeapon(this.state);
     const gems=weapon.gems;
     const perks=bonuses(weapon);
@@ -331,7 +362,7 @@ export class Field {
     }
     if (ultimate) this.rage=this.build.has('embers')?30:0;
     const center=warrior ? this.hero : enemy;
-    const targets=ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=this.build.radius && distance(m.home,this.hero)<=275) : [enemy];
+    const targets=ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=this.build.radius && distance(m.home,this.hero)<=leash(m.kind) && (!m.boss || m.level<=this.state.level)) : [enemy];
     if (ultimate) this.fx(center,center,'#ffca65','',this.build.radius);
     if (special && cls==='mage') enemy.root=this.build.root;
     let mult=ultimate ? ultimatePower[cls] :
@@ -346,7 +377,7 @@ export class Field {
       if(ultimate && this.build.has('winter'))m.root=Math.max(m.root,2);
       m.aggro=true;
       const crit=this.random()<(this.build.crit+perks.crit)/100;
-      let damage=Math.round(this.stats.atk*mult*(crit?1.6:1));
+      let damage=Math.round(this.stats.atk*mult*(crit?1.6:1)*mitigation(this.state.level,m.level,m.boss));
       const bonus=basic && gems.includes('split')?1.25:1;
       const absorbed=Math.min(m.shield,Math.round(damage*bonus));
       m.shield-=absorbed;
@@ -375,7 +406,8 @@ export class Field {
       const along=x*Math.cos(angle)+y*Math.sin(angle);
       if(this.evade>0 || along< -rootStrike.back || along>rootStrike.reach || Math.abs(y*Math.cos(angle)-x*Math.sin(angle))>rootStrike.halfWidth) return;
     } else if (this.evade>0 || (m.ring ? d<61 || d>206 : d>(boss?86:46))) return;
-    const raw=Math.round(m.def.atk*(boss?1.6:1)*100/(100+this.stats.def)*(this.state.cls==='warrior'?.9:1)*(this.build.has('guard')?.9:1));
+    const danger=1+Math.min(1.5,.18*Math.max(0,m.level-this.state.level));
+    const raw=Math.round(danger*m.def.atk*(boss?1.6:1)*100/(100+this.stats.def)*(this.state.cls==='warrior'?.9:1)*(this.build.has('guard')?.9:1));
     const blocked=Math.min(this.shield,raw);
     this.shield-=blocked;
     this.hp=Math.max(0,this.hp-raw+blocked);
@@ -392,6 +424,7 @@ export class Field {
     this.notice-=dt;
     if(this.lootTime>0 && (this.lootTime-=dt)<=0){
       this.totals.clear();
+      this.lootRows=[];
       this.loot='';
     }
     this.attack=Math.max(0,this.attack-dt);
@@ -404,6 +437,16 @@ export class Field {
     const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
     const wasPort=inHarbor(h);
     move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta,unlocked(this.state));
+    if(southern(h)){
+      const zone=regions.findIndex(r=>distance(h,r)<95);
+      const index=zone+frontierStart;
+      if(zone!==-1 && !this.state.stonesFound?.includes(index)){
+        (this.state.stonesFound??=[]).push(index);
+        this.save();
+        this.tell('Камень открыт · переходы на карте');
+        if(this.destination===index)this.destination=undefined;
+      }
+    }
     if(inHarbor(h))this.signal(dt);
     else if(wasPort)this.resetPort();
     if(!inCave(h) && this.state.expedition?.cleared) this.finishHall();
@@ -423,16 +466,19 @@ export class Field {
         if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm));
         continue;
       }
+      if(!m.aggro && (Math.abs(m.x-h.x)>850 || Math.abs(m.y-h.y)>1050))continue;
       m.flash-=dt;
       m.root-=dt;
       m.attack-=dt;
       const d=distance(m,h);
-      if (d<(m.kind===leviathan?199:m.kind===15?143:115) && !inTown(h)) m.aggro=true;
+      const gap=m.level-this.state.level;
+      const aggro=m.boss?205:ranged(m.kind)?179:m.level===1?116:145+Math.min(66,Math.max(0,gap)*14);
+      if(d<aggro && !inTown(h)) m.aggro=true;
       if (!m.aggro) {
         wander(m,dt,this.random);
         continue;
       }
-      if (distance(h,m.home)>275 || inTown(h)) {
+      if (distance(h,m.home)>leash(m.kind) || inTown(h)) {
         Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm));
         if (this.target===m) this.target=null;
         continue;
@@ -446,7 +492,8 @@ export class Field {
             for(const center of m.surge.centers)this.fx(center,center,'#89faff','',m.surge.radius);
             m.surge=undefined;
           }
-          m.attack=m.kind===leviathan?(m.storm?.85:1.35):m.boss?1.45:.95;
+          m.attack=m.kind===leviathan?(m.storm?.85:1.35):
+            m.kind===firstWarden+1?.75:m.boss?1.45:.95;
           if (!this.hp) return;
         }
       } else if(m.kind===leviathan && d<=230 && m.attack<=0){
@@ -455,10 +502,28 @@ export class Field {
         m.warning=m.surge.delay;
         this.tell(m.surge.hint);
         this.notice=m.warning;
-      } else if(m.kind===15 && d<=185){
+      } else if(m.kind===5 && d<=210 && m.attack<=0 && !m.cleave){
+        m.cleave=true;m.aim={...h};m.warning=rootStrike.delay;
+        this.tell('Страж Пепла · уйди с линии удара');
+        this.notice=m.warning;
+      } else if(m.kind>=firstWarden && m.attack<=0 && d<=235){
+        m.aim={...h};m.ring=false;m.cleave=false;
+        const sequence=[[0,1,0,2],[0,2,0,0],[1,2,1,3],[2,1,3,0]][m.kind-firstWarden];
+        const turn=sequence[m.turn++%sequence.length];
+        if(turn===0){
+          m.cleave=true;m.warning=rootStrike.delay;this.tell('Разлом · шагни в сторону');
+        }else if(turn===1){
+          m.ring=true;m.aim={x:m.x,y:m.y};m.warning=1.25;this.tell('Кольцо · подойди вплотную');
+        }else{
+          m.surge=surge(h,turn,m.level>10);
+          m.warning=m.surge.delay;this.tell(m.surge.hint);
+        }
+        this.notice=m.warning;
+      } else if(!m.boss && (ranged(m.kind) || gap>=3) && d<=215){
         if(m.attack<=0){
-          m.aim={...h};
-          m.warning=.85;
+          const lead=len?155*.52:0;
+          m.aim={x:h.x+this.facing.x*lead,y:h.y+this.facing.y*lead};
+          m.warning=.62;
         }
       } else if(m.kind===13 && !m.cleave && d<195 && m.attack<=0){
         m.cleave=true;
@@ -471,7 +536,7 @@ export class Field {
         m.warning=1.5;
         this.tell('Ледяное кольцо · встань ближе к боссу!');
       } else if (d>39 && m.root<=0) {
-        const speed=Math.min(d-39,dt*(m.boss?88:69));
+        const speed=Math.min(d-39,dt*(m.boss?123:beast(m.kind)?180:m.level>=3?143:96));
         move(m,(h.x-m.x)*speed/d,(h.y-m.y)*speed/d,m.kind===13);
       } else if (d<=43 && m.attack<=0) {
         m.cleave=false;

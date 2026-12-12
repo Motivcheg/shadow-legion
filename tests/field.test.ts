@@ -8,7 +8,7 @@ beforeEach(()=>initNewGame('warrior'));
 it('одиночный удар не повторяется, удержание убивает и сохраняет добычу один раз',()=>{
   const save=vi.fn();
   const field=new Field(save,()=>0);
-  field.hero.y=1260;
+  field.hero.y=1060;
   field.act('attack');
   const hp=field.mobs[0].hp;
   expect(hp).toBeLessThan(360);
@@ -26,7 +26,7 @@ it('одиночный удар не повторяется, удержание 
 it('рывок позволяет выйти из зоны удара',()=>{
   for(const dodge of [false,true]) {
     const field=new Field(()=>{});
-    field.hero={x:488,y:1278};
+    field.hero={x:488,y:1078};
     field.step(.05,0,0,false);
     expect(field.mobs[0].warning).toBeGreaterThan(0);
     if(dodge) field.act('dash');
@@ -40,7 +40,7 @@ it('маг атакует с дистанции за пределами лаге
   const field=new Field(()=>{},()=>.9);
   field.act('skill');
   expect(field.skill).toBe(0);
-  field.hero.y=1340;
+  field.hero.y=1140;
   field.act('skill');
   expect(field.mobs[0].root).toBe(2);
   field.act('skill');
@@ -50,7 +50,7 @@ it('маг атакует с дистанции за пределами лаге
 it('гибель останавливает бой до возвращения в лагерь',()=>{
   const field=new Field(()=>{});
   field.hp=1;
-  field.hero={x:488,y:1278};
+  field.hero={x:488,y:1078};
   for(let i=0;i<20;i++) field.step(.05,0,0,false);
   expect(field.hp).toBe(0);
   field.act('attack');

@@ -36,9 +36,9 @@ it('патруль делает паузы и не уходит от места 
 it.each(['warrior','ranger','mage'])('усиленная ульта %s попадает по группе и тратит ярость один раз',cls=>{
   initNewGame(cls);
   const f=new Field(()=>{},()=>.95);
-  f.hero={x:488,y:1260};
+  f.hero={x:488,y:1060};
   f.mobs[1].x=363;
-  f.mobs[1].y=1240;
+  f.mobs[1].y=1040;
   f.rage=100;
   f.act('ultimate');
   expect(f.rage).toBe(0);
@@ -72,7 +72,7 @@ it('каждая пятая победа приносит готовый тал�
   const s=getGame(), stock=supplies(s);
   stock.kills=4;
   const f=new Field(()=>{},()=>0);
-  f.hero={x:488,y:1278};
+  f.hero={x:488,y:1078};
   f.rage=100;
   f.act('ultimate');
   expect(stock.runes).toBe(4);

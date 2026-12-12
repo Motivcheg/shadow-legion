@@ -50,7 +50,7 @@ it.each([9,10])('на широте города за воротами есть �
 it('за городскими воротами преследование прекращается',()=>{
   const f=new Field(()=>{});
   const m=f.mobs.find(m=>m.kind===9)!;
-  f.hero={x:-70,y:1450};
+  f.hero={x:m.x+70,y:m.y};
   f.step(.01,0,0,false);
   expect(m.aggro).toBe(true);
   f.hero.x=1;

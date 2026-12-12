@@ -45,7 +45,7 @@ it('вампиризм учитывает щит, остаток здоровь�
   activeWeapon(getGame()).perks={crit:5,haste:4,leech:4};
   for(const [shield,hp,missing,heal] of [[500,360,20,0],[0,26,20,1],[0,360,1,1]]){
     const field=new Field(()=>{},()=>.14);
-    field.hero.y=1260;
+    field.hero.y=1060;
     field.hp-=missing;
     const mob=field.mobs[0];
     Object.assign(mob,{shield,hp});

@@ -1,3 +1,4 @@
+import { regions,frontierStart } from '../../domain/frontier';
 import { markings } from './port';
 import { harborId } from '../../domain/harbor';
 import { inTown,areas,places,residents,waypoint } from '../../domain/atlas';
@@ -95,7 +96,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
     }else{
       const r=m.boss?86:46;
       ring(m.aim,r,'#ff887d','#fe232c49');
-      ring(m.aim,Math.max(0,1-m.warning/(m.boss?1.2:m.kind===15?.85:.62))*r,'#ff533744','#fe333955');
+      ring(m.aim,Math.max(0,1-m.warning/(m.boss?1.2:.62))*r,'#ff533744','#fe333955');
     }
   }
   const task=bounties.find(b=>b.id===f.tracked);
@@ -103,7 +104,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
   const nearest=candidates.filter(m=>m.hp>0).sort((a,b)=>distance(a,f.hero)-distance(b,f.hero))[0];
   const goal=f.goal ?? (task?.id==='tide' && !f.beacon?places[harborId]:nearest);
   const hero=at(f.hero);
-  if(goal && (!inTown(f.hero) || f.destination!==undefined || task?.id==='tide' || task?.id==='shore')){
+  if(goal && (!inTown(f.hero) || f.destination!==undefined || task?.id==='tide' || task?.id==='shore' || goal.y>1920)){
     const next=waypoint(f.hero,goal),p=at(next);
     if(next!==goal || distance(f.hero,next)>(f.destination!==undefined?55:115)){
       c.save();c.translate(hero.x,hero.y);
@@ -119,24 +120,31 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
   }else if(!goal && candidates.some(m=>Number.isFinite(m.respawn)) && !inTown(f.hero)){
     text('Возрождение · '+Math.ceil(Math.min(...candidates.map(m=>m.respawn)))+' с',hero.x,hero.y+52,'#ffeaba');
   }
+  for(const [i,p] of regions.entries()){
+    if(distance(f.hero,p)>620)continue;
+    const loc=at(p,109);
+    if(!on(loc.x,loc.y))continue;
+    text((f.state.stonesFound?.includes(frontierStart+i)?'◆ ':'◇ ')+p.name,loc.x,loc.y,'#b3eee4',13);
+  }
   for(const n of residents){
     const p=at(n,57);
     if(distance(f.hero,n)>290)continue;
-    if(!on(p.x,p.y))continue;
+    if(!on(p.x,p.y) || p.x< -40 || p.x>w+40)continue;
+    p.x=Math.max(34,Math.min(w-34,p.x));
     c.fillStyle='#0c1525bd';c.beginPath();c.roundRect(p.x-34,p.y-14,68,21,6);c.fill();
     text(n.name,p.x,p.y+1,'#ffe6a4');
   }
   const gate=cam.project(-480,255,68);
   if(on(gate.x,gate.y))text(unlocked(f.state)?'Зал корней':'Печати · '+(f.state.expedition?.seals.length??0)+'/2',gate.x,gate.y,'#fff2b0');
   for(const m of f.mobs){
-    if(!m.hp) continue;
+    if(!m.hp || Math.abs(m.x-f.hero.x)>490 || Math.abs(m.y-f.hero.y)>490) continue;
     const p=at(m,(m.kind===14?41:64)*mobScale(m));
     const d=distance(m,f.hero);
     if(!on(p.x,p.y) || p.k<.49 || d>470 || (d>250 && !m.elite && !m.boss) || (inTown(f.hero) && !m.aggro))continue;
     if(Math.abs(p.x-hero.x)<55 && p.y>hero.y-65 && p.y<hero.y+17)p.y=hero.y-73;
     if(f.target===m)ring(m,24*mobScale(m),'#ffd976','#ffd46618');
     const size=m.boss?78:m.elite?55:40;
-    text((m===nearest?'◆ ':'')+(m.elite?'★ ':'')+m.def.name,p.x,p.y-3,m.elite || m.boss?'#ffd477':'#fff2d6',m.boss?14:11);
+    text((m===nearest?'◆ ':'')+(m.elite?'★ ':'')+m.def.name+' · '+m.level,p.x,p.y-3,m.level>f.state.level?'#ff947b':m.elite || m.boss?'#ffd477':'#fff2d6',m.boss?14:11);
     c.fillStyle='#24141c';c.fillRect(p.x-size/2-1,p.y,size+2,5);
     c.fillStyle=m.shield?'#6fd3ff':'#fa735d';c.fillRect(p.x-size/2,p.y+1,size*m.hp/m.def.hp,3);
   }

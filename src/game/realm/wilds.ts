@@ -10,7 +10,7 @@ export function wilds(site:Site){
     const snow=b<0 && !cave;
     const outer=a< -720 || a>1620 || b< -820 || b>1610 || (b<255 && (a<0 || a>900) && !cave);
     const town=Math.abs(a-450)<440 && b>1265 && b<1740;
-    if(town || (a>1015 && b<255)) continue;
+    if((b>1600 && Math.abs(a-450)<433) || town || (a>1015 && b<255)) continue;
     const road=Math.abs(a-450-44*Math.sin(b/105))<96 || b>290 && (Math.abs(b-385)<70 || Math.abs(b-1450)<76 || Math.abs(Math.abs(a-450)-895)<70);
     const dist=Math.min(Math.hypot(a-450,b+658),Math.hypot(a-450,b-165),Math.hypot(a+480,b+335));
     if(!outer && (road || dist<171 || rand()>.32)) continue;

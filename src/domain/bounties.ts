@@ -1,4 +1,6 @@
 import type { GameState } from '../app/state';
+import { regions } from './frontier';
+import { firstWild,firstWarden,wardens,southernSpecies } from './threat';
 import { supplies } from './forge';
 
 export const bounties = [
@@ -11,6 +13,8 @@ export const bounties = [
   {id:'mine', title:'Медная жила', target:'Рудокопы на востоке', kinds:[10], goal:5, runes:7, gold:135},
   {id:'shore', title:'Хруст панцирей', target:'Крабы и сирены в Грозовой гавани', kinds:[14,15], goal:4, runes:7, gold:150},
   {id:'tide', title:'Зов из глубины', target:'Левиафан у северного маяка', kinds:[16], goal:1, runes:14, gold:350},
+  ...regions.map((r,i)=>({id:'hunt'+i,title:r.name,target:southernSpecies[i].name,kinds:[firstWild+i],goal:6,runes:4+r.level,gold:70+25*r.level})),
+  ...wardens.map((b,i)=>({id:'lord'+i,title:'Предел · '+regions[b.zone].name,target:b.name,kinds:[firstWarden+i],goal:1,runes:b.level*2,gold:b.level*65})),
 ];
 
 export function progress(s:GameState, id:string) {

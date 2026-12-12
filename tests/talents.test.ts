@@ -9,7 +9,7 @@ function setup(cls:string,branch:number){
   s.level=4;
   for(let i=0;i<3;i++) expect(learn(s,branch,i)).toBe(true);
   const f=new Field(()=>{},()=>.95);
-  f.hero={x:488,y:1260};
+  f.hero={x:488,y:1060};
   f.mobs[0].hp=5000;
   return f;
 }
@@ -49,7 +49,7 @@ it('защитник получает щит и ярость от попадан
 });
 it('снайпер стреляет дальше',()=>{
   const f=setup('ranger',0);
-  f.hero.y=1030;
+  f.hero.y=830;
   f.target=f.mobs[0];
   f.act('attack');
   expect(f.target.hp).toBe(5000-Math.round(f.stats.atk*1.35));
@@ -72,7 +72,7 @@ it('разрушитель увеличивает радиус и возвращ
 it('стихии удерживают врагов и не сокращают действующие оковы',()=>{
   const f=setup('mage',1);
   const m=f.mobs[1];
-  m.x=420;m.y=1240;m.hp=5000;
+  m.x=420;m.y=1040;m.hp=5000;
   f.act('skill');
   f.rage=100;
   f.act('ultimate');

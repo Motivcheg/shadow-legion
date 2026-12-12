@@ -76,6 +76,11 @@ export function landscape(){
       }
     }
   }
+  for(let row=0;row<20;row++)for(let i=-13;i<13;i++){
+    const y=1599+row*16;
+    if(y<1800 || Math.abs(i)<4)pave(450+i*24+row%2*10,y,24,16);
+  }
+  seal(450,1693,75,'#bfac80');
   seal(450,1395,78,'#efca82');
   seal(450,165,129,'#ea9966');seal(450,-658,128,'#75e7fb');seal(-480,-335,133,'#a5e8ae');
   pier(c);

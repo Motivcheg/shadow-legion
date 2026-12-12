@@ -1,3 +1,5 @@
+import { ridgeTile,section } from './highlands';
+import { gate } from '../../domain/frontier';
 import { waterfront } from './port';
 import { Camera,sin,cos } from './camera';
 import { Mesh } from './mesh';
@@ -9,6 +11,11 @@ const vertex=`
 attribute vec3 pos;
 attribute vec3 col;
 uniform vec4 eye;
+uniform float heightAtEye;
+float altitude(vec2 p){
+  if(p.y<=${gate.y}.)return 0.;
+  return min(1.,(p.y-${gate.y}.)/590.)*(44.*sin(p.x*.0035+p.y*.0018)+32.*cos(p.y*.0053)+13.*cos(p.x*.009-p.y*.004));
+}
 uniform float wind;
 uniform vec4 screen;
 uniform float mode;
@@ -18,11 +25,15 @@ varying float fog;
 varying float cut;
 varying vec3 worldPos;
 void main(){
-  vec3 p=pos-vec3(eye.xy,0.);
+  vec3 p=pos-vec3(eye.xy,heightAtEye);
   if(mode<2.5 && pos.z>12. && col.g>col.r*1.16 && col.g>col.b*1.06){
     p.x+=sin(wind*1.7+pos.x*.016+pos.y*.025)*pos.z*.021;
   }
-  if(mode==1.)p=vec3(p.x+p.z*.61,p.y-p.z*.36,0.);
+  if(mode==1.){
+    float above=pos.z-altitude(pos.xy);
+    p.xy+=above*vec2(.61,-.36);
+    p.z=altitude(p.xy+eye.xy)-heightAtEye;
+  }
   float depth=eye.z-p.y*${cos}-p.z*${sin};
   vec2 plane=vec2(p.x,p.y*${sin}-p.z*${cos});
   vec2 pixels=plane*eye.w*eye.z+screen.zw*depth;
@@ -60,6 +71,15 @@ void main(){
       c=mix(texture2D(ground,uv).rgb,c,smoothstep(1015.,1040.,p.x));
     }
   }
+  if(mode==4.){
+    vec2 cell=floor(worldPos.xy*.39);
+    vec3 hash=fract(cell.xyx*vec3(.1031,.1030,.0973));
+    hash+=dot(hash,hash.yzx+33.33);
+    float rock=fract((hash.x+hash.y)*hash.z);
+    float veins=sin(worldPos.y*.022+sin(worldPos.x*.04)*2.);
+    c*=.89+.18*rock+.062*veins;
+    c+=vec3(.045,.037,.015)*smoothstep(.88,1.,rock);
+  }
   vec2 q=gl_FragCoord.xy/viewport-.5;
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
   if(cut>.15 && grain<cut*.92)discard;
@@ -69,7 +89,8 @@ void main(){
     c*=.93+pat*.13;
     c*=.68+.32*smoothstep(0.,19.,worldPos.z);
   }
-  c=mix(c,vec3(.45,.625,.74),fog*.93);
+  c=mix(c,vec3(dot(c,vec3(.3,.58,.12))),.19);
+  c=mix(c*vec3(.99,.97,.94),vec3(.44,.49,.53),fog*.96);
   c*=1.04-dot(q,q)*.48;
   c+=vec3(.06,.029,.008)*max(.0,q.y-q.x);
   c+=(grain-.5)*.021;
@@ -81,6 +102,36 @@ export class Renderer {
   lights:Light[]=[];
   private chunks:Batch[]=[];
   private shadows=false;
+  private heightAtEye:WebGLUniformLocation;
+  private hills=new Map<number,{floor:Batch;plants:Batch}>();
+  private visibleHills(cam:Camera,w:number,h:number,chunks:Batch[]){
+    const land:Batch[]=[];
+    const size=section,used=new Set<number>();
+    for(let y=Math.max(gate.y,Math.floor((cam.y-2150)/size)*size);y<cam.y+1250;y+=size){
+      const p=cam.project(cam.x,y+size*.5);
+      if(p.y< -700*p.k || p.y>h+820*p.k || y>cam.y+cam.depth)continue;
+      const reach=Math.min(3000,w*.5/p.k+550);
+      for(let x=Math.floor((cam.x-reach)/size)*size;x<=cam.x+reach;x+=size){
+        const id=x+100000*y;
+        used.add(id);
+        let tile=this.hills.get(id);
+        if(!tile){
+          const {floor,plants}=ridgeTile(x,y);
+          tile={floor:this.batch(floor),plants:this.batch(plants)};
+          this.hills.set(id,tile);
+        }
+        land.push(tile.floor);
+        if(tile.plants.n)chunks.push(tile.plants);
+      }
+    }
+    if(this.hills.size>65)for(const [id,tile] of this.hills){
+      if(used.has(id))continue;
+      this.gl.deleteBuffer(tile.floor.buffer);this.gl.deleteBuffer(tile.plants.buffer);
+      this.hills.delete(id);
+      if(this.hills.size<=52)break;
+    }
+    return land;
+  }
   private floor:Batch;
   private dynamic:Batch;
   private program:WebGLProgram;
@@ -107,6 +158,7 @@ export class Renderer {
     this.col=gl.getAttribLocation(program,'col');
     this.wind=gl.getUniformLocation(program,'wind')!;
     this.mode=gl.getUniformLocation(program,'mode')!;
+    this.heightAtEye=gl.getUniformLocation(program,'heightAtEye')!;
     this.eye=gl.getUniformLocation(program,'eye')!;
     this.screen=gl.getUniformLocation(program,'screen')!;
     this.viewport=gl.getUniformLocation(program,'viewport')!;
@@ -138,21 +190,23 @@ export class Renderer {
     g.bufferData(g.ARRAY_BUFFER,new Float32Array(mesh.data),g.STATIC_DRAW);
     return {buffer,n:mesh.data.length/6,x:Math.floor(mesh.x/240)*240+120,y:Math.floor(mesh.y/240)*240+120};
   }
-  draw(cam:Camera,actors:Mesh,w:number,h:number){
+  draw(cam:Camera,actors:Mesh,w:number,h:number,lite=false){
     const g=this.gl;
     g.viewport(0,0,g.drawingBufferWidth,g.drawingBufferHeight);
     g.useProgram(this.program);
     g.uniform1f(this.wind,(performance.now()*.001)%4096);
     g.uniform2f(this.viewport,g.drawingBufferWidth,g.drawingBufferHeight);
+    g.uniform1f(this.heightAtEye,cam.z);
     g.uniform4f(this.eye,cam.x,cam.y,cam.depth,cam.scale);
     g.uniform4f(this.screen,w,h,cam.cx,cam.cy);
-    g.clearColor(.38,.5,.61,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT|g.STENCIL_BUFFER_BIT);
+    g.clearColor(.39,.44,.47,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT|g.STENCIL_BUFFER_BIT);
     const chunks=this.chunks.filter(b=>{
       const dy=b.y-cam.y;
       if(dy>cam.depth+300 || dy< -2200)return false;
       const p=cam.project(b.x,b.y);
       return p.x>-380*p.k && p.x<w+380*p.k && p.y> -340*p.k && p.y<h+465*p.k;
     });
+    const hills=this.visibleHills(cam,w,h,chunks);
     this.dynamic.n=actors.data.length/6;
     g.bindBuffer(g.ARRAY_BUFFER,this.dynamic.buffer);
     g.bufferData(g.ARRAY_BUFFER,new Float32Array(actors.data),g.DYNAMIC_DRAW);
@@ -166,8 +220,9 @@ export class Renderer {
       }
     };
     g.disable(g.DEPTH_TEST);
-    pass(0,[this.floor]);
-    if(this.shadows){
+    if(cam.y<4100)pass(0,[this.floor]);
+    pass(4,hills);
+    if(this.shadows && !lite){
       g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);
       g.enable(g.STENCIL_TEST);
       g.stencilFunc(g.EQUAL,0,255);g.stencilOp(g.KEEP,g.KEEP,g.INCR);

@@ -1,7 +1,7 @@
 import { Mesh,tau,type V } from './mesh';
 import { residents } from '../../domain/atlas';
 
-const brass=0xe6b668,timber=0x5c3628,dark=0x322434,stone=0x8e8992,light=0xbeb4a3,slate=0x354865;
+const brass=0xb09563,timber=0x49322a,dark=0x2d2627,stone=0x787777,light=0xaaa493,slate=0x35404b;
 export type Light=V;
 export type Site=(x:number,y:number,angle?:number,scale?:number)=>Mesh;
 
@@ -35,18 +35,22 @@ export function tower(m:Mesh,cloth:number,roof=slate){
     m.box(39*Math.cos(a),39*Math.sin(a),122,10,10,13,light);
   }
   for(let i=0;i<4;i++){
-    const r=46-i*11;
-    m.drum(0,0,147+i*18,r,r-14,21,i%2?roof:roof+0x101112,10);
-    m.drum(0,0,146+i*18,r+1,r+1,2,i===0?brass:dark,10);
+    const r=47-i*11;
+    m.drum(0,0,147+i*17,r,r-12,19,i%2?roof:roof+0x060608,10);
+    m.drum(0,0,146+i*17,r+1,r+1,2,i===0?brass:dark,10);
   }
-  m.drum(0,0,217,5,0,24,brass);
+  for(let i=0;i<10;i++){
+    const a=tau*i/10;
+    m.beam([Math.cos(a)*47,Math.sin(a)*47,148],[0,0,217],1.2,0x29303a,.65,3);
+  }
+  m.drum(0,0,213,3,1,29,brass);
   m.face([0,0,237],[0,0,222],[34,3,214],cloth,[26,2,228]);
   pennant(m,0,39,104,26,52,cloth);
 }
 
 function house(m:Mesh,roof:number){
   m.box(0,0,0,104,88,18,stone);
-  m.box(0,0,18,98,84,86,0xd1ad84);
+  m.box(0,0,18,98,84,86,0x9e8e75);
   for(const x of [-47,-23,23,47])m.box(x,0,12,6,89,92,timber);
   for(const z of [18,55,96])m.box(0,0,z,106,89,6,timber);
   for(const d of [-1,1]){
@@ -103,7 +107,7 @@ function market(m:Mesh,cloth:number,kind:number){
   for(let i=0;i<9;i++){
     const x=i*8-32;
     m.box(x,0,16,7.6,32,3,0xba8455);
-    const col=i%2?0xf9d9a1:cloth;
+    const col=i%2?0xb0a18a:cloth;
     m.face([x-4,-3,54],[x+4,-3,54],[x+4,17,43],col,[x-4,17,43]);
     m.face([x-4,-3,54],[x+4,-3,54],[x+4,-17,40],col,[x-4,-17,40]);
     m.box(x,17,37,8,2,7,col,.96);
@@ -131,16 +135,47 @@ export function buildLandmarks(site:Site,lights:Light[]){
       const m=site(450+d*(169+68*i),1305);
       m.box(0,0,0,68,31,66,stone);
       for(let j=0;j<4;j++)m.box(-25+17*j,0,68,10,30,12,light);
-      for(let j=1;j<=5;j++)m.box(0,0,j*13,68,33,2,j===5?light:0x706d7b);
+      for(let j=1;j<=5;j++){
+        m.box(0,0,j*13,68,33,1.3,j===5?light:0x555453);
+        for(let k=0;k<3;k++){
+          const x=-29+k*22+(j%2)*9;
+          m.box(x,0,j*13-13,1.3,32,12,0x595959);
+        }
+      }
       m.box(0,14,0,11,14,70,0xaca59d,.82);
       if(i%2===0)pennant(m,0,22,64,18,35,0x87243d);
     }
     tower(site(450+d*112,1300,0,.92),0xa12542);
     for(const y of [1340,1520,1180])lamp(site(450+d*(y===1520?184:69),y),lights);
-    for(const y of [1375,1559,1688]){
+    for(const y of [1375,1559,1680]){
       house(site(450+d*(y===1559?261:238),y,d*Math.PI/2),y===1375?0x844239:slate);
     }
-    for(let i=0;i<3;i++)house(site(450+d*(81+135*i),1710,Math.PI),i===1?0x703738:slate);
+    tower(site(450+d*125,1860,0,.91),0x642839);
+    for(let i=0;i<3;i++){
+      const m=site(450+d*(185+i*59),1860);
+      m.box(0,0,0,62,34,77,stone);
+      for(let j=0;j<4;j++)m.box(-23+j*16,0,76,11,34,13,light);
+      for(let z=9;z<76;z+=12)m.box(0,0,z,62,35,1,dark);
+    }
+    for(const y of [1620,1760,1910])lamp(site(450+d*79,y),lights,64);
+    for(const y of [1630,1734,1838]){
+      const m=site(450+d*364,y,Math.PI/2);
+      m.box(0,0,0,108,58,87,stone);
+      for(const x of [-38,-12,12,38]){
+        m.box(x,0,0,6,70,102,light,.68);
+        m.box(x+9,-d*30,40,4,4,27,dark);
+      }
+      m.box(0,0,84,108,67,9,light);
+      m.box(0,0,93,108,65,41,slate,.2);
+    }
+    for(const y of [1720,1772]){
+      const m=site(450+d*144,y);
+      m.drum(0,0,0,15,12,9,stone);
+      m.drum(0,0,8,9,7,48,light);
+      m.drum(0,0,55,12,13,7,stone);
+      m.drum(0,0,62,9,1,29,slate);
+      pennant(m,0,9,54,18,26,0x6e2831);
+    }
     for(const y of [850,560]){
       const x=450+235*d;
       const m=site(x,y);
@@ -171,7 +206,7 @@ export function buildLandmarks(site:Site,lights:Light[]){
       m.drum(0,0,19,9,7,1,0x754421);
     }
   }
-  residents.forEach((p,i)=>market(site(p.x,p.y+79),[0xb23b28,0x118889,0x345698,0x793885][i],i));
+  residents.forEach((p,i)=>market(site(p.x,p.y+79),[0x753a34,0x3e554b,0x424957,0x574154][i],i));
   for(const [x,y] of [[450,-658],[-480,-335],[450,165]]){
     for(let i=0;i<10;i++){
       const a=i*tau/10;

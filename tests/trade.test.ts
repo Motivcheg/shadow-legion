@@ -59,7 +59,7 @@ it('услуги недоступны на охоте даже при прямо
 
 it('награды в столбик видны семь секунд независимо от боевых подсказок',()=>{
   const f=new Field(()=>{},()=>.07);
-  f.hero.y=1260;
+  f.hero.y=1060;
   f.mobs[0].hp=1;
   f.act('attack');
   expect(f.state.inventory?.rust_blade).toBeUndefined();

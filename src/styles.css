@@ -223,6 +223,12 @@ body:has(.drawer.active){overflow:hidden}
 .tides div{background:#0b1c2a;border-radius:8px;padding:8px 4px;color:#7af7e7;text-align:center;font-weight:bold}
 .tides div+div{color:#ffb877}
 .tides small{display:block;font:11px system-ui;color:#d4dfeb}
+.southern-map{background:radial-gradient(ellipse at 42% 42%,#283436,#101820);width:100%;height:auto;aspect-ratio:1/1;max-height:440px;border-radius:8px;margin-top:8px}
+.southern-map text{text-anchor:middle;fill:#fff1cf;font:600 365px Georgia,serif;paint-order:stroke;stroke:#14181a;stroke-width:90px;stroke-linejoin:round}
+.southern-map .range{fill:#fff4ce;font:300px system-ui}
+.region .row b{color:#cde4cf}
+.region p{font-size:13px;margin:6px 0}
+.region .row button{flex:1}
 .atlas{display:block;width:100%;height:min(32dvh,310px);background:#121322;border-radius:12px}
 .atlas text{font:bold 110px system-ui;paint-order:stroke;stroke:#13141d;stroke-width:35px}
 .path-choice{text-align:left;color:#ffdf9a}

@@ -22,6 +22,7 @@ function defeat(f:Field,kind:number){
   expect(m.hp).toBe(0);
 }
 function open(){
+  getGame().level=Math.max(7,getGame().level);
   const f=load();
   for(const h of hunts){
     for(let i=0;i<4;i++) defeat(f,h.prey);

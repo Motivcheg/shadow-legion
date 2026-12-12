@@ -1,3 +1,5 @@
+import { southPage } from './frontier';
+import { southern } from '../domain/frontier';
 import { harborId, offers } from '../domain/harbor';
 import { hunts, ready, unlocked } from '../domain/seals';
 import { getGame } from '../app/state';
@@ -19,15 +21,20 @@ function panel(title:string,html:string){
   el('screen-town').scrollTop=0;
 }
 
-export function atlas(field:Field){
+export function atlas(field:Field,south=southern(field.hero)){
+  if(south)return panel('Южный предел',southPage(field));
   const {x,y}=field.hero;
   const here=area(y,x);
   const journal=field.state.expedition;
   const open=unlocked(field.state);
   const voyage=field.state.voyage;
   const port=here===harborId;
-  panel('Карта земель',`<svg class="atlas" viewBox="-930 -870 2760 2680" role="img" aria-label="Схема дорог. Белая точка — герой">
+  panel('Карта земель',`<button class="btn gold" data-action="town" data-arg1="south">Южный предел ↓ · 11 областей</button>
+  <svg class="atlas" viewBox="-930 -870 2760 3020" role="img" aria-label="Схема дорог. Белая точка — герой">
     <path d="M0 -820H900V255H1620V1610H-720V255H0Z" fill="#253b38"/>
+    <path d="M135 1610H765V1920H135Z" fill="#435056"/>
+    <path d="M450 1490V1990" stroke="#ad946b" stroke-width="25"/>
+    <text x="450" y="2110" fill="#e1c385" text-anchor="middle">↓ Южный предел</text>
     <path d="M0 -820H900V0H0Z" fill="#284560"/>
     <path d="M1100 255V-785H1620V255Z" fill="#176370"/>
     <text x="1350" y="-365" fill="#94f0ed" text-anchor="middle">Гавань</text>
@@ -42,7 +49,7 @@ export function atlas(field:Field){
     ${places.slice(0,open?8:7).map((p,i)=>`<g fill="${field.destination===i?'#75f5ef':'#ffdd9b'}"><circle cx="${p.x}" cy="${p.y}" r="45"/>
       <text x="${p.x}" y="${Math.abs(x-p.x)<540 && Math.abs(y-p.y+125)<144?p.y+184:p.y-84}" text-anchor="middle">${areas[i]}</text></g>`).join('')}
     ${hunts.map(h=>ready(field.state,h.elite)?'<text x="'+h.x+'" y="'+h.y+'" fill="#ffbe57">★</text>':'').join('')}
-    <circle cx="${x}" cy="${y}" r="62" fill="white" stroke="#129d99" stroke-width="24"/>
+    <circle cx="${y>1920?450:x}" cy="${Math.min(y,1920)}" r="62" fill="white" stroke="#129d99" stroke-width="24"/>
   </svg>
   <p>● Ты здесь · ${areas[here]}</p>
   <p class="statline">Выбери место и следуй за бирюзовой стрелкой. Она временно заменит метку задания.</p>
@@ -50,7 +57,7 @@ export function atlas(field:Field){
   <div class="card port-card">
     <div class="row"><b>Грозовая гавань</b><span>Жемчуг · ${voyage?.pearls??0}</span></div>
     ${!field.beacon?'<p>Зажги один из двух маяков. Стой в круге 1,6 с, затем иди на север к Левиафану.</p>':''}
-    <div class="tides"><div>← Штиль <small>1 жемчужина · ур. 2+</small></div><div>Шторм → <small>2 жемчужины · ур. 6+</small></div></div>
+    <div class="tides"><div>← Штиль <small>1 жемчужина · ур. 6+</small></div><div>Шторм → <small>2 жемчужины · ур. 12+</small></div></div>
     ${field.canSail?`<button class="btn gold" data-action="town" data-arg1="ferry">${port?'Вернуться в Камнеград':'На корабле в гавань'}</button>`:''}
     ${field.beacon && !field.clearedPort?'<p>Уходи по диагонали из прямого креста. В шторм следи за поворотом креста и кольцом водоворотов.</p>':''}
     ${port?`<p class="statline">${field.clearedPort?'Маяк погас.':field.beacon?'Горит маяк «'+field.beacon.name+'».':'Выбери маяк.'} Вне боя можно уплыть от южного причала. При выходе из гавани выбор сбросится.</p>`:''}
@@ -60,7 +67,7 @@ export function atlas(field:Field){
     ${inTown(field.hero)?'<button class="btn" data-action="town" data-arg1="pearls">Купец · Обмен жемчуга</button>':''}
   </div>
   ${inTown(field.hero)?services:''}
-  <div class="card"><b>Тайна рощи · Печати ${journal?.seals.length??0}/2</b>
+  <div class="card"><b>Тайна рощи · ур. 7 · Печати ${journal?.seals.length??0}/2</b>
     <p class="statline">Победи от двух до четырёх местных врагов. Когда появится элита, выбери её здесь. После победы выйди на юг. Для следующего похода собери обе печати заново.</p>
     ${hunts.map((h,i)=>{
       const active=ready(field.state,h.elite);

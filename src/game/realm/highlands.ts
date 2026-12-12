@@ -1,0 +1,144 @@
+import { elevation,gate,regions,terrain } from '../../domain/frontier';
+import { wardens } from '../../domain/threat';
+import { Mesh,seed,tau,type V } from './mesh';
+
+export const section=480;
+const stone=0x57595a;
+function fir(m:Mesh,r:()=>number,snow:boolean){
+  const h=82+r()*72;
+  m.drum(0,0,-6,5,1.3,h,0x42382d,5);
+  for(let i=0;i<6;i++){
+    const z=(.2+i*.122)*h,w=(.23-.031*i)*h;
+    m.drum(0,0,z,w,1,h*.34,[0x192f2c,0x233d34,0x324636][i%3],6,.84,i*.4);
+    if(snow)m.drum(0,0,z+8,w*.89,1,h*.31,0xbecacc,6,.86,i*.4);
+    for(let j=0;j<4;j++){
+      const a=j*1.57+i*2.7;
+      m.face([0,0,z+h*.22],[w*Math.cos(a+.45),w*Math.sin(a+.45),z+2],
+        [1.35*w*Math.cos(a),1.35*w*Math.sin(a),z-10*r()],i%2?0x25372d:0x344c3e);
+    }
+  }
+}
+function snag(m:Mesh,r:()=>number){
+  const trunk=0x463a32;
+  let p:V=[0,0,-6];
+  for(let i=0;i<5;i++){
+    const joint:V=[p[0]+r()*12-5,p[1]+r()*10-4,p[2]+19];
+    m.beam(p,joint,8-i*1.3,trunk,6-i*1.2);
+    if(i>0){
+      const a=i*2.27+r(),dx=Math.cos(a),dy=Math.sin(a);
+      const bend:V=[joint[0]+22*dx,joint[1]+22*dy,joint[2]+13];
+      m.beam(joint,bend,4-i*.5,trunk,1.6);
+      m.beam(bend,[bend[0]+dx*10,bend[1]+dy*8,bend[2]+32*r()],1.7,trunk,.2);
+      m.beam(bend,[bend[0]+dx*22,bend[1]+dy*21,bend[2]+10],1.3,trunk,.1);
+    }
+    p=joint;
+  }
+}
+function dolmen(m:Mesh){
+  for(const d of [-1,1]){
+    m.box(d*25,0,-6,14,20,69,stone,.83);
+    m.box(d*25,0,53,18,24,7,0x827d72);
+    m.box(d*25,0,59,15,20,10,stone);
+    m.beam([d*25,0,68],[0,0,91],10,stone,10,4);
+    m.beam([d*25,0,73],[0,0,96],4,0xb4a583,4,4);
+  }
+  m.drum(0,0,89,6,0,22,0x887960,5);
+}
+export function ridgeTile(x0:number,y0:number){
+  const floor=new Mesh(),plants=new Mesh();
+  const r=seed(412999+Math.abs(x0*137+y0*991));
+  const size=24;
+  function vertex(x:number,y:number){
+    const t=terrain(x,y);
+    const cliff=Math.max(0,Math.min(1,-t.edge/130));
+    const z=elevation(x,y)+cliff*(100+45*Math.cos(x*.023+y*.014)+17*Math.sin(x*11+y*7));
+    const ground=regions[t.zone];
+    const road=Math.max(0,Math.min(1,(69-t.road+r()*17)/40));
+    const color=t.edge<0?0x48494a:ground.land;
+    const k=(.86+r()*.19)*(1-.24*cliff);
+    const channel=(shift:number)=>Math.floor(k*((color>>shift&255)*(1-road)+(0xa08c6b>>shift&255)*road))/255;
+    return {p:[x,y,z] as V,c:[channel(16),channel(8),channel(0)] as V};
+  }
+  // Shared border positions on a fixed grid keep adjacent hill meshes watertight.
+  const row=(y:number)=>Array.from({length:section/size+1},(_,i)=>vertex(x0+i*size,y));
+  let prev=row(y0);
+  for(let y=y0+size;y<=y0+section;y+=size){
+    const points=row(y);
+    for(let i=1;i<points.length;i++){
+      const a=prev[i-1],b=prev[i],c=points[i],d=points[i-1];
+      const light=Math.max(.56,Math.min(1.25,1+(b.p[2]-a.p[2]-(d.p[2]-a.p[2]))*.013));
+      for(const v of [a,b,c,a,c,d])floor.data.push(...v.p,v.c[0]*light,v.c[1]*light,v.c[2]*light);
+    }
+    prev=points;
+  }
+  for(let i=0;i<164;i++){
+    const x=x0+r()*section,y=y0+r()*section,t=terrain(x,y);
+    const z=elevation(x,y);
+    if(t.edge< -63 || t.road<44 || (t.edge<0 && i>=48))continue;
+    const m=plants.place(x,y,r()*tau,.69+r()*.64,z);
+    if(t.edge<6){
+      const a=21+r()*46;
+      m.drum(0,0,-15,a,a*.55,a*1.4,0x555459,6,.68);
+      m.drum(a*.42,0,-12,a*.76,a*.23,a*1.15,0x6a6561,5);
+    }else if(i<30 && t.road>105 && t.edge>35){
+      if([1,6].includes(t.zone) || (t.zone===8 && r()<.5))fir(m,r,t.zone===8);
+      else if([2,7,10].includes(t.zone))snag(m,r);
+      else if(t.zone===3 && r()<.65){
+        m.box(0,0,-6,14,7,39,stone,.81);
+        m.box(0,0,23,26,8,7,stone);
+      }else if([9,4].includes(t.zone) && i<7)dolmen(m);
+      else if(t.zone!==5 && i<13){
+        m.drum(0,0,-7,18,10,15+r()*19,0x685f53,5,.67);
+        if(t.zone===0 && i%5===0)fir(m,r,false);
+      }
+    }else{
+      const col=regions[t.zone].accent;
+      for(let j=0;j<4;j++){
+        const d=r()*17-9;
+        m.face([d,0,-2],[d+2.6,1,-2],[d+3+r()*4,3,4+r()*(t.zone===5?22:10)],col);
+      }
+    }
+  }
+  const contains=(x:number,y:number)=>x>=x0 && x<x0+section && y>=y0 && y<y0+section;
+  for(const [i,p] of regions.entries()){
+    if(contains(p.x,p.y)){
+      const m=plants.place(p.x,p.y,0,1,elevation(p.x,p.y));
+      for(let j=0;j<3;j++)m.drum(0,0,j*4-4,38-j*8,36-j*8,5,stone,9);
+      m.drum(0,0,8,14,9,65,0x454549,5);
+      m.drum(0,0,73,9,0,24,0x817462,5);
+      for(const s of [-1,1]){
+        m.beam([0,12,24],[s*7,12,40],1.3,0x18bede3);
+        m.beam([s*7,12,40],[0,12,56],1.3,0x18bede3);
+      }
+    }
+    if(!wardens.some(w=>w.zone===i))continue;
+    for(let j=0;j<10;j++){
+      const a=j*tau/10,x=p.x+255*Math.cos(a),y=p.y+435+255*Math.sin(a);
+      if(contains(x,y))dolmen(plants.place(x,y,a+1.57,1.15,elevation(x,y)));
+    }
+  }
+  return {floor,plants};
+}
+
+export function flatHills(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number){
+  if(y+h<gate.y)return;
+  for(let b=Math.max(gate.y,Math.floor(y/section)*section);b<y+h;b+=section){
+    for(let a=Math.floor(x/section)*section;a<x+w;a+=section){
+      const key=a+100000*b;
+      let tile=tiles.get(key);
+      if(!tile){
+        tile=document.createElement('canvas');tile.width=tile.height=section;
+        const g=tile.getContext('2d')!;
+        for(let v=0;v<section;v+=10)for(let u=0;u<section;u+=10){
+          const t=terrain(a+u,b+v);
+          g.fillStyle=t.edge<0?'#222532':t.road<51?'#978461':'#'+regions[t.zone].land.toString(16);
+          g.fillRect(u,v,10,10);
+        }
+        if(tiles.size>=32)tiles.delete(tiles.keys().next().value!);
+        tiles.set(key,tile);
+      }
+      c.drawImage(tile,a,b);
+    }
+  }
+}
+const tiles=new Map<number,HTMLCanvasElement>();

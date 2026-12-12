@@ -29,7 +29,7 @@ export const SLOT_LABEL: Record<'w' | 'a' | 't', string> = {
 };
 
 const RARITY_COLOR: Record<Rarity, string> = {
-  common: '#cfc6b8',
+  common: '#ffffff',
   rare: '#7fc7ff',
   epic: '#d78cff',
 };
@@ -53,6 +53,12 @@ export const ITEM_DEFS: ItemDef[] = [
   item('twilight_aegis', 'Сумеречный эгид', 'a', 'epic', { hp: 165, def: 16 }, 340, 1),
 ];
 
+const relics=[
+  item('ossuary','Кость святого','t','epic',{hp:215,def:10,atk:12},395,0),
+  item('ember_tooth','Зуб пепельной гончей','w','epic',{atk:45,hp:75},530,0),
+  item('requiem','Реквием','t','epic',{atk:32,hp:175,def:10},625,0),
+  item('regalia','Регалии изгнанника','a','epic',{hp:360,def:29,atk:14},780,0),
+];
 const marineItems=[
   item('tide_shell','Панцирь прилива','a','epic',{hp:205,def:13},340,0),
   item('storm_eye','Око бури','t','epic',{atk:17,hp:85},350,0),
@@ -65,7 +71,7 @@ const ashBlade = item('ash_blade', 'Клятва пепла', 'w', 'epic', { atk
 export function findItem(id: string): ItemDef | undefined {
   if (id===crown.id) return crown;
   if (id===frostHeart.id) return frostHeart;
-  return id === ashBlade.id ? ashBlade : ITEM_DEFS.find((d) => d.id === id) ?? marineItems.find(d=>d.id===id);
+  return id === ashBlade.id ? ashBlade : ITEM_DEFS.find((d) => d.id === id) ?? marineItems.find(d=>d.id===id) ?? relics.find(d=>d.id===id);
 }
 
 export function itemStatLine(d: ItemDef): string {

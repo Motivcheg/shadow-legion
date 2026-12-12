@@ -1,3 +1,6 @@
+import { elevation } from '../../domain/frontier';
+import { beast,echo,firstWild } from '../../domain/threat';
+import { wildFigure } from './wildFigure';
 import { seaLife } from './seaLife';
 import type { Field,Mob,Point } from '../../domain/field';
 import { inTown,residents } from '../../domain/atlas';
@@ -5,7 +8,7 @@ import { unlocked } from '../../domain/seals';
 import { Mesh,type V } from './mesh';
 import type { Camera } from './camera';
 
-const boot=0x342634,leather=0x674139,gold=0xf4bc60,steel=0xa3b4ca,iron=0x47546c;
+const boot=0x342634,leather=0x674139,gold=0xbe9a60,steel=0x939c9e,iron=0x424950;
 type Pose={x:number;y:number;stride:number;angle:number;walk:number};
 const color=(s:string)=>parseInt(s.slice(1),16);
 
@@ -16,6 +19,7 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
   if(tide)cloth=0x11858f;
   const metal=tide?0x49c7c9:foe?rank?0xb9a893:0x727385:guard?steel:leather;
   const hero=guard||ranger||mage;
+  const start=m.data.length;
   const edge=breaker?0x179ffea:foe?0xd4ac84:gold;
   if(equipped?.t==='storm_eye'){
     for(let i=0;i<3;i++){
@@ -149,11 +153,18 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
     for(const d of [-1,1])m.beam([d*6,4,43+z],[d*5,2,25+z],2.2,0x88442b,.8);
     m.drum(0,1,35+z,7.8,6.7,3.3,0x295a40,9);
   }
-  if(guard)m.beam([0,2,49+z],[0,-10,58+z],3.4,cloth,1);
+  if(guard)m.beam([0,2,49+z],[0,-10,58+z],2,cloth,.8);
   if(foe) for(const d of [-1,1]){
     const k=rank?1.5:1;
     m.beam([5*d,0,43+z],[10*d*k,1,48+z],2.7,edge,2);
     m.beam([10*d*k,1,48+z],[11*d*k,-2,48+9*k+z],2,edge,0);
+  }
+  // Slim the silhouettes and lengthen the legs without changing the combat footprint.
+  for(let i=start;i<m.data.length;i+=6){
+    m.data[i]=p.x+(m.data[i]-p.x)*.84;
+    m.data[i+1]=p.y+(m.data[i+1]-p.y)*.86;
+    const h=m.data[i+2]-m.z;
+    m.data[i+2]+=Math.min(h,20*m.s)*.16;
   }
 }
 
@@ -181,27 +192,28 @@ export class Actors{
       const angle=target?Math.atan2(body.x-target.x,target.y-body.y):dist>.01?Math.atan2(-dx,dy):p.angle;
       p.angle+=Math.atan2(Math.sin(angle-p.angle),Math.cos(angle-p.angle))*Math.min(1,elapsed*20);
       p.x=body.x;p.y=body.y;
-      mesh.place(p.x,p.y,p.angle,scale);
-      if(kind>=14)seaLife(mesh,kind,t+p.x*.003,col,p.stride,attack);
+      mesh.place(p.x,p.y,p.angle,scale,elevation(p.x,p.y));
+      if(beast(kind) || echo(kind))wildFigure(mesh,kind,col,t,p.stride,p.walk,attack);
+      else if(kind>=14 && kind<firstWild)seaLife(mesh,kind,t+p.x*.003,col,p.stride,attack);
       else figure(mesh,p,t,col,job,attack,rank,body===f.hero?f.state.equipped:undefined);
     };
     for(const n of residents)draw(n,.95,color(n.color),n.id);
     for(const m of f.mobs){
-      if(!m.hp)continue;
+      if(!m.hp || Math.abs(m.x-f.hero.x)>w*1.6+180 || Math.abs(m.y-f.hero.y)>h*1.9+250)continue;
       if(cam.project(m.x,m.y).k<.42 && !m.boss)continue;
-      const palette=[0xbb402d,0x933e49,0xeb7a34,0x5b589b,0x71354d,0xfd5736,0x77bedb,0x7691cb,0x7ae8fa,0x79a352,0xbc6839,0xf3b441,0xff9833,0x78b770,0xe55537,0x9165c6,m.storm?0x983986:0x1595aa];
+      const palette=[0xbb402d,0x933e49,0xeb7a34,0x5b589b,0x71354d,0xfd5736,0x77bedb,0x7691cb,0x7ae8fa,0x79a352,0xbc6839,0xf3b441,0xff9833,0x78b770,0xe55537,0x9165c6,m.storm?0x983986:0x1595aa,0x514639,0x513a3c,0x51b9ae,0x968068,0x746e61,0x6e522e,0x434a3c,0x8c3d2c,0x86abd0,0x4c3b4a,0x433949,0xb9a68c,0x983624,0x664361,0x372341];
       draw(m,mobScale(m),m.flash>0?0x1ffffff:m.root>0?0x51cdff:palette[m.kind],'enemy',m.aggro?f.hero:undefined,m.warning>0?.55:m.attack>.79?1:0,m.boss?2:m.elite?1:0,m.kind);
     }
     const hit=f.effects.find(e=>e.life>.29 && !e.burst && e.text && !e.text.startsWith('−') && !e.text.startsWith('+'));
     const target=hit?.to??(inTown(f.hero)?undefined:f.target??undefined);
-    draw(f.hero,1.36,f.evade?0x188eeff:f.state.cls==='warrior'?0xb32034:color(f.stats.color),f.state.cls,target,hit?Math.sin((.55-hit.life)*12):0);
+    draw(f.hero,1.36,f.evade?0x188eeff:f.state.cls==='warrior'?0x702c31:color(f.stats.color),f.state.cls,target,hit?Math.sin((.55-hit.life)*12):0);
     if(f.state.voyage?.ray){
       const p=this.companion;
       const dx=f.hero.x-46-p.x,dy=f.hero.y-15-p.y;
       const factor=Math.hypot(dx,dy)>135?1:1-Math.exp(-7*Math.max(0,elapsed));
       p.x+=factor*dx;p.y+=factor*dy;
       if(Math.hypot(dx,dy)>3)p.angle=Math.atan2(-dx,dy);
-      mesh.place(p.x,p.y,p.angle,.32,25+5*Math.sin(t*2.7));
+      mesh.place(p.x,p.y,p.angle,.32,elevation(p.x,p.y)+25+5*Math.sin(t*2.7));
       seaLife(mesh,16,t*1.6,0x1a3e6ee,0,0);
     }
     if(!unlocked(f.state)){
@@ -216,6 +228,6 @@ export class Actors{
 export function previewActor(job:string,cloth:string,t:number){
   const m=new Mesh().place(450,1395,-.35+Math.sin(t*.65)*.32,1.55);
   const pose={x:450,y:1395,angle:0,stride:0,walk:0};
-  figure(m,pose,t,job==='warrior'?0xb32034:color(cloth),job,0);
+  figure(m,pose,t,job==='warrior'?0x702c31:color(cloth),job,0);
   return m;
 }

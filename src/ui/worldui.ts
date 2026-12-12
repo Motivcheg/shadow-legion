@@ -1,4 +1,4 @@
-import { residents, inTown } from '../domain/atlas';
+import { inTown } from '../domain/atlas';
 import { visit, atlas } from './town';
 import { bounties } from '../domain/bounties';
 import { updateBounties } from './bounties';
@@ -18,6 +18,11 @@ let world:Field | undefined;
 
 export function town(id:string,arg=''){
   if(!world) return;
+  if(id==='south' || id==='north')return atlas(world,id==='south');
+  if(id==='cross'){
+    if(world.cross(Number(arg)))openWorld();
+    return;
+  }
   if(id==='ferry'){
     if(world.ferry())openWorld();
     return;
@@ -70,8 +75,7 @@ function mount(field:Field) {
   const active=()=>el('screen-world').classList.contains('active') && !isPaused();
   function resident(x:number,y:number){
     if(!inTown(field.hero)) return;
-    const p=view.point(x,y);
-    return residents.find(n=>Math.abs(p.x-n.x)<40 && p.y>n.y-47 && p.y<n.y+20);
+    return view.residentAt(x,y);
   }
   const stick=mountStick(canvas,el('world-stick'),e=>active() && field.hp>0 &&
     e.clientX < innerWidth*.54 && e.clientY > innerHeight*.38 &&
@@ -89,22 +93,29 @@ function mount(field:Field) {
   const ultimate=el<HTMLButtonElement>('ultimate');
   const dash=el<HTMLButtonElement>('dash');
   let held:number|null=null;
-  const taps=new Map<number,PointerEvent>();
+  const taps=new Map<number,{x:number;y:number;npc?:string}>();
   function reset() { keys.clear();held=null;taps.clear();stick.reset(); }
   window.addEventListener('blur',reset);
   window.addEventListener('resize',reset);
   document.addEventListener('world-stop',reset);
-  canvas.onpointerdown=e=>{taps.set(e.pointerId,e);};
+  canvas.onpointerdown=e=>{
+    if(e.button!==0 || !active() || !field.hp)return;
+    const npc=resident(e.clientX,e.clientY)?.id;
+    if(npc){
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+    }
+    taps.set(e.pointerId,{x:e.clientX,y:e.clientY,npc});
+  };
   canvas.onpointercancel=e=>{taps.delete(e.pointerId);};
   canvas.onpointermove=e=>{
     const tap=taps.get(e.pointerId);
-    if(tap && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)>7) taps.delete(e.pointerId);
+    if(tap && Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>(tap.npc?20:7)) taps.delete(e.pointerId);
   };
   canvas.onpointerup=e=>{
     const tap=taps.get(e.pointerId);
-    if (tap && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<=7){
-      const npc=resident(e.clientX,e.clientY);
-      if(npc) visit(field,npc.id);
+    if (tap && active() && Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=(tap.npc?20:7)){
+      if(tap.npc){e.preventDefault();visit(field,tap.npc);}
       else field.target=field.nearest(view.point(e.clientX,e.clientY),32);
     }
     taps.delete(e.pointerId);
@@ -148,6 +159,7 @@ function mount(field:Field) {
   ultimate.setAttribute?.('aria-label',hero.skill.name);
   const pressed=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
   const text=(node:HTMLElement,value:string)=>{if(node.textContent!==value) node.textContent=value;};
+  let lastLoot='';
   let last=performance.now();
   function frame(now:number) {
     requestAnimationFrame(frame);
@@ -163,11 +175,19 @@ function mount(field:Field) {
     const zone=area(field.hero.y,field.hero.x);
     text(el('hud-area'),areas[zone]);
     text(el('vitals'),'ОЗ '+Math.ceil(field.hp)+' / '+field.stats.hp+'   ·   Ярость '+field.rage);
-    text(el('loot-feed'),field.loot);
+    if(lastLoot!==field.loot){
+      lastLoot=field.loot;
+      el('loot-feed').replaceChildren(...field.lootRows.map(row=>{
+        const line=document.createElement('div');
+        line.textContent=row.text;
+        if(row.color)line.style.color=row.color;
+        return line;
+      }));
+    }
     const focused=field.target;
     text(el('notice'),field.charging?field.portHint:field.notice>0?field.message:
       focused?focused.def.name+' · '+focused.hp+' ОЗ':
-      field.portHint || (field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'← Роща · ↑ Тракт · Копи →':''));
+      field.portHint || (field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'↑ Тракт · ↓ Южный предел':''));
     skill.disabled=field.skill>0;
     ultimate.disabled=field.rage<100;
     dash.disabled=field.dash>0;

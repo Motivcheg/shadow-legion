@@ -115,7 +115,8 @@ export function waterfront(site:Site,lights:Light[]){
 type Project=(p:Point,z?:number)=>Point;
 export function markings(c:CanvasRenderingContext2D,f:Field,project:Project,
   label:(s:string,x:number,y:number,color:string)=>void){
-  if(f.hero.x<770 || f.hero.y>1010)return;
+  const drawPort=f.hero.x>=770 && f.hero.y<=1010;
+  if(!drawPort && !f.mobs.some(m=>m.surge && m.hp>0))return;
   function circle(p:Point,r:number){
     for(let i=0;i<=32;i++){
       const a=i*tau/32,q=project({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a)});
@@ -124,34 +125,36 @@ export function markings(c:CanvasRenderingContext2D,f:Field,project:Project,
     c.closePath();
   }
   c.save();
-  const dock=project(landing);
-  label('Причал · Карта',dock.x,dock.y+26,'#ffe7a2');
-  for(const b of beacons){
-    const active=f.beacon===b;
-    if(f.beacon && !active)continue;
-    const p=project(b);
-    c.beginPath();circle(b,chargeRadius);
-    c.fillStyle=b.color+'32';c.fill();c.strokeStyle=b.color;c.lineWidth=2;c.stroke();
-    if(f.charging===b){
-      c.beginPath();circle(b,chargeRadius*f.charge/chargeTime);
-      c.fillStyle=b.color+'99';c.fill();
+  if(drawPort){
+    const dock=project(landing);
+    label('Причал · Карта',dock.x,dock.y+26,'#ffe7a2');
+    for(const b of beacons){
+      const active=f.beacon===b;
+      if(f.beacon && !active)continue;
+      const p=project(b);
+      c.beginPath();circle(b,chargeRadius);
+      c.fillStyle=b.color+'32';c.fill();c.strokeStyle=b.color;c.lineWidth=2;c.stroke();
+      if(f.charging===b){
+        c.beginPath();circle(b,chargeRadius*f.charge/chargeTime);
+        c.fillStyle=b.color+'99';c.fill();
+      }
+      const near=Math.hypot(f.hero.x-b.x,f.hero.y-b.y)<chargeRadius+20;
+      label((active?'✓ ':'')+b.name+' ×'+b.pearls,p.x,p.y+(near?48:-17),b.color);
+      if(active && !f.clearedPort){
+        const q=project({x:b.x,y:b.y-69},85);
+        const g=c.createRadialGradient(q.x,q.y,0,q.x,q.y,52);
+        g.addColorStop(0,b.color);g.addColorStop(1,b.color+'00');
+        c.fillStyle=g;c.fillRect(q.x-52,q.y-52,104,104);
+      }
     }
-    const near=Math.hypot(f.hero.x-b.x,f.hero.y-b.y)<chargeRadius+20;
-    label((active?'✓ ':'')+b.name+' ×'+b.pearls,p.x,p.y+(near?48:-17),b.color);
-    if(active && !f.clearedPort){
-      const q=project({x:b.x,y:b.y-69},85);
-      const g=c.createRadialGradient(q.x,q.y,0,q.x,q.y,52);
-      g.addColorStop(0,b.color);g.addColorStop(1,b.color+'00');
-      c.fillStyle=g;c.fillRect(q.x-52,q.y-52,104,104);
+    if(!f.beacon){
+      const p=project(arena);
+      label('Зажги маяк на юге ↓',p.x,p.y,'#fff6bd');
     }
-  }
-  if(!f.beacon){
-    const p=project(arena);
-    label('Зажги маяк на юге ↓',p.x,p.y,'#fff6bd');
   }
   for(const m of f.mobs){
     const strike=m.surge;
-    if(!strike)continue;
+    if(!strike || !m.hp)continue;
     for(const k of [1,Math.max(0,1-m.warning/strike.delay)]){
       c.beginPath();
       for(const p of strike.centers)circle(p,k*strike.radius);
