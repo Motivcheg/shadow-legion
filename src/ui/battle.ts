@@ -1,6 +1,7 @@
 import { getGame, statsOf, prefOf, addItem } from '../app/state';
 import { rollLoot } from '../domain/inventory/loot';
 import { findItem, RARITY_LABEL } from '../data/items';
+import type { StatusDef } from '../data/types';
 import type { Battle, CombatEvent, UnitSpec } from '../domain/combat/engine';
 import { Battle as BattleClass } from '../domain/combat/engine';
 import { spendCampaignRewards } from './menus';
@@ -11,7 +12,7 @@ import { el, show } from './router';
 interface BattleConfig {
   title: string;
   enemies: { name: string; hp: number; atk: number; def: number; spd: number; color: string;
-    skill: { name: string; kind: string; mult: number; hits?: number }; isBoss: boolean }[];
+    skill: { name: string; kind: string; mult: number; hits?: number; status?: StatusDef }; isBoss: boolean }[];
   reward: { gold: number; xp: number };
   boss?: boolean;
   onComplete(win: boolean): void;
@@ -124,12 +125,18 @@ function loop(): void {
 function handleEvent(ev: CombatEvent): void {
   if (ev.type === 'damage') {
     addFloaty(ev.unit, '-' + ev.amount + (ev.crit ? '!' : ''), ev.crit ? '#e8b64a' : '#ff8080');
-    if (ev.crit && ev.from) log('› КРИТ! ' + ev.from + ' → ' + ev.unit.name + ': -' + ev.amount);
+    if (ev.from === 'Кровотечение') log('› Кровотечение: ' + ev.unit.name + ' -' + ev.amount);
+    else if (ev.crit && ev.from) log('› КРИТ! ' + ev.from + ' → ' + ev.unit.name + ': -' + ev.amount);
   }
   else if (ev.type === 'heal') addFloaty(ev.unit, '+' + ev.amount, '#7fe08f');
   else if (ev.type === 'shield') addFloaty(ev.unit, 'щит', '#9fc8ff');
   else if (ev.type === 'death') log('› ' + ev.unit.name + ' пал!');
   else if (ev.type === 'skill') { addEffect(ev.unit); log('› ' + ev.unit.name + ' применяет «' + ev.skill + '»'); }
+  else if (ev.type === 'status') {
+    if (ev.kind === 'stun') { addFloaty(ev.unit, '⚡ оглушён', '#e8e0a0'); log('› ' + ev.unit.name + ' оглушён!'); }
+    else { addFloaty(ev.unit, '🩸 ' + (ev.amount ?? 0), '#ff6f6f'); log('› ' + ev.unit.name + ' истекает кровью (' + (ev.amount ?? 0) + ' за тик)'); }
+  }
+  else if (ev.type === 'skip') log('› ' + ev.unit.name + ' оглушён и пропускает ход');
 }
 
 function log(t: string): void {
@@ -180,7 +187,7 @@ function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number,
   c.closePath();
 }
 
-function drawUnit(c: CanvasRenderingContext2D, u: { x: number; y: number; color: string; hp: number; maxHp: number; rage: number; shield: number; isBoss: boolean; hitFlash: number; name: string }): void {
+function drawUnit(c: CanvasRenderingContext2D, u: { x: number; y: number; color: string; hp: number; maxHp: number; rage: number; shield: number; isBoss: boolean; hitFlash: number; name: string; stun: number; bleed: number }): void {
   const s = u.isBoss ? 1.35 : 1;
   const w = 36 * s, h = 46 * s;
   c.save();
@@ -195,6 +202,8 @@ function drawUnit(c: CanvasRenderingContext2D, u: { x: number; y: number; color:
   c.fillText(u.name.slice(0, 1).toUpperCase(), 0, -h - 4 * s);
   c.fillStyle = u.color; c.font = '11px Arial'; c.textAlign = 'center';
   c.fillText(u.name, 0, 14);
+  if (u.stun > 0) { c.fillStyle = '#e8e0a0'; c.font = 'bold 10px Arial'; c.fillText('⚡' + u.stun, 0, 26); }
+  if (u.bleed > 0) { c.fillStyle = '#ff6f6f'; c.font = 'bold 10px Arial'; c.fillText('🩸' + u.bleed, 0, 38); }
   const bw = 54 * s;
   c.fillStyle = '#3a1a1a'; roundRect(c, -bw / 2, -h - 26 * s, bw, 6, 3); c.fill();
   c.fillStyle = '#4fc46a';
