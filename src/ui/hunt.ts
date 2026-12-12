@@ -6,6 +6,7 @@ import { persist } from '../services/save';
 import { show, el } from './router';
 
 const shapes:Record<string,string>={
+  root_crown:'M5 10 13 19 20 6 27 19 35 10 31 30 9 30Z M8 25H32 M20 30V36 M14 30 10 36 M26 30 30 36',
   frost_heart:'M4 13 12 5 28 5 36 13 20 36Z M4 13H36 M12 5 16 13 20 36 24 13 28 5 M16 13 20 6 24 13',
   rust_blade:'M8 28 26 6 34 5 32 14 13 32Z M5 22 19 35 M4 36 11 29',
   bone_dagger:'M8 32 Q23 28 31 5 Q35 24 14 35Z M5 25 16 36',

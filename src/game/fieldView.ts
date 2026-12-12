@@ -1,6 +1,7 @@
-import { wing, pass, trails, places, residents, waypoint } from '../domain/atlas';
+import { unlocked } from '../domain/seals';
+import { wing, pass, caveTop, caveWall, trails, places, residents, waypoint } from '../domain/atlas';
 import { bounties } from '../domain/bounties';
-import { Field, distance, width, height, north, area, areas, type Point } from '../domain/field';
+import { Field, rootStrike, distance, width, height, north, area, areas, type Point } from '../domain/field';
 
 type Brush = CanvasRenderingContext2D;
 function oval(c:Brush,x:number,y:number,w:number,h:number,color:string) {
@@ -197,6 +198,35 @@ export class FieldView {
     c.fillStyle=this.forest;
     c.fillRect(this.x,this.y,w,h);
     c.drawImage(this.terrain,-80-wing,-80-north);
+    if(this.x<caveWall && this.y<pass+120) {
+      c.save();
+      const open=unlocked(f.state);
+      const cx=places[7].x, cy=places[7].y;
+      if(open){
+        c.fillStyle='#242438';
+        c.fillRect(-wing,caveTop,wing+caveWall,pass-caveTop);
+        line(c,[cx,pass,cx,cy],'#63536855',108);
+        for(let i=0;i<24;i++){
+          const y=caveTop+30*i;
+          for(const side of [-1,1]){
+            const x=cx+side*210;
+            line(c,[x,y,x-side*28,y+25,x-side*(42+22*Math.sin(i)),y+31,x-side*56,y+64],'#705849',6);
+            oval(c,x-side*32,y+22,4,8,'#92c59b');
+          }
+        }
+        for(const r of [109,121,149]){
+          oval(c,cx,cy,r,r,'#9394e509');
+          c.strokeStyle='#a592d880';c.lineWidth=2;c.stroke();
+        }
+      }
+      for(const x of [cx-82,cx+82]){
+        c.fillStyle='#544759';c.fillRect(x-14,pass-55,28,68);
+        oval(c,x,pass-54,9,13,open?'#86fdec':'#f39264');
+      }
+      if(!open) line(c,[cx-80,pass-7,cx+80,pass-7],'#9c7353',9);
+      label(c,open?'↑ Зал корней':'Печати · '+(f.state.expedition?.seals.length??0)+'/2',cx,pass-26,'#ffdea6');
+      c.restore();
+    }
     const task=bounties.find(b=>b.id===f.state.tracked);
     const guide=(goal:Point,color:string)=>{
       const next=waypoint(f.hero,goal);
@@ -227,6 +257,17 @@ export class FieldView {
     }
     for(const m of f.mobs) {
       if(!m.hp || m.warning<=0) continue;
+      if(m.cleave){
+        const {back,reach,halfWidth,delay}=rootStrike;
+        c.save();
+        c.translate(m.x,m.y);
+        c.rotate(Math.atan2(m.aim.y-m.y,m.aim.x-m.x));
+        c.fillStyle='#ef395655';c.fillRect(-back,-halfWidth,(reach+back),2*halfWidth);
+        c.fillStyle='#ff636377';c.fillRect(-back,-halfWidth,(reach+back)*(1-m.warning/delay),2*halfWidth);
+        c.strokeStyle='#ffb291';c.lineWidth=2;c.strokeRect(-back,-halfWidth,(reach+back),2*halfWidth);
+        c.restore();
+        continue;
+      }
       if(m.ring){
         c.beginPath();
         c.arc(m.aim.x,m.aim.y,206,0,2*Math.PI);
@@ -246,13 +287,17 @@ export class FieldView {
     for(const m of f.mobs) {
       if(!m.hp) continue;
       const boss=m.boss;
+      if(m.elite){
+        oval(c,m.x,m.y+11,26,10,'#ffc45029');
+        c.strokeStyle='#f9b959';c.lineWidth=2;c.stroke();
+      }
       if(f.target===m) {
         oval(c,m.x,m.y+8,22,10,'#ffd85c38');
         c.strokeStyle='#ffde74';c.lineWidth=2;c.stroke();
       }
-      actor(c,m,m.flash>0?'#fff':m.root>0?'#83c8ff':m.kind===9?'#83b462':m.kind===10?'#d18a52':m.kind===8?'#64eeff':m.kind>=6?'#7fa7ec':boss?'#ff8947':m.kind>=2?'#a878b3':'#bc604f',true,boss?1.55:1);
-      const top=m.y-(boss?46:32);
-      label(c,m.def.name,m.x,top-4,boss?'#ffd27a':'#ffe6d7');
+      actor(c,m,m.flash>0?'#fff':m.root>0?'#83c8ff':m.elite?'#ffbf57':m.kind===13?'#98ce91':m.kind===9?'#83b462':m.kind===10?'#d18a52':m.kind===8?'#64eeff':m.kind>=6?'#7fa7ec':boss?'#ff8947':m.kind>=2?'#a878b3':'#bc604f',true,boss?1.55:m.elite?1.26:1);
+      const top=m.y-(boss?46:m.elite?40:32);
+      label(c,(m.elite?'★ ':'')+m.def.name,m.x,top-4,boss || m.elite?'#ffd27a':'#ffe6d7');
       c.fillStyle='#24141c';c.fillRect(m.x-22,top,44,4);
       c.fillStyle=m.shield?'#6fd3ff':'#fa735d';c.fillRect(m.x-22,top,44*m.hp/m.def.hp,4);
     }

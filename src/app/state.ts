@@ -8,6 +8,7 @@ import { findItem } from '../data/items';
 export interface GameState {
   v: number;
   vault?: {id:string; weapon?:import('../domain/forge').Weapon}[];
+  expedition?: import('../domain/seals').SealProgress;
   tracked?: string;
   bounties?: { kills: Record<string,number>; claimed: string[] };
   stock?: { runes: number; kills: number; armorFails: number };
@@ -178,7 +179,7 @@ function takeWeapon(s: GameState, id: string, uid?: number) {
 
 export function salvageValue(id:string) {
   const item=findItem(id);
-  if (!item || id==='frost_heart') return 0;
+  if (!item || (id==='frost_heart' || id==='root_crown')) return 0;
   return {common:2,rare:5,epic:10}[item.rarity];
 }
 

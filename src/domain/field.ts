@@ -1,9 +1,10 @@
+import { hunts, ready, trace, unlocked } from './seals';
 import { recordKill } from './bounties';
 import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
 import { bonuses, activeWeapon, forge, keys, stones, supplies } from './forge';
 import { findItem } from '../data/items';
 
-import { inTown, move, places, areas, type Point } from './atlas';
+import { inTown, move, places, areas, pass, caveWall, type Point } from './atlas';
 export { area, areas, width, height, north, type Point } from './atlas';
 export const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.y-b.y);
 const clamp = (x: number, limit: number) => Math.max(0, Math.min(limit,x));
@@ -19,20 +20,25 @@ const species = [
   {name:'Владыка инея', hp:7600, atk:265, xp:320, item:'frost_heart', chance:.08},
   {name:'Ловчий', hp:510, atk:71, xp:24, item:'worn_mail', chance:.13},
   {name:'Рудокоп', hp:1230, atk:134, xp:56, item:'moon_lance', chance:.08},
+  {name:hunts[0].name,hp:1950,atk:123,xp:104,item:'wolf_fang',chance:.25},
+  {name:hunts[1].name,hp:2800,atk:162,xp:146,item:'shadow_plate',chance:.25},
+  {name:'Хранитель корней',hp:6300,atk:218,xp:290,item:'root_crown',chance:.16},
 ];
 
 function spawn(x:number,y:number,kind:number) {
   const def = species[kind];
-  return {x,y,kind,boss:kind===5 || kind===8, ring:false, home:{x,y},def,hp:def.hp,shield:kind===3?200:kind===7?420:0,respawn:0,
+  return {x,y,kind,cleave:false,elite:kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13, ring:false, home:{x,y},def,hp:def.hp,shield:kind===12?350:kind===3?200:kind===7?420:0,respawn:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
 export type Mob = ReturnType<typeof spawn>;
 export type Effect = Point & { to: Point; color:string; text:string; life:number; burst:number };
 
+export const rootStrike={back:25,reach:235,halfWidth:36,delay:1.1};
+
 export const ultimatePower:Record<string,number>={warrior:4.2,ranger:3.6,mage:4.8};
 
 function wander(m:Mob,dt:number,random:()=>number) {
-  if (m.boss || (m.wait-=dt)>0) return;
+  if (m.boss || m.elite || (m.wait-=dt)>0) return;
   const d=distance(m,m.goal);
   if(d<1) {
     const angle=random()*Math.PI*2;
@@ -77,7 +83,23 @@ export class Field {
   effects: Effect[] = [];
   message = 'Нажми на жителя или открой карту сверху';
   notice = 7;
-  constructor(private save:()=>void, private random = Math.random) {}
+  constructor(private save:()=>void, private random = Math.random) { this.syncHunts(); }
+
+  private syncHunts(){
+    for(const h of hunts){
+      if(!ready(this.state,h.elite)) continue;
+      const previous=this.mobs.find(m=>m.kind===h.elite);
+      if(!previous) this.mobs.push(spawn(h.x,h.y,h.elite));
+      else if(!previous.hp) Object.assign(previous,spawn(h.x,h.y,h.elite));
+    }
+    if(unlocked(this.state) && !this.mobs.some(m=>m.kind===13)) {
+      this.mobs.push(spawn(places[7].x,places[7].y,13));
+    }
+  }
+
+  canVisit(index:number) {
+    return !!places[index] && (index<7 || (index===7 ? unlocked(this.state) : ready(this.state,hunts[index-8].elite)));
+  }
 
   refresh() {
     this.stats = statsOf('hero_'+this.state.cls);
@@ -103,7 +125,7 @@ export class Field {
   }
 
   private reward(m:Mob) {
-    m.respawn = m.boss ? 60 : 16;
+    m.respawn = m.elite ? Infinity : m.boss ? 60 : 16;
     this.target = null;
     const f = forge(this.state);
     const gold = Math.round(m.def.xp*.75);
@@ -120,11 +142,27 @@ export class Field {
       loot.push(stones[key][0]);
     }
 
+    if(m.elite){
+      f.shards+=5;
+      loot.push('+5 осколков');
+      if(this.destination!==undefined && hunts[this.destination-8]?.elite===m.kind) this.destination=undefined;
+    }
     if (m.kind===9) { f.shards++; loot.push('+1 осколок'); }
     else if (m.kind>=4) { f.marks++; loot.push('+1 знак'); }
-    if (this.random()<m.def.chance) {
+    const update=trace(this.state,m.kind,this.random);
+    if(update){
+      this.syncHunts();
+      loot.unshift(update);
+    }
+    let guaranteed=false;
+    if(m.kind===13){
+      const journal=this.state.expedition!;
+      journal.victories++;
+      guaranteed=journal.victories%4===0;
+    }
+    if (guaranteed || this.random()<m.def.chance) {
       addItem(m.def.item,1,this.random);
-      loot.push(findItem(m.def.item)!.name);
+      loot.unshift(findItem(m.def.item)!.name);
     }
     this.refresh();
     if (up) { this.hp=this.stats.hp; loot.unshift('Ур. '+this.state.level); }
@@ -196,7 +234,12 @@ export class Field {
   private hit(m:Mob) {
     const boss=m.boss;
     const d=distance(m.aim,this.hero);
-    if (this.evade>0 || (m.ring ? d<61 || d>206 : d>(boss?86:46))) return;
+    if(m.cleave){
+      const angle=Math.atan2(m.aim.y-m.y,m.aim.x-m.x);
+      const x=this.hero.x-m.x,y=this.hero.y-m.y;
+      const along=x*Math.cos(angle)+y*Math.sin(angle);
+      if(this.evade>0 || along< -rootStrike.back || along>rootStrike.reach || Math.abs(y*Math.cos(angle)-x*Math.sin(angle))>rootStrike.halfWidth) return;
+    } else if (this.evade>0 || (m.ring ? d<61 || d>206 : d>(boss?86:46))) return;
     const raw=Math.round(m.def.atk*(boss?1.6:1)*100/(100+this.stats.def)*(this.state.cls==='warrior'?.9:1));
     const blocked=Math.min(this.shield,raw);
     this.shield-=blocked;
@@ -220,7 +263,9 @@ export class Field {
     if (len) this.facing={x:x/len,y:y/len};
     const h=this.hero;
     const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
-    move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta);
+    move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta,unlocked(this.state));
+    if(h.x<=caveWall && h.y===pass && y<0 && !unlocked(this.state) && this.notice<=0)
+      this.tell('Нужны две печати · открой карту');
     if(this.destination!==undefined && distance(h,places[this.destination])<68) {
       this.tell(areas[this.destination]+' · цель достигнута');
       this.destination=undefined;
@@ -256,6 +301,11 @@ export class Field {
           m.attack=m.boss?1.45:.95;
           if (!this.hp) return;
         }
+      } else if(m.kind===13 && !m.cleave && d<195 && m.attack<=0){
+        m.cleave=true;
+        m.aim={...h};
+        m.warning=rootStrike.delay;
+        this.tell('Удар корней · шагни в сторону!');
       } else if (m.kind===8 && !m.ring && m.attack<=0 && d<=195) {
         m.ring=true;
         m.aim={x:m.x,y:m.y};
@@ -266,6 +316,7 @@ export class Field {
         m.x+=(h.x-m.x)*speed/d;
         m.y+=(h.y-m.y)*speed/d;
       } else if (d<=43 && m.attack<=0) {
+        m.cleave=false;
         m.ring=false;
         m.aim={...h};
         m.warning=m.boss?1.2:.62;

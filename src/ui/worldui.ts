@@ -1,4 +1,4 @@
-import { residents, places, inTown } from '../domain/atlas';
+import { residents, inTown } from '../domain/atlas';
 import { visit, atlas } from './town';
 import { bounties } from '../domain/bounties';
 import { updateBounties } from './bounties';
@@ -20,7 +20,7 @@ export function town(id:string,arg=''){
   if(id==='atlas') return atlas(world);
   if(id==='route'){
     const index=Number(arg);
-    world.destination=places[index]?index:undefined;
+    world.destination=world.canVisit(index)?index:undefined;
     world.tell(world.destination===undefined?'Маршрут снят':'◆ '+areas[index]);
     return openWorld();
   }
