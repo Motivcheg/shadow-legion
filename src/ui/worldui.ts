@@ -1,3 +1,5 @@
+import { residents, places, inTown } from '../domain/atlas';
+import { visit, atlas } from './town';
 import { bounties } from '../domain/bounties';
 import { updateBounties } from './bounties';
 import { supplies } from '../domain/forge';
@@ -13,9 +15,23 @@ import { el, show } from './router';
 
 let world:Field | undefined;
 
+export function town(id:string,arg=''){
+  if(!world) return;
+  if(id==='atlas') return atlas(world);
+  if(id==='route'){
+    const index=Number(arg);
+    world.destination=places[index]?index:undefined;
+    world.tell(world.destination===undefined?'Маршрут снят':'◆ '+areas[index]);
+    return openWorld();
+  }
+  const [item,uid]=arg.split(':');
+  visit(world,id,item,Number(uid));
+}
+
 export function track(id?:string) {
   const s=getGame();
   if (!bounties.some(t=>t.id===id)) return;
+  if(world) world.destination=undefined;
   s.tracked=s.tracked===id ? undefined : id;
   persist(s);
   openWorld();
@@ -47,9 +63,14 @@ function mount(field:Field) {
   document.addEventListener('panel-open',framePanel);
   window.addEventListener('resize',framePanel);
   const active=()=>el('screen-world').classList.contains('active') && !isPaused();
+  function resident(x:number,y:number){
+    if(!inTown(field.hero)) return;
+    const p=view.point(x,y);
+    return residents.find(n=>Math.abs(p.x-n.x)<40 && p.y>n.y-47 && p.y<n.y+20);
+  }
   const stick=mountStick(canvas,el('world-stick'),e=>active() && field.hp>0 &&
     e.clientX < innerWidth*.54 && e.clientY > innerHeight*.38 &&
-    !field.nearest(view.point(e.clientX,e.clientY),32));
+    !resident(e.clientX,e.clientY) && !field.nearest(view.point(e.clientX,e.clientY),32));
   const pause=el('pause-game');
   pause.onpointerdown=e=>{
     if(e.button===0 && active()) {
@@ -76,8 +97,11 @@ function mount(field:Field) {
   };
   canvas.onpointerup=e=>{
     const tap=taps.get(e.pointerId);
-    if (tap && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<=7)
-      field.target=field.nearest(view.point(e.clientX,e.clientY),32);
+    if (tap && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<=7){
+      const npc=resident(e.clientX,e.clientY);
+      if(npc) visit(field,npc.id);
+      else field.target=field.nearest(view.point(e.clientX,e.clientY),32);
+    }
     taps.delete(e.pointerId);
   };
   attack.onpointerdown=e=>{
@@ -130,10 +154,10 @@ function mount(field:Field) {
     if(!field.hp) reset();
     view.draw(field);
     el('fallen').hidden=!!field.hp;
-    const zone=area(field.hero.y);
+    const zone=area(field.hero.y,field.hero.x);
     text(el('hud-area'),areas[zone]);
     text(el('vitals'),'ОЗ '+Math.ceil(field.hp)+' / '+field.stats.hp+'   ·   Ярость '+field.rage);
-    text(el('notice'),field.notice>0?field.message:field.target?field.target.def.name+' · '+field.target.hp+' ОЗ':'');
+    text(el('notice'),field.notice>0?field.message:field.target?field.target.def.name+' · '+field.target.hp+' ОЗ':field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'← Роща · ↑ Тракт · Копи →':'');
     skill.disabled=field.skill>0;
     ultimate.disabled=field.rage<100;
     dash.disabled=field.dash>0;

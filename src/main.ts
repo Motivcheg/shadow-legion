@@ -8,10 +8,12 @@ import { show, el } from './ui/router';
 import { renderTitle, bootFromSave, pickClass, hardReset, openMenu,
   sellAction, equipAction, unequipAction } from './ui/menus';
 import { openHero } from './ui/hero';
-import { openWorld, track } from './ui/worldui';
+import { openWorld, track, town } from './ui/worldui';
 
 type Args = { arg1?: string; arg2?: string };
 const actions: Record<string, (args: Args) => void> = {
+  town: (a) => town(a.arg1??'',a.arg2),
+  route: (a) => town('route',a.arg1),
   openWorld: () => openWorld(),
   openBounties: () => openBounties(),
   track: (a) => track(a.arg1),

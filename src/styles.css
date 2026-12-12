@@ -213,3 +213,10 @@ body:has(.drawer.active){overflow:hidden}
 }
 .perk{color:#7ee1c2;font-size:13px}
 #item-sheet{background:#100e1b}
+#atlas-key{display:block;color:#ffdb91;border:0;background:none;font:bold 12px system-ui;padding:0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;pointer-events:auto}
+#atlas-key::after{content:'';position:absolute;inset:0}
+.map-info{position:relative}
+.atlas{display:block;width:100%;height:min(32dvh,310px);background:#121322;border-radius:12px}
+.atlas text{font:bold 110px system-ui;paint-order:stroke;stroke:#13141d;stroke-width:35px}
+.path-choice{text-align:left;color:#ffdf9a}
+.path-choice small{display:block;margin-top:5px;color:#c0d0e0}

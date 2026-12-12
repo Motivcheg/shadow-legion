@@ -22,15 +22,20 @@ function icon(id:string) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${shapes[id] ?? shapes.rust_blade}"/></svg>`;
 }
 
-export function openInventory() {
-  const s=getGame(), f=forge(s), stock=supplies(s);
+export function bagItems() {
+  const s=getGame(), f=forge(s);
   const items=f.weapons.filter(w=>w.uid!==f.active && w.id!=='starter')
     .map(w=>({id:w.id,uid:w.uid,badge:'+'+w.level}));
   for(const [id,n] of Object.entries(s.inventory ?? {})) {
     const d=findItem(id);
     if(d && d.slot!=='w' && n>0) items.push({id,uid:0,badge:n>1?'×'+n:''});
   }
-  const slots=items.map(({id,uid,badge})=>{
+  return items;
+}
+
+export function openInventory() {
+  const s=getGame(), f=forge(s), stock=supplies(s);
+  const slots=bagItems().map(({id,uid,badge})=>{
     const d=findItem(id)!;
     return `<button class="bag-slot" style="--grade:${d.color}" aria-label="${d.name} ${badge}"
       data-action="inspect" data-arg1="${id}" data-arg2="${uid}">${icon(id)}<span>${badge}</span></button>`;
@@ -38,7 +43,7 @@ export function openInventory() {
   const count=Math.max(36,Math.ceil(slots.length/6)*6);
   el('inventory-body').innerHTML=`<div class="row"><b>${s.gold} золота · Рун ${stock.runes}</b>
     <button class="btn small gold" data-action="openForge">Заточка</button></div>
-    <p class="statline">${slots.length?'Нажми или удерживай предмет, чтобы открыть его свойства.':'Сумка пуста. Ищи добычу к северу от лагеря.'}</p>
+    <p class="statline">${slots.length?'Нажми или удерживай предмет, чтобы открыть его свойства.':'Сумка пуста. Ищи добычу за городом.'}</p>
     <div class="bag-grid">${slots.join('')}${'<i></i>'.repeat(count-slots.length)}</div>
     <div class="card"><b>Талисманы</b><p>${keys.map(k=>stones[k][0]+' ×'+f.gems[k]).join(' · ')}</p>
     <p class="statline">Знаки кузнеца · ${f.marks} · Осколки · ${f.shards}</p></div>`;

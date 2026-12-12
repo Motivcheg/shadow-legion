@@ -13,7 +13,7 @@
   <p class="subtitle">Путь к Пепельной крепости</p>
   <h2>Выбери класс героя</h2>
   <div id="class-list"></div>
-  <p class="muted" style="margin-top:12px">Альфа 0.9.0 · Прогресс хранится на этом устройстве.</p>
+  <p class="muted" style="margin-top:12px">Альфа 0.10.0 · Прогресс хранится на этом устройстве.</p>
 </div>
 
 <div id="screen-world" class="screen">
@@ -22,7 +22,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 6v6q-1 6-9 10Q4 18 3 12V6z M8 10l4 4 4-4 M12 14v4"/></svg>
       <span>Ур. <b id="hud-lvl"></b></span>
     </button>
-    <div class="map-info"><b id="hud-area"></b><div class="map-stats"><span>Сила <b id="hud-power"></b></span><span>Золото <b id="hud-gold"></b></span></div>
+    <div class="map-info" role="group"><button id="atlas-key" data-action="town" data-arg1="atlas"><b id="hud-area"></b> · Карта</button><div class="map-stats"><span>Сила <b id="hud-power"></b></span><span>Золото <b id="hud-gold"></b></span></div>
       <div class="xpbar"><i id="hud-xp"></i></div><small id="hud-xptxt"></small>
     </div>
     <button id="pause-game" data-action="openMenu" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Пауза</button>
@@ -41,7 +41,7 @@
       <button id="dash">Рывок</button><button id="attack">Атака</button>
     </div>
     <div id="fallen" hidden><div class="card"><h2>Герой пал</h2><p>Добыча сохранена</p>
-      <button class="btn gold" id="revive">Вернуться в лагерь</button></div></div>
+      <button class="btn gold" id="revive">Вернуться в город</button></div></div>
   </div>
 </div>
 
@@ -67,6 +67,10 @@
   <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Охотничьи задания</b></div>
   <div id="jobs-body"></div>
 </div>
+<div id="screen-town" class="screen drawer">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b id="town-title"></b></div>
+  <div id="town-body"></div>
+</div>
 <div id="screen-menu" class="screen drawer">
   <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Меню</b></div>
   <nav class="quick-menu">
@@ -75,10 +79,12 @@
     <button class="btn" data-action="openForge">Кузница</button>
     <button class="btn" data-action="openBounties">Задания</button>
   </nav>
-  <details><summary>Путь на север и управление</summary>
-  <div class="card"><b>Путь на север ↑</b>
+  <button class="btn" data-action="town" data-arg1="atlas">Карта земель и жители</button>
+  <details><summary>Маршруты и управление</summary>
+  <div class="card"><b>Из Камнеграда</b>
+  <p>На западе ловчие оставляют осколки, на востоке рудокопы дают знаки кузнеца. Обе дороги поворачивают к крепости. Нажми на название локации сверху, чтобы выбрать маршрут.</p>
   <p>Пепельный тракт · грабители и разведчики. Каждый враг даёт руну заточки, каждый пятый — талисман. За литейной стоят ворота крепости. Ещё севернее начинается Ледяной перевал.</p>
-  <p>В лагере безопасно. После трёх секунд вне боя восстанавливается здоровье.</p></div>
+  <p>В Камнеграде безопасно. После трёх секунд вне боя восстанавливается здоровье.</p></div>
   <div class="card"><b>Управление</b>
   <p>Веди пальцем в левой нижней части карты. Правой рукой можно одновременно атаковать и делать рывки. Коснись врага, чтобы выбрать цель. Коснись пустой земли для отмены.</p>
   <p>Нажми «Атака» один раз или удерживай для серии. Первый навык восстанавливается за 4 секунды. Главный навык требует 100 ярости.</p>

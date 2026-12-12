@@ -7,6 +7,8 @@ export const bounties = [
   {id:'gate', title:'Путь на север', target:'Страж Пепла', kinds:[5], goal:1, runes:8, gold:150},
   {id:'ice', title:'Следы во льду', target:'Инейники и ледяные часовые', kinds:[6,7], goal:6, runes:10, gold:200},
   {id:'crown', title:'Последняя оттепель', target:'Владыка инея', kinds:[8], goal:1, runes:15, gold:400},
+  {id:'grove', title:'Засада в роще', target:'Ловчие на западе', kinds:[9], goal:6, runes:4, gold:90},
+  {id:'mine', title:'Медная жила', target:'Рудокопы на востоке', kinds:[10], goal:5, runes:7, gold:135},
 ];
 
 export function progress(s:GameState, id:string) {

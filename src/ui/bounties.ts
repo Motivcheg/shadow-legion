@@ -15,7 +15,7 @@ export function updateBounties() {
 export function openBounties(message='') {
   const s=getGame();
   el('jobs-body').innerHTML=`<div class="row"><b>Рун · ${supplies(s).runes}</b><b>Золото · ${s.gold}</b></div>
-    <p class="statline">Задания выполняются одновременно с первой охоты в версии 0.8. Награду можно получить один раз.</p>
+    <p class="statline">Задания выполняются одновременно с первой охоты. Награду можно получить один раз.</p>
     <p role="status">${message}</p>`+bounties.map(t=>{
       const count=progress(s,t.id);
       const done=s.bounties?.claimed.includes(t.id);

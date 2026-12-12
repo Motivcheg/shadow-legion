@@ -1,3 +1,4 @@
+import { wing, pass, trails, places, residents, waypoint } from '../domain/atlas';
 import { bounties } from '../domain/bounties';
 import { Field, distance, width, height, north, area, areas, type Point } from '../domain/field';
 
@@ -27,10 +28,10 @@ function label(c:Brush,value:string,x:number,y:number,color:string) {
 }
 function ground() {
   const tile=document.createElement('canvas');
-  tile.width=width+160;
+  tile.width=width+2*wing+160;
   tile.height=height+north+160;
   const c=tile.getContext('2d')!;
-  c.translate(80,80+north);
+  c.translate(80+wing,80+north);
   const grad=c.createLinearGradient(0,0,0,height);
   ['#35283a','#463538','#223935','#263d36'].forEach((col,i)=>grad.addColorStop(i/3,col));
   c.fillStyle=grad;
@@ -79,13 +80,49 @@ function ground() {
       c.fill();
     }
   }
-  for(const x of [348,552]) {
-    oval(c,x,1450,51,13,'#0e201f88');
-    line(c,[x-40,1444,x,1399,x+40,1444,x-40,1444],'#a17a51',3);
-    c.fillStyle='#866347';c.fill();
-    line(c,[x-14,1444,x,1411,x+14,1444,x-14,1444],'#392d2b',2);
-    c.fillStyle='#221c21';c.fill();
+  for(const [side,path] of trails.entries()) {
+    const start=side?width:-wing;
+    c.fillStyle=side?'#533c35':'#234536';
+    c.fillRect(start,pass,wing,height-pass);
+    for(let i=0;i<870;i++){
+      const x=start+rand()*wing,y=pass+rand()*(height-pass);
+      oval(c,x,y,rand()*8,rand()*4,side?'#efa15e33':'#baef8833');
+      if(i%11) continue;
+      if(side){
+        line(c,[x-9,y,x-5,y-10,x+4,y-15,x+11,y,x-9,y],'#2c2526',3);
+        c.fillStyle='#775041';c.fill();
+        line(c,[x-4,y-6,x+2,y-12,x+5,y-5],'#f4af71',2);
+      }else{
+        oval(c,x,y,18,11,'#102d25');
+        oval(c,x,y-6,14,9,'#387250');
+        oval(c,x-4,y-10,7,5,'#609858');
+      }
+    }
+    line(c,path,'#251d2440',109);
+    line(c,path,'#cfab7550',96);
+    c.setLineDash([6,14]);
+    line(c,path,'#fbd59659',2);
+    c.setLineDash([]);
+    for(const y of [385,1450]){
+      label(c,side?'Медные копи →':'← Тихая роща',side?844:56,y-28,'#ffde9a');
+    }
   }
+  c.fillStyle='#494044';c.fillRect(220,1351,460,height-1351);
+  for(let y=1352;y<height;y+=19) for(let x=220;x<660;x+=38){
+    c.fillStyle=rand()<.5?'#77655b':'#6c5e59';
+    c.fillRect(x+(y%2)*18,y,36,17);
+  }
+  for(const p of residents){
+    const {x,y,color}=p;
+    c.fillStyle='#372c32';c.fillRect(x-36,y+25,72,48);
+    c.fillStyle='#dca36e';c.fillRect(x-10,y+35,20,37);
+    line(c,[x-41,y+30,x,y+12,x+41,y+30,x-41,y+30],'#241f29',4);
+    c.fillStyle=color;c.fill();
+    actor(c,p,color,false,1);
+    label(c,p.name,x,y-30,'#ffedaa');
+  }
+  label(c,'← Роща',337,1381,'#cfffc0');
+  label(c,'Копи →',563,1381,'#ffce99');
   for(const y of [1350,910,475,0]) {
     line(c,[0,y,width,y],'#f4cb8540',1);
     for(const x of [road(y)-83,road(y)+83]) {
@@ -159,22 +196,29 @@ export class FieldView {
     c.translate(-this.x,-this.y);
     c.fillStyle=this.forest;
     c.fillRect(this.x,this.y,w,h);
-    c.drawImage(this.terrain,-80,-80-north);
+    c.drawImage(this.terrain,-80-wing,-80-north);
     const task=bounties.find(b=>b.id===f.state.tracked);
-    if(task) {
+    const guide=(goal:Point,color:string)=>{
+      const next=waypoint(f.hero,goal);
+      const dx=next.x-f.hero.x,dy=next.y-f.hero.y;
+      if(Math.hypot(dx,dy)<55) return;
+      c.save();
+      c.translate(f.hero.x,f.hero.y);
+      c.rotate(Math.atan2(dy,dx));
+      line(c,[76,-8,88,0,76,8],'#2d2621',7);
+      line(c,[76,-8,88,0,76,8],color,3);
+      c.restore();
+    };
+    if(f.destination!==undefined){
+      const goal=places[f.destination];
+      guide(goal,'#75f5ef');
+      label(c,'◆ '+areas[f.destination],goal.x,goal.y-56,'#75f5ef');
+    } else if(task) {
       const candidates=f.mobs.filter(m=>task.kinds.includes(m.kind));
       const alive=candidates.filter(m=>m.hp>0);
       const nearest=alive.sort((a,b)=>distance(a,f.hero)-distance(b,f.hero))[0];
       if(nearest) {
-        const dx=nearest.x-f.hero.x, dy=nearest.y-f.hero.y;
-        if(Math.hypot(dx,dy)>115) {
-          c.save();
-          c.translate(f.hero.x,f.hero.y);
-          c.rotate(Math.atan2(dy,dx));
-          line(c,[76,-8,88,0,76,8],'#2d2621',7);
-          line(c,[76,-8,88,0,76,8],'#ffdb75',3);
-          c.restore();
-        }
+        if(distance(f.hero,nearest)>115) guide(nearest,'#ffdb75');
         label(c,'◆',nearest.x,nearest.y-(nearest.boss?70:56),'#ffdf79');
       } else if(candidates.length) {
         const wait=Math.ceil(Math.min(...candidates.map(m=>m.respawn)));
@@ -206,7 +250,7 @@ export class FieldView {
         oval(c,m.x,m.y+8,22,10,'#ffd85c38');
         c.strokeStyle='#ffde74';c.lineWidth=2;c.stroke();
       }
-      actor(c,m,m.flash>0?'#fff':m.root>0?'#83c8ff':m.kind===8?'#64eeff':m.kind>=6?'#7fa7ec':boss?'#ff8947':m.kind>=2?'#a878b3':'#bc604f',true,boss?1.55:1);
+      actor(c,m,m.flash>0?'#fff':m.root>0?'#83c8ff':m.kind===9?'#83b462':m.kind===10?'#d18a52':m.kind===8?'#64eeff':m.kind>=6?'#7fa7ec':boss?'#ff8947':m.kind>=2?'#a878b3':'#bc604f',true,boss?1.55:1);
       const top=m.y-(boss?46:32);
       label(c,m.def.name,m.x,top-4,boss?'#ffd27a':'#ffe6d7');
       c.fillStyle='#24141c';c.fillRect(m.x-22,top,44,4);

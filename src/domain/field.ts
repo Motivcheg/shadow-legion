@@ -3,12 +3,10 @@ import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
 import { bonuses, activeWeapon, forge, keys, stones, supplies } from './forge';
 import { findItem } from '../data/items';
 
-export type Point = { x: number; y: number };
+import { inTown, move, places, areas, type Point } from './atlas';
+export { area, areas, width, height, north, type Point } from './atlas';
 export const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.y-b.y);
 const clamp = (x: number, limit: number) => Math.max(0, Math.min(limit,x));
-export const width = 900, height = 1520, north = 820;
-export const areas = ['Лагерь у тракта','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал'];
-export const area = (y:number) => y > 1350 ? 0 : y > 910 ? 1 : y > 475 ? 2 : y > 0 ? 3 : 4;
 const species = [
   {name:'Грабитель', hp:360, atk:56, xp:16, item:'rust_blade', chance:.14},
   {name:'Разведчик', hp:460, atk:68, xp:21, item:'wooden_charm', chance:.12},
@@ -19,6 +17,8 @@ const species = [
   {name:'Инейник', hp:1820, atk:164, xp:85, item:'wolf_fang', chance:.10},
   {name:'Ледяной часовой', hp:2320, atk:196, xp:112, item:'twilight_aegis', chance:.04},
   {name:'Владыка инея', hp:7600, atk:265, xp:320, item:'frost_heart', chance:.08},
+  {name:'Ловчий', hp:510, atk:71, xp:24, item:'worn_mail', chance:.13},
+  {name:'Рудокоп', hp:1230, atk:134, xp:56, item:'moon_lance', chance:.08},
 ];
 
 function spawn(x:number,y:number,kind:number) {
@@ -47,6 +47,7 @@ function wander(m:Mob,dt:number,random:()=>number) {
 }
 
 export class Field {
+  destination?:number;
   hero = {x:450,y:1370};
   mobs = [
     spawn(488,1240,0),spawn(315,1160,1),spawn(595,1090,0),spawn(455,992,1),
@@ -55,6 +56,8 @@ export class Field {
     spawn(621,365,4),spawn(450,165,5),
     spawn(352,-90,6),spawn(580,-132,6),spawn(175,-251,6),spawn(450,-278,7),
     spawn(721,-313,6),spawn(321,-405,7),spawn(635,-445,7),spawn(450,-658,8),
+    ...[9,10].flatMap(kind=>[[165,1445],[408,1340],[530,1130],[310,980],[465,800],[260,610],[435,416],[125,380]]
+      .map(([x,y])=>spawn(kind===9?-x:900+x,y,kind))),
   ];
   state = getGame();
   stats = statsOf('hero_'+this.state.cls);
@@ -72,7 +75,7 @@ export class Field {
   vow = true;
   hits = 0;
   effects: Effect[] = [];
-  message = 'Веди слева внизу ↑   Зажми «Атака»';
+  message = 'Нажми на жителя или открой карту сверху';
   notice = 7;
   constructor(private save:()=>void, private random = Math.random) {}
 
@@ -117,7 +120,8 @@ export class Field {
       loot.push(stones[key][0]);
     }
 
-    if (m.kind>=4) { f.marks++; loot.push('+1 знак'); }
+    if (m.kind===9) { f.shards++; loot.push('+1 осколок'); }
+    else if (m.kind>=4) { f.marks++; loot.push('+1 знак'); }
     if (this.random()<m.def.chance) {
       addItem(m.def.item,1,this.random);
       loot.push(findItem(m.def.item)!.name);
@@ -139,8 +143,8 @@ export class Field {
       this.dash=3;
       return;
     }
-    if (area(this.hero.y)===0) {
-      this.tell('Для атаки выйди за ворота ↑');
+    if (inTown(this.hero)) {
+      this.tell('За городом можно атаковать · ← ↑ →');
       return;
     }
     const basic=move==='attack', special=move==='skill', ultimate=move==='ultimate';
@@ -216,8 +220,11 @@ export class Field {
     if (len) this.facing={x:x/len,y:y/len};
     const h=this.hero;
     const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
-    h.x=clamp(h.x+(this.evade>0?this.dodge.x:x)*delta,width);
-    h.y=clamp(h.y+north+(this.evade>0?this.dodge.y:y)*delta,height+north)-north;
+    move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta);
+    if(this.destination!==undefined && distance(h,places[this.destination])<68) {
+      this.tell(areas[this.destination]+' · цель достигнута');
+      this.destination=undefined;
+    }
     this.evade=Math.max(0,this.evade-dt);
     if (this.target && distance(h,this.target)>285) this.target=null;
     if (held) this.act('attack');
@@ -231,12 +238,12 @@ export class Field {
       m.root-=dt;
       m.attack-=dt;
       const d=distance(m,h);
-      if (d<115 && h.y<=1350) m.aggro=true;
+      if (d<115 && !inTown(h)) m.aggro=true;
       if (!m.aggro) {
         wander(m,dt,this.random);
         continue;
       }
-      if (distance(h,m.home)>275 || h.y>1350) {
+      if (distance(h,m.home)>275 || inTown(h)) {
         Object.assign(m,spawn(m.home.x,m.home.y,m.kind));
         if (this.target===m) this.target=null;
         continue;
@@ -279,6 +286,6 @@ export class Field {
     this.facing={x:0,y:-1};
     this.target=null;
     this.rage=this.evade=this.shield=0;
-    this.tell('Лагерь · добыча сохранена');
+    this.tell('Камнеград · добыча сохранена');
   }
 }

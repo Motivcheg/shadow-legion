@@ -7,6 +7,7 @@ import { findItem } from '../data/items';
 
 export interface GameState {
   v: number;
+  vault?: {id:string; weapon?:import('../domain/forge').Weapon}[];
   tracked?: string;
   bounties?: { kills: Record<string,number>; claimed: string[] };
   stock?: { runes: number; kills: number; armorFails: number };
