@@ -205,9 +205,9 @@ export function pickClass(cls: string): void {
   openWorld();
 }
 
-export function hardReset(): void {
+export async function hardReset(): Promise<void> {
   if (!confirm('Сбросить весь прогресс?')) return;
-  clearState();
+  await clearState();
   window.location.reload();
 }
 

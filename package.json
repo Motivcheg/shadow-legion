@@ -1,18 +1,24 @@
 {
   "name": "shadow-legion",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.4.0-alpha",
   "type": "module",
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
     "phaser": "^3.80.0"
   },
   "scripts": {
     "dev": "vite",
+    "android:sync": "npm run build && cap sync android",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "typescript": "^5.4.5",
     "vite": "^5.4.0",
     "vitest": "^1.6.0"

@@ -58,3 +58,15 @@ h2{color:var(--gold);font-size:19px;margin:14px 0 8px}
 #battle-overlay .btn{flex-shrink:0;margin:3px 0;padding:8px}
 #battle-overlay .muted{margin:2px 0}
 @media(max-width:520px){#battle-overlay{position:relative;max-height:none}}
+
+body{overscroll-behavior:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,[data-action]{touch-action:manipulation}
+#world-canvas, #cv{touch-action:none}
+@media(max-width:480px){
+  #app{padding:6px 8px 18px}
+  #world-menu{position:static;margin-top:6px;display:grid;grid-template-columns:repeat(4,1fr)}
+  #world-prompt{bottom:126px}
+  .icn i{font-size:11px}
+  .btn.small,.backbtn{min-height:44px}
+  .hudbar{font-size:12px;padding:8px 5px}
+}

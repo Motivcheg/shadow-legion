@@ -184,6 +184,11 @@ class WorldScene extends Phaser.Scene {
 
   update(): void {
     if (this.dialog) return;
+    if (document.hidden || !document.getElementById('screen-world')?.classList.contains('active')) {
+      this.hero.setVelocity(0, 0);
+      this.touchHeld = false;
+      return;
+    }
     const k = this.keys;
     let vx = 0, vy = 0;
     if (k.A?.isDown || k.LEFT?.isDown) vx -= 1;

@@ -1,3 +1,5 @@
+import { CombatClock } from '../domain/combat/clock';
+import { playTime, isPaused } from '../services/lifecycle';
 import { activeWeapon, stones, type Stone } from '../domain/forge';
 import type { Hunt } from '../domain/hunt';
 import { formation, position } from '../domain/formation';
@@ -133,14 +135,17 @@ export function retryBattle(): void {
 
 function loop(): void {
   if (!battle) return;
-  let last = performance.now();
-  const tick = (now: number) => {
+  const clock = new CombatClock();
+  let last = playTime();
+  const tick = () => {
     if (!battle) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
+    if (isPaused()) { raf = requestAnimationFrame(tick); return; }
+    const now = playTime();
+    const dt = (now - last) / 1000;
     last = now;
     if (!battle.over) {
-      const sdt = dt * speed;
-      battle.step(sdt);
+      const current = battle;
+      const sdt = clock.advance(dt, speed, step => current.step(step));
       for (const ev of battle.takeEvents()) handleEvent(ev);
       for (const f of floaties) { f.t -= sdt * 0.9; f.y += f.vy * sdt; }
       floaties = floaties.filter((f) => f.t > 0);

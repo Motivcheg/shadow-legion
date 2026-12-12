@@ -1,3 +1,4 @@
+import { playTime } from '../services/lifecycle';
 import { getGame, addItem, addGold, addXp, type GameState } from '../app/state';
 import { enemyDef, bossSkill } from '../data/enemies';
 import { findMerc } from '../data/mercenaries';
@@ -54,12 +55,12 @@ export function encounter(index: number, rng = Math.random) {
   const gold = route.gold * (elite ? 2 : 1);
   const xp = route.xp * (elite ? 2 : 1);
   let settled = false;
-  const start = Date.now();
+  const start = playTime();
   function settle(win: boolean) {
     if (settled || s !== getGame()) return null;
     settled = true;
     run.fights++;
-    run.seconds += Math.round((Date.now() - start) / 1000);
+    run.seconds += Math.round((playTime() - start) / 1000);
     if (!win) return null;
     run.wins++;
     run.gold += gold;

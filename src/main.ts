@@ -1,3 +1,6 @@
+import { App } from '@capacitor/app';
+import { prepareSave } from './services/save';
+import { watchApp } from './services/lifecycle';
 import { openHunt, startHunt, forgeAction } from './ui/hunt';
 import './styles.css';
 import { show, el } from './ui/router';
@@ -60,4 +63,17 @@ function boot(): void {
   void el('app');
 }
 
-boot();
+prepareSave().then(() => {
+  watchApp(() => {
+    const id = document.querySelector('.screen.active')?.id;
+    if (id === 'screen-battle') {
+      if (el('battle-overlay').style.display === 'flex') battleFinish();
+      else if (confirm('Отступить без награды?')) retreat();
+    } else if (id === 'screen-world' || id === 'screen-title') {
+      void App.minimizeApp();
+    } else openWorld();
+  });
+  boot();
+}).catch(() => {
+  el('app').textContent = 'Не удалось запустить игру. Перезапусти приложение. Сохранение не сброшено.';
+});
