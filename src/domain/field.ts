@@ -1,3 +1,4 @@
+import { recordKill } from './bounties';
 import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
 import { activeWeapon, forge, keys, stones, supplies } from './forge';
 import { findItem } from '../data/items';
@@ -5,9 +6,9 @@ import { findItem } from '../data/items';
 export type Point = { x: number; y: number };
 export const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.y-b.y);
 const clamp = (x: number, limit: number) => Math.max(0, Math.min(limit,x));
-export const width = 900, height = 1520;
-export const areas = ['Лагерь у тракта','Пепельный тракт','Литейная','Ворота крепости'];
-export const area = (y:number) => y > 1350 ? 0 : y > 910 ? 1 : y > 475 ? 2 : 3;
+export const width = 900, height = 1520, north = 820;
+export const areas = ['Лагерь у тракта','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал'];
+export const area = (y:number) => y > 1350 ? 0 : y > 910 ? 1 : y > 475 ? 2 : y > 0 ? 3 : 4;
 const species = [
   {name:'Грабитель', hp:360, atk:56, xp:16, item:'rust_blade', chance:.14},
   {name:'Разведчик', hp:460, atk:68, xp:21, item:'wooden_charm', chance:.12},
@@ -15,11 +16,14 @@ const species = [
   {name:'Часовой', hp:1140, atk:117, xp:49, item:'shadow_plate', chance:.09},
   {name:'Пикинёр', hp:1420, atk:146, xp:65, item:'moon_lance', chance:.08},
   {name:'Страж Пепла', hp:4800, atk:225, xp:175, item:'ash_blade', chance:.05},
+  {name:'Инейник', hp:1820, atk:164, xp:85, item:'wolf_fang', chance:.10},
+  {name:'Ледяной часовой', hp:2320, atk:196, xp:112, item:'twilight_aegis', chance:.04},
+  {name:'Владыка инея', hp:7600, atk:265, xp:320, item:'frost_heart', chance:.08},
 ];
 
 function spawn(x:number,y:number,kind:number) {
   const def = species[kind];
-  return {x,y,kind,home:{x,y},def,hp:def.hp,shield:kind===3?200:0,respawn:0,
+  return {x,y,kind,boss:kind===5 || kind===8, ring:false, home:{x,y},def,hp:def.hp,shield:kind===3?200:kind===7?420:0,respawn:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
 export type Mob = ReturnType<typeof spawn>;
@@ -28,7 +32,7 @@ export type Effect = Point & { to: Point; color:string; text:string; life:number
 export const ultimatePower:Record<string,number>={warrior:4.2,ranger:3.6,mage:4.8};
 
 function wander(m:Mob,dt:number,random:()=>number) {
-  if (m.kind===5 || (m.wait-=dt)>0) return;
+  if (m.boss || (m.wait-=dt)>0) return;
   const d=distance(m,m.goal);
   if(d<1) {
     const angle=random()*Math.PI*2;
@@ -49,6 +53,8 @@ export class Field {
     spawn(170,1045,0),spawn(742,1190,1),spawn(360,840,2),spawn(570,775,2),
     spawn(205,680,3),spawn(460,605,3),spawn(705,560,2),spawn(313,395,4),
     spawn(621,365,4),spawn(450,165,5),
+    spawn(352,-90,6),spawn(580,-132,6),spawn(175,-251,6),spawn(450,-278,7),
+    spawn(721,-313,6),spawn(321,-405,7),spawn(635,-445,7),spawn(450,-658,8),
   ];
   state = getGame();
   stats = statsOf('hero_'+this.state.cls);
@@ -94,18 +100,18 @@ export class Field {
   }
 
   private reward(m:Mob) {
-    m.respawn = m.kind===5 ? 60 : 16;
+    m.respawn = m.boss ? 60 : 16;
     this.target = null;
     const f = forge(this.state);
     const gold = Math.round(m.def.xp*.75);
     addGold(gold);
     const up = addXp(m.def.xp).length;
     const stock=supplies(this.state);
-    const count=m.kind===5?5:1;
+    const count=m.boss?5:1;
     stock.runes+=count;
     stock.kills++;
     const loot = ['+'+m.def.xp+' опыта','+'+gold+' зол.','Руны +'+count];
-    if(stock.kills%5===0 || m.kind===5) {
+    if(stock.kills%5===0 || m.boss) {
       const key=keys[Math.floor(this.random()*keys.length)];
       f.gems[key]++;
       loot.push(stones[key][0]);
@@ -118,6 +124,8 @@ export class Field {
     }
     this.refresh();
     if (up) { this.hp=this.stats.hp; loot.unshift('Ур. '+this.state.level); }
+    const completed=recordKill(this.state,m.kind);
+    if(completed) loot.push('Готово · '+completed);
     this.tell(loot.join(' · '));
     this.save();
   }
@@ -175,8 +183,9 @@ export class Field {
   }
 
   private hit(m:Mob) {
-    const boss=m.kind===5;
-    if (this.evade>0 || distance(m.aim,this.hero)>(boss?86:46)) return;
+    const boss=m.boss;
+    const d=distance(m.aim,this.hero);
+    if (this.evade>0 || (m.ring ? d<61 || d>206 : d>(boss?86:46))) return;
     const raw=Math.round(m.def.atk*(boss?1.6:1)*100/(100+this.stats.def)*(this.state.cls==='warrior'?.9:1));
     const blocked=Math.min(this.shield,raw);
     this.shield-=blocked;
@@ -201,7 +210,7 @@ export class Field {
     const h=this.hero;
     const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
     h.x=clamp(h.x+(this.evade>0?this.dodge.x:x)*delta,width);
-    h.y=clamp(h.y+(this.evade>0?this.dodge.y:y)*delta,height);
+    h.y=clamp(h.y+north+(this.evade>0?this.dodge.y:y)*delta,height+north)-north;
     this.evade=Math.max(0,this.evade-dt);
     if (this.target && distance(h,this.target)>285) this.target=null;
     if (held) this.act('attack');
@@ -230,16 +239,22 @@ export class Field {
         m.warning-=dt;
         if (m.warning<=0) {
           this.hit(m);
-          m.attack=m.kind===5?1.45:.95;
+          m.attack=m.boss?1.45:.95;
           if (!this.hp) return;
         }
+      } else if (m.kind===8 && !m.ring && m.attack<=0 && d<=195) {
+        m.ring=true;
+        m.aim={x:m.x,y:m.y};
+        m.warning=1.5;
+        this.tell('Ледяное кольцо · встань ближе к боссу!');
       } else if (d>39 && m.root<=0) {
-        const speed=Math.min(d-39,dt*(m.kind===5?88:69));
+        const speed=Math.min(d-39,dt*(m.boss?88:69));
         m.x+=(h.x-m.x)*speed/d;
         m.y+=(h.y-m.y)*speed/d;
       } else if (d<=43 && m.attack<=0) {
+        m.ring=false;
         m.aim={...h};
-        m.warning=m.kind===5?1.2:.62;
+        m.warning=m.boss?1.2:.62;
       }
     }
     this.safe=fighting?0:this.safe+dt;

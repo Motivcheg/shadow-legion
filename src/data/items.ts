@@ -53,9 +53,11 @@ export const ITEM_DEFS: ItemDef[] = [
   item('twilight_aegis', 'Сумеречный эгид', 'a', 'epic', { hp: 165, def: 16 }, 340, 1),
 ];
 
+const frostHeart = item('frost_heart', 'Сердце инея', 't', 'epic', { atk: 21, hp: 140, def: 8 }, 450, 0);
 const ashBlade = item('ash_blade', 'Клятва пепла', 'w', 'epic', { atk: 28, hp: 60 }, 300, 0);
 
 export function findItem(id: string): ItemDef | undefined {
+  if (id===frostHeart.id) return frostHeart;
   return id === ashBlade.id ? ashBlade : ITEM_DEFS.find((d) => d.id === id);
 }
 

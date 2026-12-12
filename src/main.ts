@@ -1,3 +1,4 @@
+import { openBounties, collectReward } from './ui/bounties';
 import { App } from '@capacitor/app';
 import { prepareSave } from './services/save';
 import { watchApp } from './services/lifecycle';
@@ -7,11 +8,14 @@ import { show, el } from './ui/router';
 import { renderTitle, bootFromSave, pickClass, hardReset, openMenu,
   sellAction, equipAction, unequipAction } from './ui/menus';
 import { openHero } from './ui/hero';
-import { openWorld } from './ui/worldui';
+import { openWorld, track } from './ui/worldui';
 
 type Args = { arg1?: string; arg2?: string };
 const actions: Record<string, (args: Args) => void> = {
   openWorld: () => openWorld(),
+  openBounties: () => openBounties(),
+  track: (a) => track(a.arg1),
+  collect: (a) => collectReward(a.arg1 ?? ''),
   craft: (a) => forgeAction(a.arg1 ?? '', false),
   socket: (a) => forgeAction(a.arg1 ?? '', true),
   openForge: (a) => openForge(a.arg1 ? Number(a.arg1) : undefined),

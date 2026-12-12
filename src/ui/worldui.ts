@@ -1,3 +1,5 @@
+import { bounties } from '../domain/bounties';
+import { updateBounties } from './bounties';
 import { supplies } from '../domain/forge';
 import { getGame } from '../app/state';
 import { HEROES } from '../data/heroes';
@@ -10,15 +12,24 @@ import { renderHud } from './hud';
 import { el, show } from './router';
 
 let world:Field | undefined;
+
+export function track(id?:string) {
+  const s=getGame();
+  if (!bounties.some(t=>t.id===id)) return;
+  s.tracked=s.tracked===id ? undefined : id;
+  persist(s);
+  openWorld();
+}
 export function openWorld() {
   show('screen-world');
   renderHud();
+  updateBounties();
   if (world) { world.refresh(); return; }
   if (!getGame().stock) {
     supplies(getGame());
     persist(getGame());
   }
-  world=new Field(()=>{persist(getGame());renderHud();});
+  world=new Field(()=>{persist(getGame());renderHud();updateBounties();});
   mount(world);
 }
 

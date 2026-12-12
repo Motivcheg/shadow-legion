@@ -1,11 +1,12 @@
-import { getGame } from '../app/state';
+import { getGame, previewEquipment } from '../app/state';
 import { findItem, itemStatLine, RARITY_LABEL, SLOT_LABEL } from '../data/items';
-import { enhance, forge, keys, offer, sockets, stones, supplies, toggleStone, type Stone } from '../domain/forge';
+import { activeWeapon, enhance, forge, keys, offer, sockets, stones, supplies, toggleStone, type Stone } from '../domain/forge';
 import { exchange, recipes } from '../domain/hunt';
 import { persist } from '../services/save';
 import { show, el } from './router';
 
 const shapes:Record<string,string>={
+  frost_heart:'M4 13 12 5 28 5 36 13 20 36Z M4 13H36 M12 5 16 13 20 36 24 13 28 5 M16 13 20 6 24 13',
   rust_blade:'M8 28 26 6 34 5 32 14 13 32Z M5 22 19 35 M4 36 11 29',
   bone_dagger:'M8 32 Q23 28 31 5 Q35 24 14 35Z M5 25 16 36',
   moon_lance:'M4 36 26 14 M15 17 34 4 28 23 25 14Z M13 22 19 28',
@@ -56,6 +57,25 @@ export function openInventory() {
   }
 }
 
+function comparison(id:string,uid:number) {
+  const stats=previewEquipment(id,uid);
+  if(!stats) return '';
+  const s=getGame(), slot=findItem(id)!.slot;
+  const current=s.equipped?.[slot];
+  const weapon=slot==='w' ? activeWeapon(s) : undefined;
+  const title=current ? findItem(current)?.name : weapon?'Стартовое оружие':'Пустой слот';
+  const labels={power:'Сила',atk:'Атака',hp:'Макс. ОЗ',def:'Защита'};
+  const rows=(Object.keys(labels) as (keyof typeof labels)[]).map(key=>{
+    const from=stats.before[key], to=stats.after[key], diff=to-from;
+    return `<tr><th>${labels[key]}</th><td>${from}</td><td>${to}</td>
+      <td class="${diff>0?'gain':diff<0?'loss':''}">${diff>0?'+'+diff:diff||'—'}</td></tr>`;
+  });
+  return `<div class="compare"><small>Сейчас · ${title}${weapon?' +'+weapon.level:''}</small>
+    ${weapon?.gems.length?'<p>На текущем оружии · '+weapon.gems.map(k=>stones[k][0]).join(' · ')+'</p>':''}
+    <table><thead><tr><th>Герой</th><th>Сейчас</th><th>После</th><th>Разница</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table></div>`;
+}
+
 export function inspect(id:string,uid:number) {
   const d=findItem(id), f=forge(getGame());
   const w=f.weapons.find(item=>item.uid===uid && item.id===id);
@@ -66,6 +86,7 @@ export function inspect(id:string,uid:number) {
     <button class="btn small" data-action="closeItem">Закрыть</button></div>
     <p>${SLOT_LABEL[d.slot]} · ${RARITY_LABEL[d.rarity]}</p>
     <p>${itemStatLine(d)}</p>
+    ${comparison(id,uid)}
     ${w?`<p>Атака от заточки +${w.level*6}% · Гнёзда ${w.gems.length}/${sockets(w)}</p>
       <p>${w.gems.map(k=>stones[k][0]).join(' · ')}</p>
       <button class="btn" data-action="openForge" data-arg1="${uid}">Заточка и талисманы</button>`:''}

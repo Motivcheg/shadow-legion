@@ -171,3 +171,17 @@ summary{padding:12px 0;color:var(--gold);cursor:pointer}
 #item-sheet p,#forge-body p{margin:8px 0;line-height:1.4}
 #forge-body strong{color:var(--gold)}
 @media(max-width:350px){.bag-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.compare{margin:12px 0;padding:10px;background:#120f20;border-radius:10px;font-size:13px}
+.compare small{color:#dfcda8;font-size:13px}
+.compare table{border-collapse:collapse;width:100%;margin-top:8px;font-variant-numeric:tabular-nums}
+.compare th,.compare td{padding:5px 1px;text-align:right}
+.compare th{font-weight:500;color:#b9adc9}
+.compare th:first-child{text-align:left}
+.compare tr{border-bottom:1px solid #342b46}
+.compare .gain{color:#6eebae}
+.compare .loss{color:#ff9184}
+#jobs{position:absolute;z-index:4;left:var(--edge-l);top:calc(var(--edge-t) + 171px);width:auto;min-width:80px;height:44px;padding:0 10px}
+#jobs.ready{color:var(--gold);border-color:var(--gold)}
+#jobs-body p{margin:8px 0;line-height:1.45}
+@media(max-height:500px){#jobs{top:auto;bottom:var(--edge-b)}}
+@media(max-width:365px){.compare{font-size:11px;padding:6px}}

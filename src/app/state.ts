@@ -7,6 +7,8 @@ import { findItem } from '../data/items';
 
 export interface GameState {
   v: number;
+  tracked?: string;
+  bounties?: { kills: Record<string,number>; claimed: string[] };
   stock?: { runes: number; kills: number; armorFails: number };
   mode?: Mode;
   veterans?: Record<string, number>;
@@ -78,8 +80,7 @@ export function equippedOf(): Partial<Record<EquipSlot, string>> {
   return state?.equipped ?? {};
 }
 /** Сумма свойств надетых предметов — чистые данные из items.ts. */
-export function equipBonusStats(): { atk: number; hp: number; def: number } {
-  const e = equippedOf();
+export function equipBonusStats(e = equippedOf()): { atk: number; hp: number; def: number } {
   let atk = 0, hp = 0, def = 0;
   for (const slot of ['w', 'a', 't'] as const) {
     const id = e[slot];
@@ -93,15 +94,34 @@ export function equipBonusStats(): { atk: number; hp: number; def: number } {
   return { atk, hp, def };
 }
 export function unitLevel(id: string): number { return isHero(id) ? getGame().level : 1; }
-export function statsOf(id: string) {
+export function statsOf(id: string, gear = gearOf(id), equipped = equippedOf()) {
   const def = defOf(id);
   if (!def) throw new Error('Неизвестный юнит: ' + id);
-  const base = unitStats(def, unitLevel(id), gearOf(id));
+  const base = unitStats(def, unitLevel(id), gear);
   if (!isHero(id)) return base;
-  const b = equipBonusStats();
+  const b = equipBonusStats(equipped);
   if (!b.atk && !b.hp && !b.def) return base;
   return { ...base, hp: base.hp + b.hp, atk: base.atk + b.atk, def: base.def + b.def };
 }
+export function previewEquipment(itemId:string, uid?:number) {
+  const s=getGame();
+  const item=findItem(itemId);
+  if (!item) return;
+  const hero='hero_'+s.cls;
+  const gear={...gearOf(hero)};
+  if(item.slot==='w') {
+    const weapon=forge(s).weapons.find(w=>w.uid===uid && w.id===itemId);
+    if(!weapon) return;
+    gear.w=weapon.level;
+  }
+  const before=statsOf(hero);
+  const after=statsOf(hero,gear,{...equippedOf(),[item.slot]:itemId});
+  return {
+    before:{...before,power:unitPower(before)},
+    after:{...after,power:unitPower(after)},
+  };
+}
+
 export function powerOf(id: string): number { return unitPower(statsOf(id)); }
 export function teamPower(): number {
   const s = getGame();
