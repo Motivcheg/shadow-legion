@@ -11,14 +11,24 @@ function name(id: string) {
   return findItem(id)?.name ?? stones[id as Stone]?.[0];
 }
 
-export function startHunt(index: number) {
-  const hunt = encounter(index);
-  if (!hunt) return;
-  startBattle({
-    title: routes[index].name + (hunt.elite ? ' · Элита' : ''),
-    enemies: hunt.enemies, reward: hunt.reward, hunt,
-    onComplete() { persist(getGame()); },
-  });
+export function startHunt(index: number, count = 1) {
+  const before = { ...run };
+  const promoted: string[] = [];
+  function fight(round: number) {
+    const hunt = encounter(index);
+    if (!hunt) return;
+    startBattle({
+      title: routes[index].name + (hunt.elite ? ' · Элита' : '') + (count > 1 ? ' · ' + round + '/' + count : ''),
+      enemies: hunt.enemies, reward: hunt.reward, hunt,
+      series: count > 1 ? {
+        promoted,
+        next: round < count ? () => fight(round + 1) : undefined,
+        summary: () => `За серию · побед ${run.wins-before.wins} из ${round} · +${run.gold-before.gold} золота · +${run.xp-before.xp} опыта · осколки +${run.shards-before.shards} · знаки +${run.marks-before.marks}`,
+      } : undefined,
+      onComplete() { persist(getGame()); },
+    });
+  }
+  fight(1);
 }
 
 export function openHunt(clear = false) {
@@ -40,7 +50,8 @@ export function openHunt(clear = false) {
     ${routes.map((r,i) => `<div class="card"><div class="row"><b>${r.name}</b><span class="chip">Враги ур. ${r.level}</span></div>
       ${r.mobs.map(([mob,,id,p]) => `<div class="statline">${mob} · ${name(id)} — ${p}%</div>`).join('')}
       <p class="trophies">${['', 'Осколок ×1 · Случайный талисман 6%', 'Знак кузнеца ×1'][i]}</p>
-      ${r.open(s) ? `<button class="btn gold" data-action="startHunt" data-arg1="${i}">В бой · ${r.gold} золота · ${r.xp} опыта</button>` : `<p class="muted">${r.gate}</p>`}
+      ${r.open(s) ? `<button class="btn gold" data-action="startHunt" data-arg1="${i}">В бой · ${r.gold} золота · ${r.xp} опыта</button>
+        <button class="btn" data-action="startHunt" data-arg1="${i}" data-arg2="5">Серия · 5 боёв до первого поражения</button>` : `<p class="muted">${r.gate}</p>`}
     </div>`).join('')}`;
   show('screen-hunt');
 }

@@ -1,3 +1,4 @@
+import { paths, ranks, choosePath, contracts, claim, chronicle, hire } from '../domain/legion';
 import { forgePanel, weaponsPanel } from './hunt';
 import { formation, move } from '../domain/formation';
 import { stage, advance, arenaReward } from '../domain/campaign';
@@ -61,7 +62,7 @@ export function openSquad(slot: number | null = null): void {
       html += `<div class="card"><div class="row"><b style="color:${st.color}">${st.name}</b>
         <button class="btn small" data-action="setTarget" data-arg1="${id}">Цель: ${prefOf(id) === 'weakest' ? 'Раненый' : 'Передний'}</button>
         <button class="btn small" data-action="removeMerc" data-arg1="${i}">Снять</button></div>
-        <div class="statline">${st.cls} · Здоровье ${st.hp} · Атака ${st.atk} · Сила ${powerOf(id)}</div></div>`;
+        <div class="statline">${st.cls} · Здоровье ${st.hp} · Атака ${st.atk} · Сила ${powerOf(id)}</div>${pathPanel(id)}</div>`;
     } else {
       html += `<div class="card"><div class="row"><span class="muted">Пустой слот ${i + 1}</span></div></div>`;
     }
@@ -96,14 +97,13 @@ export function openRecruit(): void {
   if (pool.length === 0) {
     html += '<div class="card"><b>Все наёмники собраны!</b><div class="statline">В этом прототипе их шесть — ждите пополнения.</div></div>';
   } else {
-    html += `<div class="card sel"><div class="row"><b>Вербовать наёмника — ${RECRUIT_COST} золота</b>
-      <button class="btn small gold" ${s.gold < RECRUIT_COST ? 'disabled' : ''} data-action="recruit">Нанять</button></div></div>
-      <h2>Ещё не в вашем легионе</h2>`;
+    html += `<p>В казне ${s.gold} золота</p><button class="btn" data-action="openSquad">Состав отряда</button>`;
     for (const id of pool) {
       const m = findMerc(id);
       if (!m) continue;
       html += `<div class="card"><div class="row"><b style="color:${m.color}">${m.name}</b><span class="chip">${m.role}</span></div>
-        <div class="statline">Здоровье ${m.hp} · Атака ${m.atk} · Ульта «${m.skill.name}»: ${m.skill.txt}</div></div>`;
+        <div class="statline">Здоровье ${m.hp} · Атака ${m.atk} · Ульта «${m.skill.name}»: ${m.skill.txt}</div>
+        <button class="btn gold" data-action="recruit" data-arg1="${id}" ${s.gold < RECRUIT_COST ? 'disabled' : ''}>Нанять за ${RECRUIT_COST} золота</button></div>`;
     }
   }
   el('recruit-body').innerHTML = html;
@@ -240,18 +240,52 @@ export function removeMerc(slot: number): void {
   openSquad();
 }
 
-export function recruit(): void {
+export function recruit(id: string) {
   const s = getGame();
-  const pool = recruitPool();
-  if (pool.length === 0 || s.gold < RECRUIT_COST) return;
-  const id = pool[Math.floor(Math.random() * pool.length)];
-  const m = findMerc(id);
-  if (!m) return;
-  s.gold -= RECRUIT_COST;
-  s.owned.push(id);
+  if (!hire(s,id)) return;
   persist(s);
-  alert('К вам присоединился: ' + m.name + '!');
-  openRecruit();
+  openSquad();
+}
+
+function pathPanel(id: string) {
+  const s = getGame();
+  const wins = s.veterans?.[id] ?? 0;
+  const active = s.paths?.[id];
+  return `<details ${wins >= ranks && !active ? 'open' : ''}><summary>Специализация · ${active ? paths[id][active][0] : wins >= ranks ? 'Выбери путь' : wins + '/3 побед'}</summary>
+    <p>Побед в строю · ${wins}. После трёх побед путь можно менять бесплатно.</p>
+    ${(['first','second'] as const).map(key => {
+      const [name,desc] = paths[id][key];
+      return `<button class="btn ${key === active ? 'gold' : ''}" data-action="choosePath" data-arg1="${id}" data-arg2="${key}" ${wins < ranks ? 'disabled' : ''}>
+        <b>${key === active ? '✓ ' : ''}${name}</b><div class="statline">${desc}</div></button>`;
+    }).join('')}</details>`;
+}
+
+export function specialize(id: string, key: string) {
+  const s = getGame();
+  if (!choosePath(s,id,key)) return;
+  persist(s);
+  openSquad();
+}
+
+export function openJournal() {
+  const s = getGame(), j = chronicle(s);
+  el('journal-body').innerHTML = `<p class="muted">Побед с версии 0.5 · ${j.wins} · Боссов побеждено · ${j.bosses}</p>
+    <button class="btn gold" data-action="train">Учения без наград · бой со стражем</button>
+    <div class="choices"><button data-action="openHunt">Охота</button><button data-action="openSquad">Отряд</button><button data-action="openCampaign">Кампания</button></div>` +
+    contracts(s).map(c => {
+      const done = j.claimed.includes(c.id);
+      return `<div class="card"><div class="row"><b>${c.title}</b><span>${Math.min(c.now,c.goal)} / ${c.goal}</span></div>
+        <p>${c.text}</p><div class="statline">Золото +${c.gold}${c.shards ? ' · Осколки +' + c.shards : ''}</div>
+        <button class="btn gold" data-action="claim" data-arg1="${c.id}" ${done || c.now < c.goal ? 'disabled' : ''}>${done ? 'Получено' : 'Забрать награду'}</button></div>`;
+    }).join('');
+  show('screen-journal');
+}
+
+export function redeem(id: string) {
+  if (claim(getGame(),id)) {
+    persist(getGame());
+    openJournal();
+  }
 }
 
 export function upGearAction(id: string, slot: 'w' | 'a'): void {

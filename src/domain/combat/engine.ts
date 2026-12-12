@@ -1,3 +1,5 @@
+import { Orders, windup, laneName } from './orders';
+import type { Path } from '../legion';
 import type { Stone } from '../forge';
 import type { SkillDef, StatusDef, StatusKind } from '../../data/types';
 import type { Stats } from '../character/stats';
@@ -30,7 +32,11 @@ export interface CombatUnit {
   stun: number;
   bleed: number;
   bleedDmg: number;
+  path?: Path;
   stones?: Stone[];
+  damageDone: number;
+  healing: number;
+  absorbed: number;
   basics: number;
   vowUsed: boolean;
   atkT: number;
@@ -46,6 +52,7 @@ export type CombatEvent =
   | { type: 'status'; unit: CombatUnit; kind: StatusKind; amount?: number }
   | { type: 'skip'; unit: CombatUnit }
   | { type: 'stone'; unit: CombatUnit; key: Stone; amount: number }
+  | { type: 'notice'; text: string }
   | { type: 'end'; winner: Side };
 
 export interface UnitSpec {
@@ -59,6 +66,7 @@ export interface UnitSpec {
   x: number;
   y: number;
   w: number;
+  path?: Path;
   stones?: Stone[];
   isBoss?: boolean;
 }
@@ -92,6 +100,8 @@ function toStats(u: CombatUnit): Stats {
 }
 
 export class Battle {
+  readonly orders = new Orders();
+  timedOut = false;
   readonly units: CombatUnit[];
   events: CombatEvent[] = [];
   private rng: Rng;
@@ -101,6 +111,7 @@ export class Battle {
   constructor(allies: UnitSpec[], enemies: UnitSpec[], seed = 1) {
     this.rng = mulberry32(seed);
     this.units = [...allies, ...enemies].map((spec) => ({
+      path: spec.path, damageDone: 0, healing: 0, absorbed: 0,
       stones: spec.stones, basics: 0, vowUsed: false,
       id: spec.id,
       name: spec.name,
@@ -111,7 +122,7 @@ export class Battle {
       atk: spec.stats.atk,
       def: spec.stats.def,
       spd: spec.stats.spd,
-      skill: spec.stats.skill,
+      skill: { ...spec.stats.skill },
       skill2: spec.skill2,
       s2cd: 0,
       crit: spec.passive === 'focus' ? 0.2 : 0.1,
@@ -130,6 +141,18 @@ export class Battle {
       atkT: 0.4 + this.rng() * 0.6,
       hitFlash: 0,
     }));
+    for (const u of this.side('L')) {
+      if (!u.path) continue;
+      if (u.path === 'first') {
+        if (u.id === 'guard') u.skill.mult = .30;
+        if (u.id === 'priest') u.skill.mult *= 1.3;
+        if (u.id === 'blade') u.crit = .25;
+        if (u.id === 'archer') u.skill.hits = 4;
+        if (u.id === 'sorceress') u.skill.mult *= 1.25;
+      } else if (u.id === 'sorceress') u.rage = 50;
+      if ((u.id === 'blade' && u.path === 'second') || (u.id === 'shade' && u.path === 'first'))
+        u.skill.status = { kind: 'bleed', dur: 3, ratio: .35 };
+    }
   }
 
   side(side: Side): CombatUnit[] {
@@ -178,6 +201,7 @@ export class Battle {
     if (u.shield > 0) {
       const absorbed = Math.min(u.shield, rest);
       u.shield -= absorbed;
+      u.absorbed += absorbed;
       rest -= absorbed;
       if (split && u.shield > 0) {
         const extra = Math.min(u.shield, Math.round(dmg / 4));
@@ -202,9 +226,17 @@ export class Battle {
   }
 
   private doAttack(att: CombatUnit, target: CombatUnit, mult: number, basic = false): void {
+    if (att.side === 'L') {
+      if (this.orders.rally > 0) mult *= 1.25;
+      if (target.isBoss && this.orders.exposed > 0) mult *= 1.35;
+      if (att.id === 'guard' && att.path === 'second' && basic && this.orders.focus === target.id) mult *= 2;
+      if (att.id === 'shade' && att.path === 'second' && target.hp <= target.maxHp * .35) mult *= 1.5;
+    }
+    const before = target.hp;
     const res = damageEx(toStats(att), toStats(target), mult, this.rng, att.crit);
     this.applyDamage(target, res.amount, res.crit, att.name, basic && att.stones?.includes('split') ? att : undefined);
-    att.rage = Math.min(100, att.rage + 12);
+    att.damageDone += before - target.hp;
+    if (basic) att.rage = Math.min(100, att.rage + 12);
     if (basic && ++att.basics % 4 === 0 && att.stones?.includes('echo')) {
       const amount = Math.min(10, 100 - att.rage);
       att.rage += amount;
@@ -229,7 +261,12 @@ export class Battle {
   private healAllies(u: CombatUnit, friends: CombatUnit[], mult: number): void {
     for (const a of friends) {
       if (!a.alive) continue;
-      const heal = Math.round(u.atk * mult);
+      const heal = Math.min(a.maxHp - a.hp, Math.round(u.atk * mult));
+      u.healing += heal;
+      if (u.id === 'priest' && u.path === 'second') {
+        a.bleed = 0;
+        a.stun = 0;
+      }
       a.hp = Math.min(a.maxHp, a.hp + heal);
       this.events.push({ type: 'heal', unit: a, amount: heal });
     }
@@ -239,13 +276,14 @@ export class Battle {
     for (const a of friends) {
       if (!a.alive) continue;
       const amount = Math.round(a.maxHp * mult);
-      a.shield = amount;
+      a.shield = Math.max(a.shield, amount);
       this.events.push({ type: 'shield', unit: a, amount });
     }
   }
 
   private castSkill(u: CombatUnit, foes: CombatUnit[], friends: CombatUnit[], sk: SkillDef): void {
     const aliveFoes = foes.filter((f) => f.alive);
+    const priority = u.side === 'L' ? aliveFoes.find(f => f.id === this.orders.focus) : undefined;
     const boost = sk === u.skill && u.passive === 'echo' ? 1.2 : 1;
     switch (sk.kind) {
       case 'heal':
@@ -259,7 +297,10 @@ export class Battle {
         break;
       case 'multi': {
         for (let i = 0; i < (sk.hits ?? 3) && aliveFoes.length; i++) {
-          const f = aliveFoes[Math.floor(this.rng() * aliveFoes.length)];
+          const live = aliveFoes.filter(f => f.alive);
+          if (!live.length) break;
+          const f = priority?.alive && u.id === 'archer' && u.path === 'second'
+            ? priority : live[Math.floor(this.rng() * live.length)];
           if (f && f.alive) { this.doAttack(u, f, sk.mult * boost); this.applyStatus(u, f, sk.status); }
         }
         break;
@@ -270,12 +311,43 @@ export class Battle {
         break;
       }
       default: {
-        const t = this.frontOf(foes, u.y);
+        const t = priority ?? this.frontOf(foes, u.y);
         if (t) { this.doAttack(u, t, sk.mult * boost); this.applyStatus(u, t, sk.status); }
         break;
       }
     }
     this.events.push({ type: 'skill', unit: u, skill: sk.name });
+  }
+
+  private bossTurn(dt: number) {
+    const o = this.orders;
+    const boss = this.units.find(u => u.isBoss && u.side === 'R' && u.alive);
+    if (!boss) { o.danger = null; return; }
+    const allies = this.side('L').filter(u => u.alive);
+    if (!allies.length) return;
+    if (!o.danger) {
+      o.nextStrike -= dt;
+      if (o.nextStrike > 0 || boss.stun > 0) return;
+      const target = allies[Math.floor(this.rng() * allies.length)];
+      o.danger = { y: target.y, left: windup, covered: false };
+      this.events.push({ type: 'notice', text: 'Удар по линии · ' + laneName(target.y) });
+      return;
+    }
+    const d = o.danger;
+    d.left -= dt;
+    if (d.left < .8 && o.mode !== 'manual' && !d.covered && o.use('cover'))
+      this.events.push({ type: 'notice', text: 'Авто · линия прикрыта' });
+    if (d.left > 0) return;
+    const targets = allies.filter(a => a.y === d.y);
+    for (const a of targets) {
+      this.doAttack(boss, a, d.covered ? .6 : 2.4);
+      if (!d.covered) this.applyStatus(boss, a, boss.skill.status);
+    }
+    if (d.covered && targets.length) o.blocks++;
+    this.events.push({ type: 'notice', text: d.covered ? 'Удар смягчён · эффекты сняты' : 'Удар по линии' });
+    o.danger = null;
+    o.nextStrike = 10;
+    boss.atkT = 1 / boss.spd;
   }
 
   private finish(winner: Side): void {
@@ -286,8 +358,13 @@ export class Battle {
   step(dt: number): void {
     if (this.over) return;
     this.clock += dt;
+    if (this.clock >= 120) { this.timedOut = true; this.finish('R'); return; }
+    const o = this.orders;
+    o.tick(dt);
+    this.bossTurn(dt);
     for (const u of this.units) {
       if (!u.alive) continue;
+      if (u.isBoss && (o.danger || o.exposed > 0)) continue;
       u.atkT -= dt;
       if (u.hitFlash > 0) u.hitFlash = Math.max(0, u.hitFlash - dt * 3);
       if (u.atkT > 0) continue;
@@ -306,18 +383,27 @@ export class Battle {
       const foes = this.side(u.side === 'L' ? 'R' : 'L');
       const friends = this.side(u.side);
       if (!foes.some((f) => f.alive)) continue;
-      if (u.rage >= 100) {
+      const hero = u === this.units[0] && u.side === 'L';
+      const manual = hero && o.mode === 'manual';
+      const ultimate = !manual || o.queued === 'ultimate';
+      const minor = !hero || o.mode === 'auto' || o.queued === 'minor';
+      if (u.rage >= 100 && ultimate) {
+        if (hero) o.queued = null;
         u.rage = 0;
         this.castSkill(u, foes, friends, u.skill);
-      } else if (u.skill2 && u.s2cd <= 0 && u.rage >= 60) {
+      } else if (minor && u.skill2 && u.s2cd <= 0 && u.rage >= 60) {
+        if (hero) o.queued = null;
         u.rage -= 60;
         u.s2cd = 4;
         this.castSkill(u, foes, friends, u.skill2);
       } else {
-        const t = u.skill.kind === 'weakest' ? this.weakestOf(foes) : this.pickTarget(u, foes);
+        const marked = u.side === 'L' ? foes.find(f => f.alive && f.id === o.focus) : undefined;
+        const t = marked ?? (u.skill.kind === 'weakest' ? this.weakestOf(foes) : this.pickTarget(u, foes));
         if (t) this.doAttack(u, t, 1, true);
       }
     }
+    if (o.focus && !this.units.some(f => f.alive && f.id === o.focus)) o.focus = null;
+    if (o.danger && !this.units.some(f => f.alive && f.isBoss)) o.danger = null;
     if (!this.side('L').some((u) => u.alive)) this.finish('R');
     else if (!this.side('R').some((u) => u.alive)) this.finish('L');
   }

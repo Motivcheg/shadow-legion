@@ -8,7 +8,8 @@ import { show, el } from './ui/router';
 import { renderTitle, bootFromSave, selectCell, openSquad, openRecruit, openForge, openCampaign, openArena,
   pickClass, hardReset, assignMerc, removeMerc, recruit, upGearAction, toggleTargetAction, startCampaign, startArena, openMenu,
   openInventory, sellAction, equipAction, unequipAction } from './ui/menus';
-import { toggleSpeed, retreat, battleFinish, retryBattle } from './ui/battle';
+import { openJournal, redeem, specialize } from './ui/menus';
+import { stopSeries, command, training, toggleSpeed, retreat, battleFinish, retryBattle } from './ui/battle';
 import { openHero } from './ui/hero';
 import { openWorld, npcClose } from './ui/worldui';
 
@@ -21,7 +22,8 @@ const actions: Record<string, (args: Args) => void> = {
   talkNearby: () => talkNearby(),
   openHunt: () => openHunt(),
   clearRun: () => openHunt(true),
-  startHunt: (a) => startHunt(Number(a.arg1)),
+  startHunt: (a) => startHunt(Number(a.arg1),a.arg2 === '5' ? 5 : 1),
+  stopSeries: () => stopSeries(),
   craft: (a) => forgeAction(a.arg1 ?? '', false),
   socket: (a) => forgeAction(a.arg1 ?? '', true),
   openForge: () => openForge(),
@@ -38,7 +40,16 @@ const actions: Record<string, (args: Args) => void> = {
   hardReset: () => hardReset(),
   assignMerc: (a) => { if (a.arg1) assignMerc(a.arg1); },
   removeMerc: (a) => { if (a.arg1) removeMerc(Number(a.arg1)); },
-  recruit: () => recruit(),
+  recruit: (a) => recruit(a.arg1 ?? ''),
+  choosePath: (a) => specialize(a.arg1 ?? '', a.arg2 ?? ''),
+  openJournal: () => openJournal(),
+  claim: (a) => redeem(a.arg1 ?? ''),
+  train: () => training(),
+  markTarget: (a) => command('target',a.arg1),
+  issueOrder: (a) => command('order',a.arg1),
+  queueSkill: (a) => command('skill',a.arg1),
+  pauseFight: () => command('pause'),
+  switchMode: () => command('mode'),
   upGear: (a) => { if (a.arg1 && (a.arg2 === 'w' || a.arg2 === 'a')) upGearAction(a.arg1, a.arg2); },
   setTarget: (a) => { if (a.arg1) toggleTargetAction(a.arg1); },
   startCampaign: (a) => { if (a.arg1 && a.arg2) startCampaign(Number(a.arg1), Number(a.arg2)); },

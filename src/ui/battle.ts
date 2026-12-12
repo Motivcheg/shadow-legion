@@ -1,3 +1,7 @@
+import { initCommands, paintCommands, report } from './commands';
+import { victory } from '../domain/legion';
+import { persist } from '../services/save';
+import type { Order, SkillChoice } from '../domain/combat/orders';
 import { CombatClock } from '../domain/combat/clock';
 import { playTime, isPaused } from '../services/lifecycle';
 import { activeWeapon, stones, type Stone } from '../domain/forge';
@@ -21,6 +25,8 @@ interface BattleConfig {
   enemies: { name: string; hp: number; atk: number; def: number; spd: number; color: string;
     skill: { name: string; kind: string; mult: number; hits?: number; status?: StatusDef }; isBoss: boolean }[];
   reward: { gold: number; xp: number };
+  training?: boolean;
+  series?: { next?: () => void; summary: () => string; promoted: string[] };
   hunt?: Hunt;
   campaign?: boolean;
   boss?: boolean;
@@ -31,6 +37,8 @@ let totals: Partial<Record<Stone, number>> = {};
 let battle: Battle | null = null;
 let cfg: BattleConfig | null = null;
 let speed = 1;
+let paused = false;
+let nextPaint = 0;
 let floaties: { x: number; y: number; vy: number; t: number; text: string; color: string }[] = [];
 let effects: { x: number; y: number; r: number; t: number; color: string }[] = [];
 let raf = 0;
@@ -40,7 +48,8 @@ const ctx = () => cv().getContext('2d') as CanvasRenderingContext2D;
 
 function unitSpecFromStats(id: string, idx: number, passive?: string, pref?: 'front' | 'weakest'): UnitSpec {
   const st = statsOf(id);
-  return { id, stones: id.startsWith('hero_') ? activeWeapon(getGame()).gems : undefined, name: st.name, side: 'L', stats: st, ...position(idx), w: 24, passive, pref };
+  return { id, skill2: id.startsWith('hero_') ? HEROES[getGame().cls].skill2 : undefined,
+    path: getGame().paths?.[id], stones: id.startsWith('hero_') ? activeWeapon(getGame()).gems : undefined, name: st.name, side: 'L', stats: st, ...position(idx), w: 24, passive, pref };
 }
 
 function enemySpec(idx: number): UnitSpec {
@@ -64,18 +73,66 @@ export function startBattle(config: BattleConfig): void {
   const seed = Math.floor((Date.now() % 2147483647) || 1);
   const heroPassive = HEROES[s.cls].passive?.kind;
   battle = new BattleClass(allyIds.map((id, i) => unitSpecFromStats(id, cells.indexOf(id), i === 0 ? heroPassive : undefined, prefOf(id))), config.enemies.map((_, i) => enemySpec(i)), seed);
+  paused = !!config.training;
+  nextPaint = 0;
+  battle.orders.setMode(config.training ? 'manual' : s.mode ?? 'auto');
+  initCommands(battle);
+  el('series-control').innerHTML = config.series?.next
+    ? '<button class="btn small" data-action="stopSeries">Закончить серию после боя</button>' : '';
+  paintCommands(battle, paused, !!config.training);
   el('battle-title').textContent = config.title;
   el('log').innerHTML = '';
   el('battle-overlay').style.display = 'none';
+  el('battle-controls').hidden = false;
   el('btn-speed').textContent = 'x' + speed;
   show('screen-battle');
+  window.scrollTo(0,0);
+  draw();
   loop();
+}
+
+export function training() {
+  const scale = 1 + .12 * (getGame().level - 1);
+  startBattle({
+    training: true, title: 'Учения · Глиняный страж',
+    enemies: [{ name: 'Страж', hp: Math.round(3900 * scale), atk: Math.round(72 * scale), def: 30, spd: .85,
+      color: '#cf905e', skill: { name: 'Толчок', kind: 'single', mult: 1.25, status: { kind: 'stun', dur: 1 } }, isBoss: true }],
+    reward: { gold: 0, xp: 0 }, onComplete() {},
+  });
+}
+
+export function command(action: string, arg?: string) {
+  if (!battle || battle.over) return;
+  const o = battle.orders;
+  if (action === 'pause') paused = !paused;
+  if (action === 'mode') {
+    o.setMode(o.mode === 'auto' ? 'reserve' : o.mode === 'reserve' ? 'manual' : 'auto');
+  }
+  if (action === 'target' && arg) o.select(battle.side('R'),arg);
+  if (action === 'skill' && (arg === 'ultimate' || arg === 'minor')) {
+    o.queue(battle.units[0],arg as SkillChoice);
+  }
+  if (action === 'order' && (arg === 'rally' || arg === 'cover' || arg === 'interrupt') && o.use(arg as Order)) {
+    log({rally:'Натиск · урон +25%', cover:'Линия прикрыта', interrupt:'Подготовка удара сорвана'}[arg]);
+  }
+  if (!cfg?.training && (action === 'mode' || action === 'skill')) {
+    getGame().mode = o.mode;
+    persist(getGame());
+  }
+  paintCommands(battle, paused, !!cfg?.training);
+  draw();
 }
 
 export function toggleSpeed(): void {
   if (!battle) return;
   speed = speed === 1 ? 2 : speed === 2 ? 3 : 1;
   el('btn-speed').textContent = 'x' + speed;
+}
+
+export function stopSeries() {
+  if (!cfg?.series) return;
+  cfg.series.next = undefined;
+  el('series-control').textContent = 'Последний бой серии';
 }
 
 export function retreat(): void {
@@ -86,11 +143,16 @@ export function retreat(): void {
 function finishBattle(win: boolean, withdrew = false): void {
   if (!cfg || !battle) return;
   cancelAnimationFrame(raf);
+  const completed = battle;
+  el('command-panel').hidden = true;
+  el('battle-controls').hidden = true;
   battle = null;
   const s = getGame();
   const oldLevel = s.level;
   let dropLine = '';
-  if (cfg.hunt) {
+  if (cfg.training) {
+    // Practice never changes the roster, inventory, campaign or arena.
+  } else if (cfg.hunt) {
     const loot = cfg.hunt.settle(win);
     if (loot) {
       const lines = loot.items.map(id => findItem(id)!.name);
@@ -108,26 +170,41 @@ function finishBattle(win: boolean, withdrew = false): void {
       if (d) dropLine = `<p style="color:${d.color}">Найдено: ${d.name} (${RARITY_LABEL[d.rarity]})</p>`;
     }
   }
+  const promoted = win && !cfg.training ? victory(s, cfg.hunt ? 'hunt' : cfg.campaign ? 'campaign' : 'arena',
+    cfg.enemies.some(e => e.isBoss), completed.orders.interrupts) : [];
   cfg.onComplete(win);
+  if (cfg.series) {
+    cfg.series.promoted.push(...promoted);
+    if (win && cfg.series.next) {
+      cfg.series.next();
+      return;
+    }
+  }
+  const unlocked = cfg.series?.promoted ?? promoted;
   const next = cfg.campaign && win && s.chapter <= CH_NAMES.length;
   const progress = s.level === 60 ? 'Максимальный уровень' : `До уровня ${s.level + 1} осталось ${needXp() - s.xp} опыта`;
   const ov = el('battle-overlay');
-  ov.innerHTML = `<h2 style="color:${win ? 'var(--gold)' : '#ff8080'}">${withdrew ? 'ОТСТУПЛЕНИЕ' : win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}</h2>
-    ${win ? `<p class="muted">+${cfg.reward.gold} золота · +${cfg.reward.xp} опыта</p>${dropLine}` : '<p class="muted">Наград нет. Попробуй изменить состав отряда или улучшить снаряжение.</p>'}
-    ${win ? `<p>${s.level > oldLevel ? 'Новый уровень ' + s.level + '! ' : ''}${progress}</p>` : ''}
+  ov.innerHTML = `<h2 style="color:${win ? 'var(--gold)' : '#ff8080'}">${completed.timedOut ? 'ВРЕМЯ ВЫШЛО' : withdrew ? 'ОТСТУПЛЕНИЕ' : win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}</h2>
+    ${cfg.series ? '<p>' + cfg.series.summary() + '</p><small>Последний бой</small>' : ''}
+    ${cfg.training ? `<p>Учения без наград · сорвано ударов: ${completed.orders.interrupts}</p>
+      <button class="btn gold" data-action="train">Повторить учения</button>` : win ? `<p class="muted">+${cfg.reward.gold} золота · +${cfg.reward.xp} опыта</p>${dropLine}` : '<p class="muted">Наград нет. Попробуй изменить состав отряда или улучшить снаряжение.</p>'}
+    ${unlocked.length ? `<button class="btn gold" data-action="openSquad">Выбрать путь · ${unlocked.join(', ')}</button>` : ''}
+    ${report(completed)}
+    <button class="btn small" data-action="openJournal">Контракты легиона</button>
+    ${win && !cfg.training ? `<p>${s.level > oldLevel ? 'Новый уровень ' + s.level + '! ' : ''}${progress}</p>` : ''}
     ${Object.entries(totals).map(([k,v]) => `<small>${stones[k as Stone][0]} · +${v}</small>`).join('')}
     ${cfg.hunt ? `<button class="btn gold" data-action="startHunt" data-arg1="${cfg.hunt.index}">Ещё охота</button>
       <button class="btn" data-action="openHunt">Итоги и маршруты</button>` : ''}
     ${next ? `<button class="btn gold" data-action="startCampaign" data-arg1="${s.chapter}" data-arg2="${s.wave}">${CH_NAMES[s.chapter - 1]} · ${s.wave === WAVES_PER_CH ? 'Босс' : 'Волна ' + s.wave} →</button>` : ''}
     <button class="btn" data-action="battleFinish">В город</button>
-    ${win || cfg.hunt ? '' : '<button class="btn" style="max-width:240px" data-action="retryBattle">Ещё раз</button>'}`;
+    ${win || cfg.hunt || cfg.training ? '' : '<button class="btn" style="max-width:240px" data-action="retryBattle">Ещё раз</button>'}`;
   ov.style.display = 'flex';
 }
 
 export function battleFinish(): void { battle = null; cfg = null; openWorld(); }
 export function retryBattle(): void {
   if (!cfg) { battleFinish(); return; }
-  if (cfg.hunt) return;
+  if (cfg.hunt || cfg.training) return;
   const copy = { ...cfg, enemies: cfg.enemies.map((e) => ({ ...e, skill: { ...e.skill } })), reward: cfg.campaign ? cfg.reward : arenaReward(getGame().streak) };
   battle = null;
   startBattle(copy);
@@ -143,10 +220,15 @@ function loop(): void {
     const now = playTime();
     const dt = (now - last) / 1000;
     last = now;
+    if (paused) { raf = requestAnimationFrame(tick); return; }
     if (!battle.over) {
       const current = battle;
-      const sdt = clock.advance(dt, speed, step => current.step(step));
+      const sdt = clock.advance(dt, current.orders.danger && !current.orders.danger.covered ? 1 : speed, step => current.step(step));
       for (const ev of battle.takeEvents()) handleEvent(ev);
+      if (now >= nextPaint) {
+        paintCommands(battle, paused, !!cfg?.training);
+        nextPaint = now + 80;
+      }
       for (const f of floaties) { f.t -= sdt * 0.9; f.y += f.vy * sdt; }
       floaties = floaties.filter((f) => f.t > 0);
       for (const e of effects) { e.t -= sdt; e.r += sdt * 260; }
@@ -165,7 +247,8 @@ function loop(): void {
 }
 
 function handleEvent(ev: CombatEvent): void {
-  if (ev.type === 'stone') {
+  if (ev.type === 'notice') log('› ' + ev.text);
+  else if (ev.type === 'stone') {
     totals[ev.key] = (totals[ev.key] ?? 0) + ev.amount;
     log('› ' + stones[ev.key][0] + ' +' + ev.amount);
   } else if (ev.type === 'damage') {
@@ -209,7 +292,21 @@ function draw(): void {
   c.fillRect(0, cv().height - 70, cv().width, 70);
   c.fillStyle = 'rgba(255,255,255,.05)';
   c.fillRect(0, cv().height - 70, cv().width, 2);
-  for (const u of battle.units) if (u.alive) drawUnit(c, u);
+  const d = battle.orders.danger;
+  if (d) {
+    c.fillStyle = d.covered ? '#529be344' : '#f456464d';
+    c.fillRect(0,d.y-98,450,132);
+    c.fillStyle = d.covered ? '#81ceff' : '#ff816d';
+    c.fillRect(0,d.y+32,450*d.left/3,5);
+  }
+  for (const u of battle.units) if (u.alive) {
+    if (u.id === battle.orders.focus || (u.isBoss && battle.orders.exposed > 0)) {
+      c.lineWidth = 4;
+      c.strokeStyle = '#ffcb68';
+      c.beginPath(); c.ellipse(u.x,u.y-4,44,12,0,0,Math.PI*2); c.stroke();
+    }
+    drawUnit(c,u);
+  }
   for (const e of effects) {
     c.strokeStyle = e.color; c.globalAlpha = Math.max(0, e.t * 2); c.lineWidth = 3;
     c.beginPath(); c.arc(e.x, e.y, e.r, 0, Math.PI * 2); c.stroke(); c.globalAlpha = 1;

@@ -13,7 +13,7 @@
   <p class="subtitle">Собери отряд. Вверь его судьбе. Ты — командир.</p>
   <h2>Выбери класс героя</h2>
   <div id="class-list"></div>
-  <p class="muted" style="margin-top:12px">Альфа 0.4.1 · Прогресс хранится на этом устройстве.</p>
+  <p class="muted" style="margin-top:12px">Альфа 0.5.0 · Прогресс хранится на этом устройстве.</p>
 </div>
 
 <div id="screen-world" class="screen">
@@ -75,7 +75,7 @@
 </div>
 
 <div id="screen-campaign" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Кампания</b><span></span></div>
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Кампания</b><button class="backbtn" data-action="openJournal">Контракты</button></div>
   <div id="campaign-body"></div>
 </div>
 
@@ -89,10 +89,17 @@
   <div id="inventory-body"></div>
 </div>
 
+<div id="screen-journal" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Контракты легиона</b></div>
+  <div id="journal-body"></div>
+</div>
+
 <div id="screen-menu" class="screen">
   <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Меню</b><span></span></div>
   <h1 style="font-size:21px">ТЕНЕВОЙ ЛЕГИОН</h1>
   <p class="muted">Удерживай карту и веди палец в сторону движения. Нажми на щит слева вверху, чтобы открыть персонажа.</p>
+    <button class="btn gold" data-action="openJournal">Контракты легиона</button>
+    <button class="btn" data-action="train">Учения со стражем</button>
     <button class="btn" data-action="openHero">Персонаж</button>
     <button class="btn" data-action="openRecruit">Вербовка</button>
     <button class="btn" data-action="openArena">Арена</button>
@@ -101,13 +108,32 @@
 </div>
 
 <div id="screen-battle" class="screen">
-  <div class="topnav"><b id="battle-title" style="color:var(--gold)"></b><span>
+  <div class="topnav"><b id="battle-title" style="color:var(--gold)"></b><span id="battle-controls">
     <button class="btn small" id="btn-speed" data-action="toggleSpeed">x1</button>
     <button class="btn small" data-action="retreat">Отступить</button>
   </span></div>
   <div id="battle-wrap">
     <canvas id="cv" width="900" height="460"></canvas>
     <div id="battle-overlay"></div>
+  </div>
+  <div id="command-panel">
+    <div id="threat"></div>
+    <div class="choices"><button id="pause-btn" data-action="pauseFight"></button><button id="mode-btn" data-action="switchMode"></button></div>
+    <div class="row"><span id="orders-left"></span><span id="fight-time"></span></div>
+    <div class="choices">
+      <button id="rally-btn" data-action="issueOrder" data-arg1="rally"></button>
+      <button id="ward-btn" data-action="issueOrder" data-arg1="cover"></button>
+      <button id="break-btn" data-action="issueOrder" data-arg1="interrupt"></button>
+    </div>
+    <div id="series-control"></div>
+    <div id="rage-label"></div><div class="rage-track"><div id="rage-fill"></div></div>
+    <div class="choices"><button id="minor-btn" data-action="queueSkill" data-arg1="minor"></button><button id="ult-btn" data-action="queueSkill" data-arg1="ultimate"></button></div>
+    <div id="mark-label"></div><div class="choices" id="target-list"></div>
+    <details><summary>Как командовать отрядом</summary>
+      <p>Нажми «Пауза», чтобы отдать приказы. «Натиск» даёт +25% урона на 5 секунд. «Прикрыть» снижает урон удара босса на 75%. «Сорвать» отменяет удар. На 4 секунды босс перестаёт атаковать и получает на 35% больше урона.</p>
+      <p>Кнопка режима переключает «Авто», «Копить» и «Вручную». Первые два режима сами прикрывают линию, если есть очки. «Копить» оставляет ярость для главного навыка.</p>
+      <p>Нажми на доступный навык для перехода в ручной режим. Герой применит навык в свой ход. Повторное нажатие отменяет выбор.</p>
+    </details>
   </div>
   <div id="log"></div>
 </div>

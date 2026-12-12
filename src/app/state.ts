@@ -1,3 +1,4 @@
+import type { Mode, Path } from '../domain/legion';
 import { forge, activeWeapon, createWeapon, type newForge } from '../domain/forge';
 import { emptyGear, unitPower, unitStats, upgradeCost, xpNeed, type Gear } from '../domain/character/stats';
 import { HEROES } from '../data/heroes';
@@ -6,6 +7,10 @@ import { findItem } from '../data/items';
 
 export interface GameState {
   v: number;
+  mode?: Mode;
+  veterans?: Record<string, number>;
+  paths?: Record<string, Path>;
+  journal?: { wins: number; hunts: number; bosses: number; responses: number; claimed: string[] };
   forge?: ReturnType<typeof newForge>;
   cls: string;
   level: number;

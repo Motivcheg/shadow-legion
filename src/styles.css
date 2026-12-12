@@ -117,3 +117,29 @@ button,[data-action]{touch-action:manipulation}
 @media(max-height:460px) and (max-width:500px){
  #world-menu{top:calc(var(--edge-t) + 82px);right:var(--edge-r)}
 }
+
+/* Тактическая панель */
+#battle-wrap #battle-overlay{position:relative;max-height:none}
+#command-panel{font-size:13px;line-height:1.35}
+.choices{display:flex;gap:5px;margin:5px 0}
+.choices button{flex:1;min-width:0;min-height:44px;background:#231d39;color:var(--txt);border:1px solid #55436e;border-radius:9px;overflow-wrap:anywhere;padding:4px;cursor:pointer}
+.choices button.selected{border-color:var(--gold);color:var(--gold);background-color:#392d1e}
+.choices button:disabled{opacity:.52}
+#target-list button{background-image:linear-gradient(to right,#cf6262 var(--hp),transparent var(--hp));background-size:100% 3px;background-repeat:no-repeat;background-position:bottom;font-size:12px}
+#target-list small{display:block;color:#cebfdf}
+#threat{text-align:center;display:grid;place-items:center;min-height:42px;background:#211933;border-radius:8px;margin-top:4px;padding:4px}
+#threat.danger{background:#762837;color:white;font-weight:bold}
+#threat.safe{background:#16483c;color:#b1ffe2}
+.rage-track{background:#322942;margin:3px 0;border-radius:4px;overflow:hidden}
+#rage-fill{height:5px;background:#ffa752}
+summary{padding:12px 0;color:var(--gold);cursor:pointer}
+.battle-report,.battle-report table{width:100%;font-size:13px}
+.battle-report td:first-child{text-align:left}
+@media(min-width:740px) and (orientation:landscape){
+ #app:has(#screen-battle.active){max-width:1020px}
+ #screen-battle.active{display:grid;grid-template-columns:1.15fr 1fr;gap:10px}
+ #screen-battle .topnav,#log{grid-column:1/-1}
+ #battle-wrap{align-self:start;position:sticky;top:0}
+ #screen-battle:has(#command-panel[hidden]){display:block;max-width:520px;margin:auto}
+ #screen-battle:has(#command-panel[hidden]) #battle-wrap{position:relative}
+}
