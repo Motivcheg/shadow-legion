@@ -1,3 +1,4 @@
+import { pier } from './port';
 import { trails } from '../../domain/atlas';
 import { seed,tau } from './mesh';
 export const left=-1086, top=-1160, span=3072;
@@ -77,5 +78,6 @@ export function landscape(){
   }
   seal(450,1395,78,'#efca82');
   seal(450,165,129,'#ea9966');seal(450,-658,128,'#75e7fb');seal(-480,-335,133,'#a5e8ae');
+  pier(c);
   return tile;
 }

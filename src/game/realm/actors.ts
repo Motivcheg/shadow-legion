@@ -1,3 +1,4 @@
+import { seaLife } from './seaLife';
 import type { Field,Mob,Point } from '../../domain/field';
 import { inTown,residents } from '../../domain/atlas';
 import { unlocked } from '../../domain/seals';
@@ -8,12 +9,20 @@ const boot=0x342634,leather=0x674139,gold=0xf4bc60,steel=0xa3b4ca,iron=0x47546c;
 type Pose={x:number;y:number;stride:number;angle:number;walk:number};
 const color=(s:string)=>parseInt(s.slice(1),16);
 
-function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank=0){
+function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank=0,equipped?:Field['state']['equipped']){
   const guard=job==='warrior',mage=job==='mage',ranger=job==='ranger';
   const foe=job==='enemy',npc=!guard&&!mage&&!ranger&&!foe;
-  const metal=foe?rank?0xb9a893:0x727385:guard?steel:leather;
+  const tide=equipped?.a==='tide_shell',breaker=equipped?.w==='wave_breaker';
+  if(tide)cloth=0x11858f;
+  const metal=tide?0x49c7c9:foe?rank?0xb9a893:0x727385:guard?steel:leather;
   const hero=guard||ranger||mage;
-  const edge=foe?0xd4ac84:gold;
+  const edge=breaker?0x179ffea:foe?0xd4ac84:gold;
+  if(equipped?.t==='storm_eye'){
+    for(let i=0;i<3;i++){
+      const a=i*2.0944+t*2.35;
+      m.drum(22*Math.cos(a),22*Math.sin(a),26+Math.sin(a*2)*8,1.9,0,6,0x1abaaff);
+    }
+  }
   const movement=Math.sin(p.stride)*p.walk;
   const z=Math.cos(t*2.7+p.x*.027)*.65+Math.abs(movement)*1.6;
   for(const d of [-1,1]){
@@ -77,6 +86,9 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
     const [x,y,h]=hand;
     if(d===1 && (guard||foe||job==='smith')){
       const tip:V=[x+10-18*lift,y+14+18*lift,h+24-25*lift];
+      if(breaker){
+        for(const d of [-1,1])m.beam([tip[0]+5*d,tip[1]-7,tip[2]-5],tip,2,edge,0);
+      }
       m.beam([x-2,y-2,h-5],hand,1.8,leather);
       m.beam([x-6,y+3,h+4],[x+6,y+3,h+2],1.2,edge);
       if(job==='smith')m.box(x-5,y+5,h+5,12,8,7,iron);
@@ -150,11 +162,12 @@ export class Actors{
   private poses=new WeakMap<Point,Pose>();
   private mesh=new Mesh();
   private previous=0;
+  private companion={x:0,y:0,angle:0};
   build(f:Field,cam:Camera,t:number,w:number,h:number){
     const mesh=this.mesh;mesh.data.length=0;
     const elapsed=Math.min(.09,t-this.previous);
     this.previous=t;
-    const draw=(body:Point,scale:number,col:number,job:string,target?:Point,attack=0,rank=0)=>{
+    const draw=(body:Point,scale:number,col:number,job:string,target?:Point,attack=0,rank=0,kind=-1)=>{
       const screen=cam.project(body.x,body.y);
       if(screen.x< -110 || screen.x>w+110 || screen.y< -50 || screen.y>h+200)return;
       let p=this.poses.get(body);
@@ -169,18 +182,28 @@ export class Actors{
       p.angle+=Math.atan2(Math.sin(angle-p.angle),Math.cos(angle-p.angle))*Math.min(1,elapsed*20);
       p.x=body.x;p.y=body.y;
       mesh.place(p.x,p.y,p.angle,scale);
-      figure(mesh,p,t,col,job,attack,rank);
+      if(kind>=14)seaLife(mesh,kind,t+p.x*.003,col,p.stride,attack);
+      else figure(mesh,p,t,col,job,attack,rank,body===f.hero?f.state.equipped:undefined);
     };
     for(const n of residents)draw(n,.95,color(n.color),n.id);
     for(const m of f.mobs){
       if(!m.hp)continue;
       if(cam.project(m.x,m.y).k<.42 && !m.boss)continue;
-      const palette=[0xbb402d,0x933e49,0xeb7a34,0x5b589b,0x71354d,0xfd5736,0x77bedb,0x7691cb,0x7ae8fa,0x79a352,0xbc6839,0xf3b441,0xff9833,0x78b770];
-      draw(m,mobScale(m),m.flash>0?0x1ffffff:m.root>0?0x51cdff:palette[m.kind],'enemy',m.aggro?f.hero:undefined,m.warning>0?.55:m.attack>.79?1:0,m.boss?2:m.elite?1:0);
+      const palette=[0xbb402d,0x933e49,0xeb7a34,0x5b589b,0x71354d,0xfd5736,0x77bedb,0x7691cb,0x7ae8fa,0x79a352,0xbc6839,0xf3b441,0xff9833,0x78b770,0xe55537,0x9165c6,m.storm?0x983986:0x1595aa];
+      draw(m,mobScale(m),m.flash>0?0x1ffffff:m.root>0?0x51cdff:palette[m.kind],'enemy',m.aggro?f.hero:undefined,m.warning>0?.55:m.attack>.79?1:0,m.boss?2:m.elite?1:0,m.kind);
     }
     const hit=f.effects.find(e=>e.life>.29 && !e.burst && e.text && !e.text.startsWith('−') && !e.text.startsWith('+'));
     const target=hit?.to??(inTown(f.hero)?undefined:f.target??undefined);
     draw(f.hero,1.36,f.evade?0x188eeff:f.state.cls==='warrior'?0xb32034:color(f.stats.color),f.state.cls,target,hit?Math.sin((.55-hit.life)*12):0);
+    if(f.state.voyage?.ray){
+      const p=this.companion;
+      const dx=f.hero.x-46-p.x,dy=f.hero.y-15-p.y;
+      const factor=Math.hypot(dx,dy)>135?1:1-Math.exp(-7*Math.max(0,elapsed));
+      p.x+=factor*dx;p.y+=factor*dy;
+      if(Math.hypot(dx,dy)>3)p.angle=Math.atan2(-dx,dy);
+      mesh.place(p.x,p.y,p.angle,.32,25+5*Math.sin(t*2.7));
+      seaLife(mesh,16,t*1.6,0x1a3e6ee,0,0);
+    }
     if(!unlocked(f.state)){
       mesh.place(-490,254);
       mesh.box(0,0,0,460,26,38,0x454451);

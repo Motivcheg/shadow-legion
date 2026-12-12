@@ -6,6 +6,9 @@ import { persist } from '../services/save';
 import { show, el } from './router';
 
 const shapes:Record<string,string>={
+  tide_shell:'M5 8 13 5 20 12 27 5 35 8 32 19 28 17 26 32 20 36 14 32 12 17 8 19Z M12 14 20 20 28 14 M14 23 20 28 26 23',
+  storm_eye:'M6 4 Q10 13 20 13 T34 4 M20 12 34 22 20 36 6 22Z M13 22Q20 11 27 22Q20 33 13 22Z M20 18V26',
+  wave_breaker:'M5 35 24 16 21 9 36 4 31 19 24 16 M12 21Q19 27 26 22L20 30Z M8 27 14 33',
   root_crown:'M5 10 13 19 20 6 27 19 35 10 31 30 9 30Z M8 25H32 M20 30V36 M14 30 10 36 M26 30 30 36',
   frost_heart:'M4 13 12 5 28 5 36 13 20 36Z M4 13H36 M12 5 16 13 20 36 24 13 28 5 M16 13 20 6 24 13',
   rust_blade:'M8 28 26 6 34 5 32 14 13 32Z M5 22 19 35 M4 36 11 29',
@@ -47,7 +50,7 @@ export function openInventory() {
     <p class="statline">${slots.length?'Нажми или удерживай предмет, чтобы открыть его свойства.':'Сумка пуста. Ищи добычу за городом.'}</p>
     <div class="bag-grid">${slots.join('')}${'<i></i>'.repeat(count-slots.length)}</div>
     <div class="card"><b>Талисманы</b><p>${keys.map(k=>stones[k][0]+' ×'+f.gems[k]).join(' · ')}</p>
-    <p class="statline">Знаки кузнеца · ${f.marks} · Осколки · ${f.shards}</p></div>`;
+    <p class="statline">Знаки кузнеца · ${f.marks} · Осколки · ${f.shards} · Жемчуг · ${s.voyage?.pearls??0}</p></div>`;
   show('screen-inventory');
   for(const slot of document.querySelectorAll<HTMLButtonElement>('#inventory-body .bag-slot')) {
     let timer:number|undefined;

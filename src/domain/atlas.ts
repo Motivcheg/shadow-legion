@@ -1,9 +1,11 @@
+import { coast,harborId,pierX } from './harbor';
 import { hunts } from './seals';
 export type Point={x:number;y:number};
 export const width=900, height=1610, north=820, wing=720, pass=255;
-export const areas=['Камнеград','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name)];
-export const area=(y:number,x=450)=>x<0?(y<pass?7:5):x>width?6:y>1350?0:y>910?1:y>475?2:y>0?3:4;
+export const areas=['Камнеград','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name),'Грозовая гавань'];
+export const area=(y:number,x=450)=>x<0?(y<pass?7:5):x>width?(y<pass?harborId:6):y>1350?0:y>910?1:y>475?2:y>0?3:4;
 export const inTown=(p:Point)=>area(p.y,p.x)===0;
+export const inHarbor=(p:Point)=>area(p.y,p.x)===harborId;
 export const residents=[
   {id:'smith',name:'Кузнец',x:315,y:1476,color:'#e78d54'},
   {id:'shop',name:'Купец',x:405,y:1476,color:'#64cfae'},
@@ -20,6 +22,7 @@ export const places=[
   {x:1345,y:945,hint:'Опасно · знак кузнеца с каждого рудокопа'},
   {x:-480,y:-335,hint:'Хранитель корней · эпический амулет'},
   ...hunts.map(h=>({...h,hint:'Элита · печать «'+h.seal+'»'})),
+  {x:pierX,y:-55,hint:'Два маяка · Левиафан · морской жемчуг'},
 ];
 export const trails=[-445,1345].map(x=>[450,1450,x,1450,x,385,450,385]);
 
@@ -46,10 +49,11 @@ export function move(p:Point,dx:number,dy:number,open=false) {
     }
   }
   const below=p.y>=pass;
-  const west=below || inCave(p) ? -wing : 0;
-  const east=below ? width+wing : inCave(p)?caveWall:width;
+  const port=inHarbor(p);
+  const west=port?coast.left:below || inCave(p) ? -wing : 0;
+  const east=below || port ? width+wing : inCave(p)?caveWall:width;
   p.x=Math.max(west,Math.min(east,p.x+dx));
-  const top=open && p.x<=caveWall ? caveTop : p.x<0 || p.x>width ? pass : -north;
+  const top=p.x>=coast.left?coast.top:open && p.x<=caveWall ? caveTop : p.x<0 || p.x>width ? pass : -north;
   p.y=Math.max(top,Math.min(height,p.y+dy));
 }
 export function waypoint(from:Point,to:Point) {
@@ -67,6 +71,12 @@ export function waypoint(from:Point,to:Point) {
     if(side(from) && from.y>1100){
       if(from.y<1432 || from.y>1495)return {x:from.x,y:1460};
     }else if(from.y<1350 && Math.abs(from.x-450)>44)return {x:450,y:1220};
+  }
+  if(inHarbor(from))return inHarbor(to)?to:{x:pierX,y:pass+90};
+  if(inHarbor(to) && !inCave(from)){
+    if(from.y<pass)return {x:width-70,y:pass+100};
+    if(from.x<coast.left+70)return {x:pierX,y:pass+100};
+    return to;
   }
   if(inCave(from) && inCave(to)) return to;
   if(inCave(from)) return {x:-480,y:pass+90};

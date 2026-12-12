@@ -1,3 +1,5 @@
+import { markings } from './port';
+import { harborId } from '../../domain/harbor';
 import { inTown,areas,places,residents,waypoint } from '../../domain/atlas';
 import { bounties } from '../../domain/bounties';
 import { distance,rootStrike,type Field,type Point } from '../../domain/field';
@@ -5,7 +7,13 @@ import { unlocked } from '../../domain/seals';
 import type { Camera } from './camera';
 import type { Light } from './architecture';
 import { mobScale } from './actors';
-import { tau } from './mesh';
+import { seed,tau } from './mesh';
+
+function rainField(){
+  const rand=seed(7331);
+  return Array.from({length:280},()=>({u:rand(),v:rand(),speed:.78+rand()*1.08}));
+}
+const drops=rainField();
 
 export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Light[],t:number,w:number,h:number){
   const at=(p:Point,z=0)=>cam.project(p.x,p.y,z);
@@ -28,6 +36,21 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
     c.strokeStyle=stroke;c.lineWidth=1.8;c.stroke();
   }
   c.save();
+  const storm=f.beacon?.mode==='storm' && !f.clearedPort;
+  if(storm){
+    const sky=c.createLinearGradient(0,0,0,h);
+    sky.addColorStop(0,'#1b164878');
+    sky.addColorStop(.55,'#1f355029');
+    sky.addColorStop(1,'#130f3855');
+    c.fillStyle=sky;c.fillRect(0,0,w,h);
+    c.beginPath();
+    for(let i=0;i<Math.min(drops.length,w*h/2200);i++){
+      const {u,v,speed:k}=drops[i];
+      const x=((u*w-t*120*k)%w+w)%w,y=(v*h+t*421*k)%h;
+      c.moveTo(x,y);c.lineTo(x-3*k,y+11*k);
+    }
+    c.strokeStyle='#caecff54';c.lineWidth=.9;c.stroke();
+  }
   c.globalCompositeOperation='lighter';
   for(const [x,y,z] of lights){
     const p=cam.project(x,y,z);
@@ -42,15 +65,16 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
       c.fillRect(p.x+Math.sin(x+j+a*5)*a*10,p.y-r*a,2,2);
     }
   }
-  for(let i=0;i<60;i++){
-    const ice=cam.y<0;
+  if(!storm)for(let i=0;i<60;i++){
+    const ice=cam.y<0 && cam.x<1000;
     c.fillStyle=ice?'#cff6ff86':'#ffe49e77';
     const y=(i*127+t*(ice?43:-14))%h;
     c.fillRect((i*97+Math.sin(i+t*.45)*23+w)%w,(y+h)%h,1.8,1.8);
   }
   c.restore();
+  markings(c,f,at,text);
   for(const m of f.mobs){
-    if(!m.hp || m.warning<=0)continue;
+    if(!m.hp || m.warning<=0 || m.surge)continue;
     if(m.cleave){
       const {reach,back,halfWidth,delay}=rootStrike;
       const a=Math.atan2(m.aim.y-m.y,m.aim.x-m.x);
@@ -71,15 +95,15 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
     }else{
       const r=m.boss?86:46;
       ring(m.aim,r,'#ff887d','#fe232c49');
-      ring(m.aim,Math.max(0,1-m.warning/(m.boss?1.2:.62))*r,'#ff533744','#fe333955');
+      ring(m.aim,Math.max(0,1-m.warning/(m.boss?1.2:m.kind===15?.85:.62))*r,'#ff533744','#fe333955');
     }
   }
-  const task=bounties.find(b=>b.id===f.state.tracked);
+  const task=bounties.find(b=>b.id===f.tracked);
   const candidates=task?f.mobs.filter(m=>task.kinds.includes(m.kind)):[];
   const nearest=candidates.filter(m=>m.hp>0).sort((a,b)=>distance(a,f.hero)-distance(b,f.hero))[0];
-  const goal=f.destination!==undefined?places[f.destination]:nearest;
+  const goal=f.goal ?? (task?.id==='tide' && !f.beacon?places[harborId]:nearest);
   const hero=at(f.hero);
-  if(goal && (!inTown(f.hero) || f.destination!==undefined)){
+  if(goal && (!inTown(f.hero) || f.destination!==undefined || task?.id==='tide' || task?.id==='shore')){
     const next=waypoint(f.hero,goal),p=at(next);
     if(next!==goal || distance(f.hero,next)>(f.destination!==undefined?55:115)){
       c.save();c.translate(hero.x,hero.y);
@@ -92,7 +116,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
       const dest=at(goal,75);
       if(on(dest.x,dest.y))text('◆ '+areas[f.destination],dest.x,dest.y,'#76fff5');
     }
-  }else if(!goal && candidates.length && !inTown(f.hero)){
+  }else if(!goal && candidates.some(m=>Number.isFinite(m.respawn)) && !inTown(f.hero)){
     text('Возрождение · '+Math.ceil(Math.min(...candidates.map(m=>m.respawn)))+' с',hero.x,hero.y+52,'#ffeaba');
   }
   for(const n of residents){
@@ -106,7 +130,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
   if(on(gate.x,gate.y))text(unlocked(f.state)?'Зал корней':'Печати · '+(f.state.expedition?.seals.length??0)+'/2',gate.x,gate.y,'#fff2b0');
   for(const m of f.mobs){
     if(!m.hp) continue;
-    const p=at(m,64*mobScale(m));
+    const p=at(m,(m.kind===14?41:64)*mobScale(m));
     const d=distance(m,f.hero);
     if(!on(p.x,p.y) || p.k<.49 || d>470 || (d>250 && !m.elite && !m.boss) || (inTown(f.hero) && !m.aggro))continue;
     if(Math.abs(p.x-hero.x)<55 && p.y>hero.y-65 && p.y<hero.y+17)p.y=hero.y-73;
@@ -123,7 +147,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
     const u=1-e.life/.55,p=at(e.to,41);
     if(e.burst){
       const r=e.burst*(1-(1-u)**3);
-      ring(e,r,'#ffdf95','#ffcc532a');
+      ring(e,r,e.color,e.color+'2a');
       continue;
     }
     if(u<.4 && !e.text.startsWith('+')){

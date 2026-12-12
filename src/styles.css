@@ -216,6 +216,13 @@ body:has(.drawer.active){overflow:hidden}
 #atlas-key{display:block;color:#ffdb91;border:0;background:none;font:bold 12px system-ui;padding:0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;pointer-events:auto}
 #atlas-key::after{content:'';position:absolute;inset:0}
 .map-info{position:relative}
+.port-card{background:linear-gradient(150deg,#143942,#161e33);border:1px solid #49898e;text-align:left}
+.port-card .row{color:#9df2e6;font-size:14px}
+.port-card p{margin:8px 0;font-size:13px;line-height:1.45}
+.tides{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:9px 0}
+.tides div{background:#0b1c2a;border-radius:8px;padding:8px 4px;color:#7af7e7;text-align:center;font-weight:bold}
+.tides div+div{color:#ffb877}
+.tides small{display:block;font:11px system-ui;color:#d4dfeb}
 .atlas{display:block;width:100%;height:min(32dvh,310px);background:#121322;border-radius:12px}
 .atlas text{font:bold 110px system-ui;paint-order:stroke;stroke:#13141d;stroke-width:35px}
 .path-choice{text-align:left;color:#ffdf9a}

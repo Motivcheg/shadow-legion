@@ -3,6 +3,7 @@ import { bonuses, perkText, activeWeapon } from '../domain/forge';
 // Экран персонажа: статы, снаряжение, классовые навыки. Только отображение:
 // все расчёты — в domain/app, данные — в data.
 
+import { persist } from '../services/save';
 import { show, el } from './router';
 import { getGame, statsOf, powerOf, needXp, gearOf, equippedOf, equipBonusStats } from '../app/state';
 import { HEROES } from '../data/heroes';
@@ -43,6 +44,9 @@ export function openHero(): void {
   </div>`);
 
   parts.push(`<button class="btn gold" data-action="talents">Таланты · Свободно очков ${available(s)}</button>`);
+  if(s.voyage?.ray!==undefined)parts.push(`<div class="card"><div class="row"><b>Спутник · Скатёнок</b>
+    <button class="btn small" id="ray-toggle">${s.voyage.ray?'Оставить дома':'Позвать'}</button></div>
+    <p class="statline">За победу без попаданий Левиафана. Сопровождает героя и не участвует в бою.</p></div>`);
   parts.push(`<div class="card"><b>Статы</b>
     ${statRow('Здоровье', st.hp)}
     ${statRow('Атака', st.atk)}
@@ -85,4 +89,9 @@ export function openHero(): void {
   </div>`);
 
   el<HTMLElement>('hero-body').innerHTML = parts.join('');
+  if(s.voyage?.ray!==undefined)el('ray-toggle').onclick=()=>{
+    s.voyage!.ray=!s.voyage!.ray;
+    persist(s);
+    openHero();
+  };
 }

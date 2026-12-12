@@ -9,6 +9,8 @@ export const bounties = [
   {id:'crown', title:'Последняя оттепель', target:'Владыка инея', kinds:[8], goal:1, runes:15, gold:400},
   {id:'grove', title:'Засада в роще', target:'Ловчие на западе', kinds:[9], goal:6, runes:4, gold:90},
   {id:'mine', title:'Медная жила', target:'Рудокопы на востоке', kinds:[10], goal:5, runes:7, gold:135},
+  {id:'shore', title:'Хруст панцирей', target:'Крабы и сирены в Грозовой гавани', kinds:[14,15], goal:4, runes:7, gold:150},
+  {id:'tide', title:'Зов из глубины', target:'Левиафан у северного маяка', kinds:[16], goal:1, runes:14, gold:350},
 ];
 
 export function progress(s:GameState, id:string) {

@@ -1,3 +1,4 @@
+import { beacons, chargeRadius, chargeTime, harborId, landing, arena, leviathan, offers, struck, surge, type Beacon, type Surge } from './harbor';
 import { training } from './talents';
 import { hunts, ready, trace, unlocked, closeHall } from './seals';
 import { recordKill } from './bounties';
@@ -5,7 +6,7 @@ import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
 import { bonuses, activeWeapon, forge, keys, stones, supplies } from './forge';
 import { findItem } from '../data/items';
 
-import { inCave, inTown, move, places, areas, pass, caveWall, type Point } from './atlas';
+import { inHarbor, inCave, inTown, move, places, areas, pass, caveWall, type Point } from './atlas';
 export { area, areas, width, height, north, type Point } from './atlas';
 export const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.y-b.y);
 const clamp = (x: number, limit: number) => Math.max(0, Math.min(limit,x));
@@ -24,11 +25,17 @@ const species = [
   {name:hunts[0].name,hp:1950,atk:123,xp:104,item:'wolf_fang',chance:0.125},
   {name:hunts[1].name,hp:2800,atk:162,xp:146,item:'shadow_plate',chance:0.125},
   {name:'Хранитель корней',hp:6300,atk:218,xp:290,item:'root_crown',chance:0.08},
+  {name:'Бронекраб',hp:720,atk:90,xp:33,item:'shadow_plate',chance:.035},
+  {name:'Сирена',hp:865,atk:118,xp:47,item:'wolf_fang',chance:.035},
+  {name:'Левиафан',hp:3900,atk:172,xp:215,item:'wave_breaker',chance:.035},
 ];
 
-function spawn(x:number,y:number,kind:number) {
-  const def = species[kind];
-  return {x,y,kind,cleave:false,elite:kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13, ring:false, home:{x,y},def,hp:def.hp,shield:kind===12?350:kind===3?200:kind===7?420:0,respawn:0,
+function spawn(x:number,y:number,kind:number,storm=false) {
+  const def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
+  return {x,y,kind,def,hp:def.hp,home:{x,y},respawn:0,
+    storm,landed:false,surge:undefined as Surge|undefined,turn:0,cleave:false,ring:false,
+    elite:kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13 || kind===leviathan,
+    shield:kind===14?130:kind===12?350:kind===3?200:kind===7?420:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
 export type Mob = ReturnType<typeof spawn>;
@@ -56,6 +63,80 @@ function wander(m:Mob,dt:number,random:()=>number) {
 
 export class Field {
   destination?:number;
+  beacon?:Beacon;
+  charging?:Beacon;
+  charge=0;
+  clearedPort=false;
+  get goal(){
+    if(this.destination===harborId && this.beacon)return this.clearedPort?landing:arena;
+    return this.destination===undefined?undefined:places[this.destination];
+  }
+
+  get tracked(){
+    const id=this.state.tracked;
+    if(inHarbor(this.hero) && (this.clearedPort || id!=='shore' && id!=='tide'))return;
+    return id;
+  }
+
+  get portHint(){
+    if(!inHarbor(this.hero))return '';
+    if(this.clearedPort)return 'Карта → Вернуться в город';
+    if(this.beacon){
+      const boss=this.mobs.find(m=>m.kind===leviathan && m.aggro);
+      return boss?'Левиафан · '+boss.hp+' ОЗ':this.beacon.name+' · Левиафан на севере ↑';
+    }
+    return this.charging?'Зажигание · '+Math.floor(100*this.charge/chargeTime)+'%':'← Штиль · Встань в круг · Шторм →';
+  }
+
+  private resetPort(){
+    this.beacon=this.charging=undefined;
+    this.charge=0;
+    this.clearedPort=false;
+    this.mobs=this.mobs.filter(m=>m.kind!==leviathan);
+    if(this.target?.kind===leviathan)this.target=null;
+    if(this.destination===harborId)this.destination=undefined;
+  }
+
+  private signal(dt:number){
+    if(this.beacon)return;
+    const site=beacons.find(p=>distance(this.hero,p)<=chargeRadius);
+    if(site!==this.charging)this.charge=0;
+    this.charging=site;
+    if(!site || (this.charge+=dt)<chargeTime)return;
+    this.beacon=site;
+    this.charging=undefined;
+    this.mobs.push(spawn(arena.x,arena.y,leviathan,site.mode==='storm'));
+    this.destination=harborId;
+    this.tell(site.name+' · Левиафан на севере ↑');
+  }
+
+  get canSail(){
+    return this.hp>0 && (inTown(this.hero) || (inHarbor(this.hero) &&
+      (this.clearedPort || distance(this.hero,landing)<65) && !this.mobs.some(m=>m.hp>0 && m.aggro)));
+  }
+
+  ferry(){
+    if(!this.canSail)return false;
+    const town=inTown(this.hero);
+    this.resetPort();
+    this.hero=town?{...landing}:{x:450,y:1450};
+    this.target=null;
+    this.evade=0;
+    this.effects=[];
+    this.destination=town?harborId:undefined;
+    this.tell(town?'Иди на север · встань в круг маяка':'Камнеград · купец принимает жемчуг');
+    return true;
+  }
+
+  tradePearls(id:string){
+    const voyage=this.state.voyage;
+    const offer=offers.find(o=>o.id===id);
+    if(!inTown(this.hero) || !this.hp || !offer || !voyage || voyage.pearls<offer.price)return false;
+    voyage.pearls-=offer.price;
+    addItem(id,1,this.random);
+    this.save();
+    return true;
+  }
   hero = {x:450,y:1370};
   mobs = [
     spawn(488,1240,0),spawn(315,1160,1),spawn(595,1090,0),spawn(455,992,1),
@@ -66,6 +147,7 @@ export class Field {
     spawn(721,-313,6),spawn(321,-405,7),spawn(635,-445,7),spawn(450,-658,8),
     ...[9,10].flatMap(kind=>[[165,1445],[408,1340],[530,1130],[310,980],[465,800],[260,610],[435,416],[125,380]]
       .map(([x,y])=>spawn(kind===9?-x:900+x,y,kind))),
+    spawn(1180,37,14),spawn(1540,37,14),spawn(1225,-246,15),spawn(1495,-246,15),
   ];
   state = getGame();
   build=training(this.state);
@@ -84,7 +166,7 @@ export class Field {
   vow = true;
   hits = 0;
   effects: Effect[] = [];
-  message = 'Нажми на жителя или открой карту сверху';
+  message = 'Карта → Корабль в Грозовую гавань';
   notice = 7;
   lootTime=0;
   loot='';
@@ -96,7 +178,7 @@ export class Field {
   private finishHall(){
     if(!closeHall(this.state)) return;
     this.mobs=this.mobs.filter(m=>m.kind!==13 && !m.elite);
-    if(this.destination!==undefined && this.destination>=7) this.destination=undefined;
+    if(this.destination!==undefined && this.destination>=7 && this.destination<harborId) this.destination=undefined;
     this.tell('Зал закрыт · собери печати заново');
     this.save();
   }
@@ -115,7 +197,7 @@ export class Field {
   }
 
   canVisit(index:number) {
-    return !!places[index] && (index<7 || (index===7 ? unlocked(this.state) : ready(this.state,hunts[index-8].elite)));
+    return !!places[index] && (index===harborId || index<7 || (index===7 ? unlocked(this.state) : ready(this.state,hunts[index-8].elite)));
   }
 
   refresh() {
@@ -143,7 +225,7 @@ export class Field {
   }
 
   private reward(m:Mob) {
-    m.respawn = m.elite || m.kind===13 ? Infinity : m.boss ? 60 : 16;
+    m.respawn = m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
     this.target = null;
     const f = forge(this.state);
     const gold = Math.round(m.def.xp*.75);
@@ -175,6 +257,19 @@ export class Field {
       this.tell(update);
     }
     let guaranteed=false;
+    if(m.kind===leviathan && this.beacon){
+      const log=this.state.voyage??={pearls:0,calm:0,storm:0};
+      if(!m.landed && log.ray===undefined){
+        log.ray=true;
+        this.recordLoot('Спутник · Скатёнок');
+      }
+      log[this.beacon.mode]++;
+      log.pearls+=this.beacon.pearls;
+      this.recordLoot('Жемчуг',this.beacon.pearls);
+      this.clearedPort=true;
+      this.destination=undefined;
+      this.tell('Победа · вернуться в город через карту');
+    }
     if(m.kind===13){
       const journal=this.state.expedition!;
       journal.victories++;
@@ -190,7 +285,7 @@ export class Field {
     this.refresh();
     if (up) { this.hp=this.stats.hp; this.recordLoot('Уровень'); }
     const completed=recordKill(this.state,m.kind);
-    if(completed) this.tell('Готово · '+completed);
+    if(completed && !this.clearedPort) this.tell('Готово · '+completed);
     this.lootTime=7;
     this.loot=Array.from(this.totals,([label,n])=>label+' +'+n).reverse().join('\n');
     this.save();
@@ -201,6 +296,8 @@ export class Field {
     if (move==='dash') {
       if (this.dash>0) return;
       this.dodge={...this.facing};
+      if(this.state.equipped?.a==='tide_shell' && this.mobs.some(m=>m.aggro && m.hp>0))
+        this.shield=Math.max(this.shield,Math.round(this.stats.hp*.06));
       this.evade=.2;
       this.dash=this.build.has('fleet')?2:3;
       return;
@@ -229,6 +326,7 @@ export class Field {
     }
     if (special) {
       this.skill=this.build.cooldown;
+      if(this.state.equipped?.t==='storm_eye')this.rage=clamp(this.rage+12,100);
       if(this.build.has('wall'))this.shield=Math.max(this.shield,Math.round(this.stats.hp*.08));
     }
     if (ultimate) this.rage=this.build.has('embers')?30:0;
@@ -268,7 +366,10 @@ export class Field {
   private hit(m:Mob) {
     const boss=m.boss;
     const d=distance(m.aim,this.hero);
-    if(m.cleave){
+    if(m.surge){
+      if(this.evade>0 || !struck(m.surge,this.hero))return;
+      m.landed=true;
+    }else if(m.cleave){
       const angle=Math.atan2(m.aim.y-m.y,m.aim.x-m.x);
       const x=this.hero.x-m.x,y=this.hero.y-m.y;
       const along=x*Math.cos(angle)+y*Math.sin(angle);
@@ -301,12 +402,16 @@ export class Field {
     if (len) this.facing={x:x/len,y:y/len};
     const h=this.hero;
     const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
+    const wasPort=inHarbor(h);
     move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta,unlocked(this.state));
+    if(inHarbor(h))this.signal(dt);
+    else if(wasPort)this.resetPort();
     if(!inCave(h) && this.state.expedition?.cleared) this.finishHall();
     if(h.x<=caveWall && h.y===pass && y<0 && !unlocked(this.state) && this.notice<=0)
       this.tell('Нужны две печати · открой карту');
-    if(this.destination!==undefined && distance(h,places[this.destination])<68) {
-      this.tell(areas[this.destination]+' · цель достигнута');
+    if(this.destination!==undefined && this.goal && distance(h,this.goal)<68) {
+      if(this.destination!==harborId)this.tell(areas[this.destination]+' · цель достигнута');
+      else if(!this.beacon)this.notice=0;
       this.destination=undefined;
     }
     this.evade=Math.max(0,this.evade-dt);
@@ -315,20 +420,20 @@ export class Field {
     let fighting=false;
     for (const m of this.mobs) {
       if (m.hp<=0) {
-        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind));
+        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm));
         continue;
       }
       m.flash-=dt;
       m.root-=dt;
       m.attack-=dt;
       const d=distance(m,h);
-      if (d<115 && !inTown(h)) m.aggro=true;
+      if (d<(m.kind===leviathan?199:m.kind===15?143:115) && !inTown(h)) m.aggro=true;
       if (!m.aggro) {
         wander(m,dt,this.random);
         continue;
       }
       if (distance(h,m.home)>275 || inTown(h)) {
-        Object.assign(m,spawn(m.home.x,m.home.y,m.kind));
+        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm));
         if (this.target===m) this.target=null;
         continue;
       }
@@ -337,8 +442,23 @@ export class Field {
         m.warning-=dt;
         if (m.warning<=0) {
           this.hit(m);
-          m.attack=m.boss?1.45:.95;
+          if(m.surge){
+            for(const center of m.surge.centers)this.fx(center,center,'#89faff','',m.surge.radius);
+            m.surge=undefined;
+          }
+          m.attack=m.kind===leviathan?(m.storm?.85:1.35):m.boss?1.45:.95;
           if (!this.hp) return;
+        }
+      } else if(m.kind===leviathan && d<=230 && m.attack<=0){
+        m.aim={...h};
+        m.surge=surge(m.aim,m.turn++,m.storm);
+        m.warning=m.surge.delay;
+        this.tell(m.surge.hint);
+        this.notice=m.warning;
+      } else if(m.kind===15 && d<=185){
+        if(m.attack<=0){
+          m.aim={...h};
+          m.warning=.85;
         }
       } else if(m.kind===13 && !m.cleave && d<195 && m.attack<=0){
         m.cleave=true;
@@ -376,6 +496,7 @@ export class Field {
     this.target=null;
     this.rage=this.evade=this.shield=0;
     this.tell('Камнеград · добыча сохранена');
+    this.resetPort();
     this.finishHall();
   }
 }

@@ -53,6 +53,11 @@ export const ITEM_DEFS: ItemDef[] = [
   item('twilight_aegis', 'Сумеречный эгид', 'a', 'epic', { hp: 165, def: 16 }, 340, 1),
 ];
 
+const marineItems=[
+  item('tide_shell','Панцирь прилива','a','epic',{hp:205,def:13},340,0),
+  item('storm_eye','Око бури','t','epic',{atk:17,hp:85},350,0),
+  item('wave_breaker','Волнолом','w','epic',{atk:34,def:4},450,0),
+];
 const crown=item('root_crown','Венец корней','t','epic',{hp:180,def:14,atk:7},390,0);
 const frostHeart = item('frost_heart', 'Сердце инея', 't', 'epic', { atk: 21, hp: 140, def: 8 }, 450, 0);
 const ashBlade = item('ash_blade', 'Клятва пепла', 'w', 'epic', { atk: 28, hp: 60 }, 300, 0);
@@ -60,7 +65,7 @@ const ashBlade = item('ash_blade', 'Клятва пепла', 'w', 'epic', { atk
 export function findItem(id: string): ItemDef | undefined {
   if (id===crown.id) return crown;
   if (id===frostHeart.id) return frostHeart;
-  return id === ashBlade.id ? ashBlade : ITEM_DEFS.find((d) => d.id === id);
+  return id === ashBlade.id ? ashBlade : ITEM_DEFS.find((d) => d.id === id) ?? marineItems.find(d=>d.id===id);
 }
 
 export function itemStatLine(d: ItemDef): string {
@@ -68,5 +73,7 @@ export function itemStatLine(d: ItemDef): string {
   if (d.atk) parts.push('Атака +' + d.atk);
   if (d.hp) parts.push('Здоровье +' + d.hp);
   if (d.def) parts.push('Защита +' + d.def);
+  if(d.id==='tide_shell')parts.push('Рывок в бою даёт щит на 6% макс. ОЗ');
+  if(d.id==='storm_eye')parts.push('Умение даёт 12 ярости');
   return parts.join(' · ') || 'Без свойств';
 }

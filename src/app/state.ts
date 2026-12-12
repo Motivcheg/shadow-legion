@@ -8,6 +8,7 @@ import { findItem } from '../data/items';
 export interface GameState {
   v: number;
   vault?: {id:string; weapon?:import('../domain/forge').Weapon}[];
+  voyage?: import('../domain/harbor').Voyage;
   expedition?: import('../domain/seals').SealProgress;
   talents?:[number,number];
   tracked?: string;

@@ -1,3 +1,4 @@
+import { harborId, offers } from '../domain/harbor';
 import { hunts, ready, unlocked } from '../domain/seals';
 import { getGame } from '../app/state';
 import { findItem, itemStatLine } from '../data/items';
@@ -15,6 +16,7 @@ function panel(title:string,html:string){
   el('town-title').textContent=title;
   el('town-body').innerHTML=html;
   show('screen-town');
+  el('screen-town').scrollTop=0;
 }
 
 export function atlas(field:Field){
@@ -22,11 +24,17 @@ export function atlas(field:Field){
   const here=area(y,x);
   const journal=field.state.expedition;
   const open=unlocked(field.state);
+  const voyage=field.state.voyage;
+  const port=here===harborId;
   panel('Карта земель',`<svg class="atlas" viewBox="-930 -870 2760 2680" role="img" aria-label="Схема дорог. Белая точка — герой">
     <path d="M0 -820H900V255H1620V1610H-720V255H0Z" fill="#253b38"/>
     <path d="M0 -820H900V0H0Z" fill="#284560"/>
+    <path d="M1100 255V-785H1620V255Z" fill="#176370"/>
+    <text x="1350" y="-365" fill="#94f0ed" text-anchor="middle">Гавань</text>
+    <circle cx="1360" cy="-55" r="45" fill="#74ede4"/>
     <path d="M900 255H1620V1610H900Z" fill="#553935"/>
     ${open?'<path d="M-720 255V-530H-260V255Z" fill="#58486f"/><path d="M-480 -335V385" stroke="#ad946b" stroke-width="23"/>':''}
+    <path d="M1360 385V-545" stroke="#69cecb" stroke-width="23" stroke-dasharray="42 22"/>
     <g fill="none" stroke="#ad946b" stroke-width="25">
       <path d="M450 -640V1450"/>
       ${trails.map(path=>'<polyline points="'+path.join(' ')+'"/>').join('')}
@@ -39,6 +47,18 @@ export function atlas(field:Field){
   <p>● Ты здесь · ${areas[here]}</p>
   <p class="statline">Выбери место и следуй за бирюзовой стрелкой. Она временно заменит метку задания.</p>
   ${field.destination!==undefined?'<button class="btn" data-action="route" data-arg1="-1">Убрать маршрут</button>':''}
+  <div class="card port-card">
+    <div class="row"><b>Грозовая гавань</b><span>Жемчуг · ${voyage?.pearls??0}</span></div>
+    ${!field.beacon?'<p>Зажги один из двух маяков. Стой в круге 1,6 с, затем иди на север к Левиафану.</p>':''}
+    <div class="tides"><div>← Штиль <small>1 жемчужина · ур. 2+</small></div><div>Шторм → <small>2 жемчужины · ур. 6+</small></div></div>
+    ${field.canSail?`<button class="btn gold" data-action="town" data-arg1="ferry">${port?'Вернуться в Камнеград':'На корабле в гавань'}</button>`:''}
+    ${field.beacon && !field.clearedPort?'<p>Уходи по диагонали из прямого креста. В шторм следи за поворотом креста и кольцом водоворотов.</p>':''}
+    ${port?`<p class="statline">${field.clearedPort?'Маяк погас.':field.beacon?'Горит маяк «'+field.beacon.name+'».':'Выбери маяк.'} Вне боя можно уплыть от южного причала. При выходе из гавани выбор сбросится.</p>`:''}
+    <button class="btn" data-action="route" data-arg1="${harborId}">${port?field.clearedPort?'К причалу':field.beacon?'К Левиафану':'К маякам':'Пешком через Медные копи'}</button>
+    <p class="statline">${voyage?.ray===undefined?'Уклонись от всех атак Левиафана за бой, чтобы приручить Скатёнка.':'Скатёнок приручён · Персонаж → Спутник'}</p>
+    <p class="statline">Победы · Штиль ${voyage?.calm??0} · Шторм ${voyage?.storm??0}. Жемчуг принимает купец в городе.</p>
+    ${inTown(field.hero)?'<button class="btn" data-action="town" data-arg1="pearls">Купец · Обмен жемчуга</button>':''}
+  </div>
   ${inTown(field.hero)?services:''}
   <div class="card"><b>Тайна рощи · Печати ${journal?.seals.length??0}/2</b>
     <p class="statline">Победи от двух до четырёх местных врагов. Когда появится элита, выбери её здесь. После победы выйди на юг. Для следующего похода собери обе печати заново.</p>
@@ -52,7 +72,6 @@ export function atlas(field:Field){
   </div>
   ${[0,5,1,6,2,3,4].map(i=>`<button class="btn path-choice" data-action="route" data-arg1="${i}">${areas[i]} · ${Math.round(Math.hypot(x-places[i].x,y-places[i].y)/10)} м
     <small>${places[i].hint}</small></button>`).join('')}`);
-  el('screen-town').scrollTop=0;
 }
 
 const services=`<nav class="quick-menu">
@@ -76,6 +95,16 @@ export function visit(field:Field,id:string,arg=''){
     if(id==='forge') return openForge(arg?Number(arg):undefined);
     return forgeAction(id==='enhance'?'enhance':arg,id==='socket');
   }
+  if(id==='pearls' || id==='tradePearls'){
+    const bought=id==='tradePearls' && field.tradePearls(arg);
+    const balance=field.state.voyage?.pearls??0;
+    panel('Купец · Жемчуг '+balance,`<p role="status">${bought?'В сумке · '+findItem(arg)!.name:'За победы над Левиафаном'}</p>
+      <p class="statline">Волнолом также выпадает с босса. Шанс в штиль 3,5%, в шторм 7%.</p>`+
+      offers.map(o=>`<div class="card">${detail(o.id)}
+        <button class="btn gold" data-action="town" data-arg1="tradePearls" data-arg2="${o.id}" ${balance<o.price?'disabled':''}>Обменять · ${o.price} жемч.</button></div>`).join('')+
+      '<button class="btn" data-action="town" data-arg1="shop">К товарам купца</button>');
+    return;
+  }
   if(id==='sell') return openSales(field);
   if(id==='vault') return openStorage(field);
   if(id==='jobs') return openBounties();
@@ -84,6 +113,7 @@ export function visit(field:Field,id:string,arg=''){
     const bought=id==='buy' && buy(arg);
     if(bought) persist(s);
     panel('Купец · '+s.gold+' зол.',`<p role="status">${bought?'В сумке · '+findItem(arg)!.name:'Снаряжение за золото с охоты'}</p>
+      <button class="btn" data-action="town" data-arg1="pearls">Обмен жемчуга · ${s.voyage?.pearls??0}</button>
       <button class="btn gold" data-action="town" data-arg1="sell">Выбрать вещи на продажу</button>`+
       wares.map(o=>`<div class="card">${detail(o.id)}
         <button class="btn gold" data-action="town" data-arg1="buy" data-arg2="${o.id}" ${s.gold<o.price?'disabled':''}>Купить · ${o.price} зол.</button></div>`).join(''));

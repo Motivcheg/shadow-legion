@@ -10,7 +10,7 @@ export function wilds(site:Site){
     const snow=b<0 && !cave;
     const outer=a< -720 || a>1620 || b< -820 || b>1610 || (b<255 && (a<0 || a>900) && !cave);
     const town=Math.abs(a-450)<440 && b>1265 && b<1740;
-    if(town) continue;
+    if(town || (a>1015 && b<255)) continue;
     const road=Math.abs(a-450-44*Math.sin(b/105))<96 || b>290 && (Math.abs(b-385)<70 || Math.abs(b-1450)<76 || Math.abs(Math.abs(a-450)-895)<70);
     const dist=Math.min(Math.hypot(a-450,b+658),Math.hypot(a-450,b-165),Math.hypot(a+480,b+335));
     if(!outer && (road || dist<171 || rand()>.32)) continue;
@@ -46,7 +46,7 @@ export function wilds(site:Site){
   }
   for(let i=0;i<6100;i++){
     const x=rand()*2340-720,y=rand()*2420-820;
-    if((y>1260 && Math.abs(x-450)<430) || (x<0 && y<255) || (Math.abs(x-450)<83 && rand()>.06)) continue;
+    if((x>1015 && y<255) || (y>1260 && Math.abs(x-450)<430) || (x<0 && y<255) || (Math.abs(x-450)<83 && rand()>.06)) continue;
     const m=site(x,y,rand()*tau);
     if(y<360 || x>900 || rand()<.16){
       m.drum(0,0,0,rand()*5+2,1,rand()*6+2,y<0?0xc0e1ec:0x8c7971,4);

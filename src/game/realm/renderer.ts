@@ -1,3 +1,4 @@
+import { waterfront } from './port';
 import { Camera,sin,cos } from './camera';
 import { Mesh } from './mesh';
 import { buildLandmarks,type Light,type Site } from './architecture';
@@ -40,11 +41,25 @@ varying vec2 uv;
 varying float fog;
 varying float cut;
 uniform sampler2D ground;
+uniform float wind;
 uniform float mode;
 uniform vec2 viewport;
 void main(){
   vec3 c=tint;
-  if(mode==0.)c=texture2D(ground,uv).rgb;
+  if(mode==0.){
+    c=texture2D(ground,uv).rgb;
+    vec2 p=worldPos.xy;
+    float shore=max(abs(p.x-1360.)-268.,-793.-p.y);
+    if(p.x>1015. && p.y<255. && shore>0.){
+      float a=sin(p.x*.037+wind*.89)+cos(p.y*.067-wind*1.25);
+      float b=sin(p.y*.21+p.x*.03+a+wind*1.45);
+      float surf=1.-smoothstep(1.,72.,shore);
+      c=mix(vec3(.036,.20,.31),vec3(.11,.66,.68),.34+a*.13+surf*.36);
+      c+=vec3(.32,.44,.47)*smoothstep(.88,1.,b)*smoothstep(-.2,.9,a);
+      c+=vec3(.57,.74,.72)*surf*smoothstep(.72,1.,sin(shore*.39+a*1.9+wind*1.7));
+      c=mix(texture2D(ground,uv).rgb,c,smoothstep(1015.,1040.,p.x));
+    }
+  }
   vec2 q=gl_FragCoord.xy/viewport-.5;
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
   if(cut>.15 && grain<cut*.92)discard;
@@ -105,7 +120,7 @@ export class Renderer {
     floor.face([-6500,-6500,0],[6500,-6500,0],[6500,6500,0],0xffffff,[-6500,6500,0]);
     this.floor=this.batch(floor);this.dynamic=this.batch(new Mesh());
     // Pack nearby static models together. Only visible sectors are submitted per frame.
-    for(const populate of [buildLandmarks,wilds]){
+    for(const populate of [buildLandmarks,wilds,waterfront]){
       const tiles=new Map<number,Mesh>();
       const site:Site=(x,y,a,s)=>{
         const id=Math.floor(x/240)+100*Math.floor(y/240);

@@ -1,3 +1,5 @@
+import { markings,pier } from './realm/port';
+import { harborId } from '../domain/harbor';
 import { Camera } from './realm/camera';
 import { Actors, mobScale } from './realm/actors';
 import { Renderer, getStage } from './realm/renderer';
@@ -149,6 +151,7 @@ function ground() {
     c.lineWidth=2;
     c.beginPath();c.arc(450,165,90+i*9,0,Math.PI*2);c.stroke();
   }
+  pier(c);
   return tile;
 }
 
@@ -235,7 +238,8 @@ class FlatView {
       label(c,open?'↑ Зал корней':'Печати · '+(f.state.expedition?.seals.length??0)+'/2',cx,pass-26,'#ffdea6');
       c.restore();
     }
-    const task=bounties.find(b=>b.id===f.state.tracked);
+    markings(c,f,p=>p,(s,x,y,color)=>label(c,s,x,y,color));
+    const task=bounties.find(b=>b.id===f.tracked);
     const guide=(goal:Point,color:string)=>{
       const next=waypoint(f.hero,goal);
       const dx=next.x-f.hero.x,dy=next.y-f.hero.y;
@@ -248,9 +252,11 @@ class FlatView {
       c.restore();
     };
     if(f.destination!==undefined){
-      const goal=places[f.destination];
+      const goal=f.goal!;
       guide(goal,'#75f5ef');
       label(c,'◆ '+areas[f.destination],goal.x,goal.y-56,'#75f5ef');
+    } else if(task?.id==='tide' && !f.beacon){
+      guide(places[harborId],'#ffdb75');
     } else if(task) {
       const candidates=f.mobs.filter(m=>task.kinds.includes(m.kind));
       const alive=candidates.filter(m=>m.hp>0);
@@ -258,13 +264,13 @@ class FlatView {
       if(nearest) {
         if(distance(f.hero,nearest)>115) guide(nearest,'#ffdb75');
         label(c,'◆',nearest.x,nearest.y-(nearest.boss?70:56),'#ffdf79');
-      } else if(candidates.length) {
+      } else if(candidates.some(m=>Number.isFinite(m.respawn))) {
         const wait=Math.ceil(Math.min(...candidates.map(m=>m.respawn)));
         label(c,'Возрождение · '+wait+' с',f.hero.x,f.hero.y+48,'#ffd991');
       }
     }
     for(const m of f.mobs) {
-      if(!m.hp || m.warning<=0) continue;
+      if(!m.hp || m.warning<=0 || m.surge) continue;
       if(m.cleave){
         const {back,reach,halfWidth,delay}=rootStrike;
         c.save();
@@ -290,7 +296,7 @@ class FlatView {
       const r=m.boss?86:46;
       oval(c,m.aim.x,m.aim.y,r,r,'#f0373945');
       c.lineWidth=2;c.strokeStyle='#ff836d';c.stroke();
-      oval(c,m.aim.x,m.aim.y,r*(1-m.warning/(m.boss?1.2:.62)),r*(1-m.warning/(m.boss?1.2:.62)),'#f6504544');
+      oval(c,m.aim.x,m.aim.y,r*(1-m.warning/(m.boss?1.2:m.kind===15?.85:.62)),r*(1-m.warning/(m.boss?1.2:m.kind===15?.85:.62)),'#f6504544');
     }
     for(const m of f.mobs) {
       if(!m.hp) continue;
@@ -303,7 +309,7 @@ class FlatView {
         oval(c,m.x,m.y+8,22,10,'#ffd85c38');
         c.strokeStyle='#ffde74';c.lineWidth=2;c.stroke();
       }
-      actor(c,m,m.flash>0?'#fff':m.root>0?'#83c8ff':m.elite?'#ffbf57':m.kind===13?'#98ce91':m.kind===9?'#83b462':m.kind===10?'#d18a52':m.kind===8?'#64eeff':m.kind>=6?'#7fa7ec':boss?'#ff8947':m.kind>=2?'#a878b3':'#bc604f',true,boss?1.55:m.elite?1.26:1);
+      actor(c,m,m.flash>0?'#fff':m.root>0?'#83c8ff':m.elite?'#ffbf57':m.kind===16?'#39d8da':m.kind===15?'#c298ee':m.kind===14?'#f27344':m.kind===13?'#98ce91':m.kind===9?'#83b462':m.kind===10?'#d18a52':m.kind===8?'#64eeff':m.kind>=6?'#7fa7ec':boss?'#ff8947':m.kind>=2?'#a878b3':'#bc604f',true,boss?1.55:m.elite?1.26:1);
       const top=m.y-(boss?46:m.elite?40:32);
       label(c,(m.elite?'★ ':'')+m.def.name,m.x,top-4,boss || m.elite?'#ffd27a':'#ffe6d7');
       c.fillStyle='#24141c';c.fillRect(m.x-22,top,44,4);
@@ -311,6 +317,10 @@ class FlatView {
     }
     const p=f.hero;
     actor(c,p,f.evade?'#adefff':f.stats.color,false,1.15);
+    if(f.state.voyage?.ray){
+      line(c,[p.x-55,p.y-17,p.x-42,p.y-13,p.x-30,p.y-17,p.x-42,p.y-5,p.x-55,p.y-17],'#73ffff',2);
+      c.fillStyle='#267b9e';c.fill();
+    }
     if(f.shield) oval(c,p.x,p.y,25,29,'#7cdff75a');
     c.fillStyle='#191626';c.fillRect(p.x-24,p.y+20,48,5);
     c.fillStyle='#6be0ad';c.fillRect(p.x-24,p.y+20,48*f.hp/f.stats.hp,5);
@@ -318,8 +328,8 @@ class FlatView {
       const t=1-e.life/.55;
       if(e.burst) {
         const r=e.burst*(1-(1-t)**3);
-        oval(c,e.x,e.y,r,r,'#ffc66335');
-        c.strokeStyle='#ffdc87'; c.lineWidth=5*(1-t); c.stroke();
+        oval(c,e.x,e.y,r,r,e.color+'35');
+        c.strokeStyle=e.color; c.lineWidth=5*(1-t); c.stroke();
         for(let i=0;i<12;i++){
           const a=i*Math.PI/6+t;
           line(c,[e.x+r*.72*Math.cos(a-.22),e.y+r*.72*Math.sin(a-.22),e.x+r*Math.cos(a),e.y+r*Math.sin(a)],'#ffedb9',3*(1-t));

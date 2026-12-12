@@ -18,6 +18,10 @@ let world:Field | undefined;
 
 export function town(id:string,arg=''){
   if(!world) return;
+  if(id==='ferry'){
+    if(world.ferry())openWorld();
+    return;
+  }
   if(id==='talents')return openTalents(world);
   if(id==='atlas') return atlas(world);
   if(id==='route'){
@@ -160,7 +164,10 @@ function mount(field:Field) {
     text(el('hud-area'),areas[zone]);
     text(el('vitals'),'ОЗ '+Math.ceil(field.hp)+' / '+field.stats.hp+'   ·   Ярость '+field.rage);
     text(el('loot-feed'),field.loot);
-    text(el('notice'),field.notice>0?field.message:field.target?field.target.def.name+' · '+field.target.hp+' ОЗ':field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'← Роща · ↑ Тракт · Копи →':'');
+    const focused=field.target;
+    text(el('notice'),field.charging?field.portHint:field.notice>0?field.message:
+      focused?focused.def.name+' · '+focused.hp+' ОЗ':
+      field.portHint || (field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'← Роща · ↑ Тракт · Копи →':''));
     skill.disabled=field.skill>0;
     ultimate.disabled=field.rage<100;
     dash.disabled=field.dash>0;
