@@ -8,7 +8,10 @@ export function isPaused() { return inactive || document.hidden; }
 export function playTime() { return (suspendedAt ?? performance.now()) - pausedFor; }
 
 function updatePause() {
-  if (isPaused()) suspendedAt ??= performance.now();
+  if (isPaused()) {
+    document.dispatchEvent(new Event('world-stop'));
+    suspendedAt ??= performance.now();
+  }
   else if (suspendedAt !== null) {
     pausedFor += performance.now() - suspendedAt;
     suspendedAt = null;

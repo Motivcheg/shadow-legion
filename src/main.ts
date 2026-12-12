@@ -1,3 +1,4 @@
+import { talkNearby } from './game/world';
 import { App } from '@capacitor/app';
 import { prepareSave } from './services/save';
 import { watchApp } from './services/lifecycle';
@@ -17,6 +18,7 @@ const actions: Record<string, (args: Args) => void> = {
   selectCell: (a) => selectCell(Number(a.arg1)),
   openSquad: () => openSquad(),
   openRecruit: () => openRecruit(),
+  talkNearby: () => talkNearby(),
   openHunt: () => openHunt(),
   clearRun: () => openHunt(true),
   startHunt: (a) => startHunt(Number(a.arg1)),

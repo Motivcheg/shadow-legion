@@ -1,3 +1,4 @@
+import { mountStick } from './joystick';
 // Phaser-сцена мира. Здесь только рендер и ввод: правила карты живут в data,
 // а DOM-панели (подсказка, диалог) подключаются через колбэки из ui.
 
@@ -22,10 +23,10 @@ export function launchWorld(parent: HTMLElement, cfg: WorldConfig): void {
   game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
-    width: 480,
-    height: 620,
+    width: parent.clientWidth,
+    height: parent.clientHeight,
     backgroundColor: '#0a0812',
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scale: { mode: Phaser.Scale.RESIZE },
     physics: { default: 'arcade', arcade: { debug: false } },
     scene: [scene],
   });
@@ -39,6 +40,7 @@ export function getHeroPos(): { x: number; y: number } | null {
 
 export function destroyWorld(): void {
   if (!game) return;
+  scene?.releaseStick();
   game.destroy(true);
   game = null;
   scene = null;
@@ -77,7 +79,8 @@ class WorldScene extends Phaser.Scene {
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   private npcObjs: { npc: NpcDef; spr: Phaser.Physics.Arcade.Sprite }[] = [];
   private dialog = false;
-  private touchHeld = false;
+  private stick?: ReturnType<typeof mountStick>;
+  releaseStick() { this.stick?.destroy(); this.stick = undefined; }
 
   constructor(cfg: WorldConfig) {
     super('world');
@@ -87,6 +90,15 @@ class WorldScene extends Phaser.Scene {
   create(): void {
     this.buildTextures();
 
+    // Continue the forest outside the collision wall so edge positions stay clear of controls.
+    this.add.tileSprite(-192, -192, MAP_W*TILE+384, MAP_H*TILE+384, 'tl_grass')
+      .setOrigin(0).setTint(0x88998c);
+    for (let y = -5; y < MAP_H+5; y++) for (let x = -5; x < MAP_W+5; x++) {
+      if (x >= 0 && x < MAP_W && y >= 0 && y < MAP_H) continue;
+      const n = Math.abs(x * 3571 + y * 373 + x * y * 59);
+      if (n % 5) this.add.image(x*TILE + 9 + n%15, y*TILE + 12 + n%11, n%9 ? 'tl_tree' : 'tl_rock')
+        .setTint(0x778979);
+    }
     const walls = this.physics.add.staticGroup();
     for (let y = 0; y < MAP_H; y++) {
       for (let x = 0; x < MAP_W; x++) {
@@ -117,7 +129,18 @@ class WorldScene extends Phaser.Scene {
     this.physics.add.collider(this.hero, walls);
 
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, MAP_W * TILE, MAP_H * TILE);
+    const fit = () => {
+      const { width, height } = this.scale;
+      if (!width || !height) return;
+      const zoom = Math.max(1.45, width / (MAP_W*TILE), height / (MAP_H*TILE));
+      cam.setZoom(zoom);
+      const top = Math.min(116 / zoom, 120), bottom = Math.min(height * 0.19 / zoom, 140);
+      const side = Math.min(width * 0.19 / zoom, 120);
+      cam.setBounds(-side, -top, MAP_W*TILE + 2*side, MAP_H*TILE + top + bottom);
+      cam.centerOn(this.hero.x, this.hero.y);
+    };
+    fit();
+    this.scale.on('resize', fit);
     cam.startFollow(this.hero, true, 0.16, 0.16);
 
     this.keys = this.input.keyboard!.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E') as Record<string, Phaser.Input.Keyboard.Key>;
@@ -138,16 +161,12 @@ class WorldScene extends Phaser.Scene {
       this.npcObjs.push({ npc: n, spr });
     }
 
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      for (const { npc, spr } of this.npcObjs) {
-        if (Phaser.Math.Distance.Between(p.worldX, p.worldY, spr.x, spr.y) < 40 && this.near(spr)) {
-          this.cfg.onTalk(npc);
-          return;
-        }
-      }
-      this.touchHeld = true;
+    this.stick = mountStick(this.game.canvas, document.getElementById('world-stick')!,
+      () => !this.dialog && !!document.getElementById('screen-world')?.classList.contains('active'));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', fit);
+      this.releaseStick();
     });
-    this.input.on('pointerup', () => { this.touchHeld = false; });
 
     const name = this.add.text(0, 0, '', { fontFamily: 'Georgia, serif', fontSize: '13px', color: '#9a8fb0' });
     name.setText(this.cfg.heroName);
@@ -167,15 +186,15 @@ class WorldScene extends Phaser.Scene {
     return Phaser.Math.Distance.Between(this.hero.x, this.hero.y, spr.x, spr.y) < 56;
   }
 
-  private tryTalk(): void {
-    if (this.dialog) return;
+  tryTalk(): void {
+    if (this.dialog || !document.getElementById('screen-world')?.classList.contains('active')) return;
     for (const { npc, spr } of this.npcObjs)
       if (this.near(spr)) { this.cfg.onTalk(npc); return; }
   }
 
   setDialog(open: boolean): void {
     this.dialog = open;
-    if (open) this.hero.setVelocity(0, 0);
+    if (open) { this.stick?.reset(); this.hero.setVelocity(0, 0); }
   }
 
   getHeroPos(): { x: number; y: number } {
@@ -186,7 +205,7 @@ class WorldScene extends Phaser.Scene {
     if (this.dialog) return;
     if (document.hidden || !document.getElementById('screen-world')?.classList.contains('active')) {
       this.hero.setVelocity(0, 0);
-      this.touchHeld = false;
+      this.stick?.reset();
       return;
     }
     const k = this.keys;
@@ -195,19 +214,14 @@ class WorldScene extends Phaser.Scene {
     if (k.D?.isDown || k.RIGHT?.isDown) vx += 1;
     if (k.W?.isDown || k.UP?.isDown) vy -= 1;
     if (k.S?.isDown || k.DOWN?.isDown) vy += 1;
-    if (vx === 0 && vy === 0 && this.touchHeld) {
-      const p = this.input.activePointer;
-      const dx = p.worldX - this.hero.x, dy = p.worldY - this.hero.y;
-      const len = Math.hypot(dx, dy);
-      if (len > 26) { vx = dx / len; vy = dy / len; }
-    }
-    const len = Math.hypot(vx, vy) || 1;
+    if (!vx && !vy && this.stick) ({ vx, vy } = this.stick.motion);
+    const len = Math.max(1, Math.hypot(vx, vy));
     this.hero.setVelocity((vx / len) * 150, (vy / len) * 150);
     if (vx !== 0) this.hero.setFlipX(vx < 0);
 
     let prompt: string | null = null;
     for (const { npc, spr } of this.npcObjs)
-      if (this.near(spr)) prompt = 'E или тап по NPC — поговорить: ' + npc.name;
+      if (this.near(spr)) prompt = 'Поговорить · ' + npc.name;
     this.cfg.onPrompt(prompt);
   }
 
@@ -275,3 +289,5 @@ class WorldScene extends Phaser.Scene {
     });
   }
 }
+
+export function talkNearby() { scene?.tryTalk(); }

@@ -13,16 +13,24 @@
   <p class="subtitle">Собери отряд. Вверь его судьбе. Ты — командир.</p>
   <h2>Выбери класс героя</h2>
   <div id="class-list"></div>
-  <p class="muted" style="margin-top:12px">Альфа 0.4 · Прогресс хранится на этом устройстве.</p>
+  <p class="muted" style="margin-top:12px">Альфа 0.4.1 · Прогресс хранится на этом устройстве.</p>
 </div>
 
 <div id="screen-world" class="screen">
-  <div class="hudbar"><b id="hud-area">Тенистая Пустошь</b><span>Золото: <b id="hud-gold"></b></span><span>Ур.: <b id="hud-lvl"></b></span><span>Сила: <b id="hud-power"></b></span></div>
-  <div class="xpbar"><i id="hud-xp" style="width:0%"></i></div>
-  <p class="muted" id="hud-xptxt" style="margin:2px 0 6px"></p>
+  <div class="map-status">
+    <button class="map-hero" data-action="openHero" aria-label="Персонаж">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 6v6q-1 6-9 10Q4 18 3 12V6z M8 10l4 4 4-4 M12 14v4"/></svg>
+      <span>Ур. <b id="hud-lvl"></b></span>
+    </button>
+    <div class="map-info"><b id="hud-area"></b><div class="map-stats"><span>Сила <b id="hud-power"></b></span><span>Золото <b id="hud-gold"></b></span></div>
+      <div class="xpbar"><i id="hud-xp"></i></div><small id="hud-xptxt"></small>
+    </div>
+    <button data-action="openMenu" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Меню</button>
+  </div>
   <div id="world-wrap">
     <div id="world-canvas"></div>
-    <div id="world-prompt"></div>
+    <div id="world-stick" aria-hidden="true"><i></i></div>
+    <button id="world-prompt" data-action="talkNearby"></button>
     <div id="world-dialog">
       <b id="wd-name"></b>
       <p id="wd-text"></p>
@@ -30,18 +38,15 @@
       <button class="btn small" data-action="npcClose">Дальше</button>
     </div>
     <div id="world-menu">
-      <button class="icn" data-action="openCampaign" title="Кампании"><span>⚔</span><i>Кампания</i></button>
-      <button class="icn" data-action="openArena" title="Арена"><span>🏆</span><i>Арена</i></button>
-      <button class="icn" data-action="openSquad" title="Отряд"><span>👥</span><i>Отряд</i></button>
-      <button class="icn" data-action="openRecruit" title="Вербовка"><span>➕</span><i>Вербовка</i></button>
-      <button class="icn" data-action="openForge" title="Кузница"><span>⚒</span><i>Кузница</i></button>
-      <button class="icn" data-action="openHero" title="Персонаж"><span>👤</span><i>Персонаж</i></button>
-      <button class="icn" data-action="openInventory" title="Сумка"><span>🎒</span><i>Сумка</i></button>
-      <button class="icn" data-action="openMenu" title="Меню"><span>☰</span><i>Меню</i></button>
+      <button data-action="openSquad" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-2a8 6 0 0 1 16 0v2M17 5a4 4 0 0 1 0 7m2 2q4 2 3 7"/></svg>Отряд</button>
+      <button data-action="openInventory" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l2 13H3z M9 9V6a3 3 0 1 1 6 0v3M8 14h8"/></svg>Сумка</button>
+      <button data-action="openForge" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20l-5 5h-3v4l4 4H6l4-4v-4H6z"/></svg>Кузница</button>
+    </div>
+    <div class="map-actions">
+      <button data-action="openCampaign" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 4c5-5 8 4 15 0v10c-7 4-10-5-15 0"/></svg>Кампания</button>
+      <button data-action="openHunt" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 .01 0M12 1v6m0 10v6M1 12h6m10 0h6M12 11v2"/></svg>Охота</button>
     </div>
   </div>
-  <button class="btn gold" data-action="openHunt">Охота · Крепость Пепла</button>
-  <p class="muted" style="margin-top:6px">WASD / стрелки / палец — движение. E или тап по NPC — разговор.</p>
 </div>
 
 <div id="screen-hunt" class="screen">
@@ -87,7 +92,10 @@
 <div id="screen-menu" class="screen">
   <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Меню</b><span></span></div>
   <h1 style="font-size:21px">ТЕНЕВОЙ ЛЕГИОН</h1>
-  <p class="muted" style="text-align:center;margin-bottom:10px">Прототип v0.2. Прогресс сохраняется в браузере.</p>
+  <p class="muted">Удерживай карту и веди палец в сторону движения. Нажми на щит слева вверху, чтобы открыть персонажа.</p>
+    <button class="btn" data-action="openHero">Персонаж</button>
+    <button class="btn" data-action="openRecruit">Вербовка</button>
+    <button class="btn" data-action="openArena">Арена</button>
   <button class="btn" data-action="openWorld">На карту</button>
   <button class="btn small" data-action="hardReset">Сбросить прогресс</button>
 </div>

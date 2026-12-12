@@ -1,4 +1,5 @@
 export function show(id: string): void {
+  if (id !== 'screen-world') document.dispatchEvent(new Event('world-stop'));
   document.querySelectorAll('.screen').forEach((e) => e.classList.remove('active'));
   document.getElementById(id)?.classList.add('active');
 }
