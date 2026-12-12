@@ -97,11 +97,35 @@ it.each([0,55])('удар корней фиксирует направление
 });
 
 it('каждая четвёртая победа гарантирует амулет даже после загрузки',()=>{
-  let f=open();
   for(let i=1;i<=8;i++){
+    const f=open();
     defeat(f,13);
-    f=reload();
+    const next=reload();
+    expect(next.canVisit(7)).toBe(false);
     expect(f.state.inventory?.root_crown??0).toBe(Math.floor(i/4));
   }
   expect(equipItem('root_crown')).toBe(true);
+});
+
+it('без победы можно отойти, после победы зал закрывается на выходе',()=>{
+  const f=open();
+  f.hero={x:-480,y:pass-1};
+  f.step(.05,0,1,false);
+  expect(f.canVisit(7)).toBe(true);
+  defeat(f,13);
+  for(let i=0;i<1300;i++) f.step(.05,0,0,false);
+  expect(f.mobs.some(m=>m.kind===13 && m.hp>0)).toBe(false);
+  expect(unlocked(f.state)).toBe(true);
+  f.hero={x:-480,y:pass-1};
+  f.step(.05,0,1,false);
+  expect(unlocked(f.state)).toBe(false);
+  expect(f.state.expedition?.seals).toEqual([]);
+  expect(f.state.expedition?.victories).toBe(1);
+  f.step(.05,0,-1,false);
+  expect(f.hero.y).toBe(pass);
+  for(const h of hunts){
+    for(let i=0;i<4;i++) defeat(f,h.prey);
+    defeat(f,h.elite);
+  }
+  expect(f.mobs.filter(m=>m.kind===13 && m.hp>0)).toHaveLength(1);
 });

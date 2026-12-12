@@ -6,7 +6,7 @@ import { show, el } from './router';
 import { openWorld } from './worldui';
 import { openHero } from './hero';
 import { renderHud } from './hud';
-import { sellItem, equipItem, unequipItem } from '../app/state';
+import { equipItem, unequipItem } from '../app/state';
 
 export function renderTitle(): void {
   el('class-list').innerHTML = Object.keys(HEROES).map((key) => {
@@ -41,10 +41,6 @@ export function bootFromSave(): boolean {
   const saved = loadState();
   if (saved && saved.cls) { setGame(saved); return true; }
   return false;
-}
-
-export function sellAction(id: string, uid?: number): void {
-  if (sellItem(id, uid)) { persist(getGame()); openInventory(); }
 }
 
 export function equipAction(id: string, uid?: number): void {

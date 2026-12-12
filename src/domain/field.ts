@@ -1,28 +1,28 @@
-import { hunts, ready, trace, unlocked } from './seals';
+import { hunts, ready, trace, unlocked, closeHall } from './seals';
 import { recordKill } from './bounties';
 import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
 import { bonuses, activeWeapon, forge, keys, stones, supplies } from './forge';
 import { findItem } from '../data/items';
 
-import { inTown, move, places, areas, pass, caveWall, type Point } from './atlas';
+import { inCave, inTown, move, places, areas, pass, caveWall, type Point } from './atlas';
 export { area, areas, width, height, north, type Point } from './atlas';
 export const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.y-b.y);
 const clamp = (x: number, limit: number) => Math.max(0, Math.min(limit,x));
 const species = [
-  {name:'Грабитель', hp:360, atk:56, xp:16, item:'rust_blade', chance:.14},
-  {name:'Разведчик', hp:460, atk:68, xp:21, item:'wooden_charm', chance:.12},
-  {name:'Литейщик', hp:810, atk:98, xp:36, item:'bone_dagger', chance:.12},
-  {name:'Часовой', hp:1140, atk:117, xp:49, item:'shadow_plate', chance:.09},
-  {name:'Пикинёр', hp:1420, atk:146, xp:65, item:'moon_lance', chance:.08},
-  {name:'Страж Пепла', hp:4800, atk:225, xp:175, item:'ash_blade', chance:.05},
-  {name:'Инейник', hp:1820, atk:164, xp:85, item:'wolf_fang', chance:.10},
-  {name:'Ледяной часовой', hp:2320, atk:196, xp:112, item:'twilight_aegis', chance:.04},
-  {name:'Владыка инея', hp:7600, atk:265, xp:320, item:'frost_heart', chance:.08},
-  {name:'Ловчий', hp:510, atk:71, xp:24, item:'worn_mail', chance:.13},
-  {name:'Рудокоп', hp:1230, atk:134, xp:56, item:'moon_lance', chance:.08},
-  {name:hunts[0].name,hp:1950,atk:123,xp:104,item:'wolf_fang',chance:.25},
-  {name:hunts[1].name,hp:2800,atk:162,xp:146,item:'shadow_plate',chance:.25},
-  {name:'Хранитель корней',hp:6300,atk:218,xp:290,item:'root_crown',chance:.16},
+  {name:'Грабитель', hp:360, atk:56, xp:16, item:'rust_blade', chance:0.07},
+  {name:'Разведчик', hp:460, atk:68, xp:21, item:'wooden_charm', chance:0.06},
+  {name:'Литейщик', hp:810, atk:98, xp:36, item:'bone_dagger', chance:0.06},
+  {name:'Часовой', hp:1140, atk:117, xp:49, item:'shadow_plate', chance:0.045},
+  {name:'Пикинёр', hp:1420, atk:146, xp:65, item:'moon_lance', chance:0.04},
+  {name:'Страж Пепла', hp:4800, atk:225, xp:175, item:'ash_blade', chance:0.025},
+  {name:'Инейник', hp:1820, atk:164, xp:85, item:'wolf_fang', chance:0.05},
+  {name:'Ледяной часовой', hp:2320, atk:196, xp:112, item:'twilight_aegis', chance:0.02},
+  {name:'Владыка инея', hp:7600, atk:265, xp:320, item:'frost_heart', chance:0.04},
+  {name:'Ловчий', hp:510, atk:71, xp:24, item:'worn_mail', chance:0.065},
+  {name:'Рудокоп', hp:1230, atk:134, xp:56, item:'moon_lance', chance:0.04},
+  {name:hunts[0].name,hp:1950,atk:123,xp:104,item:'wolf_fang',chance:0.125},
+  {name:hunts[1].name,hp:2800,atk:162,xp:146,item:'shadow_plate',chance:0.125},
+  {name:'Хранитель корней',hp:6300,atk:218,xp:290,item:'root_crown',chance:0.08},
 ];
 
 function spawn(x:number,y:number,kind:number) {
@@ -83,7 +83,21 @@ export class Field {
   effects: Effect[] = [];
   message = 'Нажми на жителя или открой карту сверху';
   notice = 7;
-  constructor(private save:()=>void, private random = Math.random) { this.syncHunts(); }
+  lootTime=0;
+  loot='';
+  private totals=new Map<string,number>();
+  private recordLoot(key:string,amount=1){
+    this.totals.set(key,(this.totals.get(key)??0)+amount);
+  }
+
+  private finishHall(){
+    if(!closeHall(this.state)) return;
+    this.mobs=this.mobs.filter(m=>m.kind!==13 && !m.elite);
+    if(this.destination!==undefined && this.destination>=7) this.destination=undefined;
+    this.tell('Зал закрыт · собери печати заново');
+    this.save();
+  }
+  constructor(private save:()=>void, private random = Math.random) { this.finishHall(); this.syncHunts(); }
 
   private syncHunts(){
     for(const h of hunts){
@@ -125,7 +139,7 @@ export class Field {
   }
 
   private reward(m:Mob) {
-    m.respawn = m.elite ? Infinity : m.boss ? 60 : 16;
+    m.respawn = m.elite || m.kind===13 ? Infinity : m.boss ? 60 : 16;
     this.target = null;
     const f = forge(this.state);
     const gold = Math.round(m.def.xp*.75);
@@ -135,40 +149,46 @@ export class Field {
     const count=m.boss?5:1;
     stock.runes+=count;
     stock.kills++;
-    const loot = ['+'+m.def.xp+' опыта','+'+gold+' зол.','Руны +'+count];
+    this.recordLoot('Опыт',m.def.xp);
+    this.recordLoot('Золото',gold);
+    this.recordLoot('Руны',count);
     if(stock.kills%5===0 || m.boss) {
       const key=keys[Math.floor(this.random()*keys.length)];
       f.gems[key]++;
-      loot.push(stones[key][0]);
+      this.recordLoot(stones[key][0]);
     }
 
     if(m.elite){
       f.shards+=5;
-      loot.push('+5 осколков');
+      this.recordLoot('Осколки',5);
       if(this.destination!==undefined && hunts[this.destination-8]?.elite===m.kind) this.destination=undefined;
     }
-    if (m.kind===9) { f.shards++; loot.push('+1 осколок'); }
-    else if (m.kind>=4) { f.marks++; loot.push('+1 знак'); }
+    if (m.kind===9) { f.shards++; this.recordLoot('Осколки'); }
+    else if (m.kind>=4) { f.marks++; this.recordLoot('Знаки'); }
     const update=trace(this.state,m.kind,this.random);
     if(update){
       this.syncHunts();
-      loot.unshift(update);
+      this.tell(update);
     }
     let guaranteed=false;
     if(m.kind===13){
       const journal=this.state.expedition!;
       journal.victories++;
+      journal.cleared=true;
+      this.destination=5;
+      this.tell('Зал пройден · выход на юге ↓');
       guaranteed=journal.victories%4===0;
     }
     if (guaranteed || this.random()<m.def.chance) {
       addItem(m.def.item,1,this.random);
-      loot.unshift(findItem(m.def.item)!.name);
+      this.recordLoot(findItem(m.def.item)!.name);
     }
     this.refresh();
-    if (up) { this.hp=this.stats.hp; loot.unshift('Ур. '+this.state.level); }
+    if (up) { this.hp=this.stats.hp; this.recordLoot('Уровень'); }
     const completed=recordKill(this.state,m.kind);
-    if(completed) loot.push('Готово · '+completed);
-    this.tell(loot.join(' · '));
+    if(completed) this.tell('Готово · '+completed);
+    this.lootTime=7;
+    this.loot=Array.from(this.totals,([label,n])=>label+' +'+n).reverse().join('\n');
     this.save();
   }
 
@@ -255,6 +275,10 @@ export class Field {
   step(dt:number,x:number,y:number,held:boolean) {
     if (!this.hp) return;
     this.notice-=dt;
+    if(this.lootTime>0 && (this.lootTime-=dt)<=0){
+      this.totals.clear();
+      this.loot='';
+    }
     this.attack=Math.max(0,this.attack-dt);
     this.skill=Math.max(0,this.skill-dt);
     this.dash=Math.max(0,this.dash-dt);
@@ -264,6 +288,7 @@ export class Field {
     const h=this.hero;
     const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
     move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta,unlocked(this.state));
+    if(!inCave(h) && this.state.expedition?.cleared) this.finishHall();
     if(h.x<=caveWall && h.y===pass && y<0 && !unlocked(this.state) && this.notice<=0)
       this.tell('Нужны две печати · открой карту');
     if(this.destination!==undefined && distance(h,places[this.destination])<68) {
@@ -338,5 +363,6 @@ export class Field {
     this.target=null;
     this.rage=this.evade=this.shield=0;
     this.tell('Камнеград · добыча сохранена');
+    this.finishHall();
   }
 }

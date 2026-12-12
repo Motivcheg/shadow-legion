@@ -183,27 +183,28 @@ export function salvageValue(id:string) {
   return {common:2,rare:5,epic:10}[item.rarity];
 }
 
-export function salvage(id:string,uid?:number) {
+export function salvage(id:string,uid?:number,confirmed=false) {
   const value=salvageValue(id);
-  if(!value || (findItem(id)?.slot==='w' && !uid) || !removeFromBag(id,uid)) return false;
+  if(!value || (findItem(id)?.slot==='w' && !uid) || !removeFromBag(id,uid,confirmed)) return false;
   forge(getGame()).shards+=value;
   return true;
 }
 
-export function sellItem(id:string,uid?:number) {
-  if (!removeFromBag(id,uid)) return false;
+export function sellItem(id:string,uid?:number,confirmed=false) {
+  if (!removeFromBag(id,uid,confirmed)) return false;
   getGame().gold+=sellPriceOf(id);
   return true;
 }
 
-function removeFromBag(id: string, uid?: number): boolean {
+function removeFromBag(id:string,uid:number|undefined,confirmed:boolean): boolean {
   const s = getGame();
   const c = s.inventory?.[id] ?? 0;
   if (c <= 0) return false;
   if (findItem(id)?.slot === 'w') {
     const w = takeWeapon(s, id, uid);
-    if (!w || w.level || w.gems.length) return false;
+    if (!w || ((w.level || w.gems.length) && (!confirmed || uid!==w.uid))) return false;
     const f = forge(s);
+    for(const stone of w.gems) f.gems[stone]++;
     f.weapons.splice(f.weapons.indexOf(w), 1);
   }
   s.inventory![id] = c - 1;

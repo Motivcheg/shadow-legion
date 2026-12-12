@@ -1,4 +1,4 @@
-import { addItem, getGame } from '../app/state';
+import { addItem, getGame, sellItem, sellPriceOf } from '../app/state';
 import { findItem } from '../data/items';
 import { forge } from './forge';
 
@@ -36,5 +36,34 @@ export function withdraw(index:number){
   if(weapon) forge(s).weapons.push(weapon);
   const bag=s.inventory??={};
   bag[id]=(bag[id]??0)+1;
+  return true;
+}
+
+export type SaleItem={id:string;uid:number};
+export function quoteSale(items:SaleItem[]){
+  const s=getGame(), f=forge(s);
+  const seen=new Set<number>(), counts:Record<string,number>={};
+  let gold=0, improved=0, gems=0;
+  if(!items.length) return;
+  for(const {id,uid} of items){
+    const d=findItem(id);
+    counts[id]=(counts[id]??0)+1;
+    if(!d || counts[id]>(s.inventory?.[id]??0)) return;
+    if(d.slot==='w'){
+      const w=f.weapons.find(w=>w.id===id && w.uid===uid);
+      if(!w || uid===f.active || seen.has(uid)) return;
+      seen.add(uid);
+      if(w.level) improved++;
+      gems+=w.gems.length;
+    } else if(uid!==0) return;
+    gold+=sellPriceOf(id);
+  }
+  return {gold,improved,gems};
+}
+
+export function sellBatch(items:SaleItem[],confirmed=false){
+  const quote=quoteSale(items);
+  if(!quote || !confirmed) return false;
+  for(const item of items) sellItem(item.id,item.uid,true);
   return true;
 }

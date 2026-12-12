@@ -220,3 +220,26 @@ body:has(.drawer.active){overflow:hidden}
 .atlas text{font:bold 110px system-ui;paint-order:stroke;stroke:#13141d;stroke-width:35px}
 .path-choice{text-align:left;color:#ffdf9a}
 .path-choice small{display:block;margin-top:5px;color:#c0d0e0}
+#loot-feed{position:absolute;pointer-events:none;right:var(--edge-r);top:calc(var(--edge-t) + 132px);padding:7px 10px;background:#111322de;border:1px solid #6b6041;border-radius:10px;white-space:pre-line;font:600 12px/1.45 system-ui;color:#ffe1a3;max-width:44%}
+#loot-feed:empty,#transfer[hidden]{display:none}
+@media (max-height:520px){#loot-feed{top:calc(var(--edge-t) + 75px);right:calc(var(--edge-r) + 75px);font-size:11px;line-height:1.2}}
+.forge-select summary{padding:14px 0;color:#ffdc94;cursor:pointer}
+.sale-head{position:sticky;top:54px;background:#100e1b;z-index:1;padding:4px 0}
+#sell-all{margin:0;width:auto;padding:10px}
+#trade-note{font-size:13px;color:#eedbbb;line-height:1.3;margin:6px 0}
+.storage{display:grid;gap:6px}
+.storage-zone{border:1px solid #594d68;border-radius:12px;padding:4px 8px;background:#20192c}
+.storage-zone .row{min-height:26px;font-size:13px;color:#ffdb97}
+.storage-zone .bag-grid{grid-template-columns:repeat(6,minmax(0,1fr));margin:4px 0;max-width:min(100%,36dvh);margin-inline:auto}
+.storage-zone .bag-slot{touch-action:none}
+.storage-zone.receiving{background:#193838;border-color:#76edc2}
+.page{color:#ffdc94;border:1px solid #715e4b;background:#282135;border-radius:7px;width:38px;height:30px}
+.page:disabled{opacity:.35}
+.bag-slot[aria-pressed=true]{box-shadow:inset 0 0 0 2px #8dfad7;background:#224641}
+.bag-slot[aria-pressed=true]::after{content:'✓';position:absolute;left:1px;top:1px;background:#79efd2;color:#102624;border-radius:50%;font-weight:900;width:17px}
+.bag-slot.carried{position:fixed;pointer-events:none;transform:translate(-50%,-85%);width:52px;height:52px;background:#292336;color:var(--grade);border:2px solid currentColor;border-radius:10px;z-index:30}
+@media(max-height:520px) and (orientation:landscape){
+ .storage{grid-template-columns:1fr 1fr}
+ .storage-zone{padding:3px}
+ .storage-zone .bag-grid{grid-template-columns:repeat(4,minmax(0,1fr));max-width:100%}
+}

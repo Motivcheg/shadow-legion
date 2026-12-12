@@ -9,6 +9,7 @@ export type SealProgress={
   traces:Record<number,number>;
   seals:number[];
   victories:number;
+  cleared?:boolean;
 };
 export function unlocked(s:GameState){
   return hunts.every(h=>s.expedition?.seals.includes(h.elite));
@@ -35,4 +36,13 @@ export function trace(s:GameState,kind:number,random:()=>number){
   }
   journal.traces[key]=n;
   return 'Следы · '+n+'/4';
+}
+
+export function closeHall(s:GameState){
+  const j=s.expedition;
+  if(!j?.cleared) return false;
+  j.cleared=false;
+  j.seals=[];
+  j.traces={};
+  return true;
 }

@@ -24,8 +24,7 @@ export function town(id:string,arg=''){
     world.tell(world.destination===undefined?'Маршрут снят':'◆ '+areas[index]);
     return openWorld();
   }
-  const [item,uid]=arg.split(':');
-  visit(world,id,item,Number(uid));
+  visit(world,id,arg);
 }
 
 export function track(id?:string) {
@@ -157,6 +156,7 @@ function mount(field:Field) {
     const zone=area(field.hero.y,field.hero.x);
     text(el('hud-area'),areas[zone]);
     text(el('vitals'),'ОЗ '+Math.ceil(field.hp)+' / '+field.stats.hp+'   ·   Ярость '+field.rage);
+    text(el('loot-feed'),field.loot);
     text(el('notice'),field.notice>0?field.message:field.target?field.target.def.name+' · '+field.target.hp+' ОЗ':field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'← Роща · ↑ Тракт · Копи →':'');
     skill.disabled=field.skill>0;
     ultimate.disabled=field.rage<100;

@@ -2,11 +2,11 @@ import { openBounties, collectReward } from './ui/bounties';
 import { App } from '@capacitor/app';
 import { prepareSave } from './services/save';
 import { watchApp } from './services/lifecycle';
-import { dismantle, forgeAction, openForge, openInventory, inspect } from './ui/hunt';
+import { dismantle, openInventory, inspect } from './ui/hunt';
 import './styles.css';
 import { show, el } from './ui/router';
 import { renderTitle, bootFromSave, pickClass, hardReset, openMenu,
-  sellAction, equipAction, unequipAction } from './ui/menus';
+  equipAction, unequipAction } from './ui/menus';
 import { openHero } from './ui/hero';
 import { openWorld, track, town } from './ui/worldui';
 
@@ -18,16 +18,15 @@ const actions: Record<string, (args: Args) => void> = {
   openBounties: () => openBounties(),
   track: (a) => track(a.arg1),
   collect: (a) => collectReward(a.arg1 ?? ''),
-  craft: (a) => forgeAction(a.arg1 ?? '', false),
-  socket: (a) => forgeAction(a.arg1 ?? '', true),
-  openForge: (a) => openForge(a.arg1 ? Number(a.arg1) : undefined),
+  craft: (a) => town('craft',a.arg1),
+  socket: (a) => town('socket',a.arg1),
+  openForge: (a) => town('forge',a.arg1),
   inspect: (a) => inspect(a.arg1 ?? '',Number(a.arg2)),
   closeItem: () => el<HTMLDialogElement>('item-sheet').close(),
-  enhance: () => forgeAction('enhance',false),
+  enhance: () => town('enhance'),
   openMenu: () => openMenu(),
   openInventory: () => openInventory(),
   salvage: (a) => { if(a.arg1) dismantle(a.arg1,a.arg2?Number(a.arg2):undefined); },
-  sellItem: (a) => { if (a.arg1) sellAction(a.arg1, a.arg2 ? Number(a.arg2) : undefined); },
   equipItem: (a) => { if (a.arg1) equipAction(a.arg1, a.arg2 ? Number(a.arg2) : undefined); },
   unequip: (a) => { if (a.arg1) unequipAction(a.arg1); },
   openHero: () => openHero(),

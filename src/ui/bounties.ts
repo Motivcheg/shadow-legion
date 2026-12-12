@@ -27,7 +27,7 @@ export function openBounties(message='') {
         <div class="statline">Руны +${t.runes} · Золото +${t.gold}</div>
         ${done?'<p class="muted">Получено</p>':count>=t.goal?`<button class="btn gold" data-action="collect" data-arg1="${t.id}">Забрать награду</button>`:''}</div>`;
     }).join('')+`<div class="card"><b>Ледяной перевал</b><p>Иди на север за ворота крепости. Когда Владыка инея призывает кольцо, зелёная область у его ног безопасна. От сплошного красного круга уходи рывком.</p>
-      <p class="statline">Только с Владыки · Сердце инея · шанс 8% за победу.</p></div>`;
+      <p class="statline">Только с Владыки · Сердце инея · шанс 4% за победу.</p></div>`;
   show('screen-jobs');
 }
 

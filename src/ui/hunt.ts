@@ -19,7 +19,7 @@ const shapes:Record<string,string>={
   shadow_plate:'M4 6 18 12 20 20 22 12 36 6 32 20 28 32 20 36 12 32 8 20Z M10 22 20 28 30 22',
   twilight_aegis:'M4 9 20 4 36 9 Q35 30 20 36 Q5 29 4 9Z M20 9 27 19 20 30 13 19Z',
 };
-function icon(id:string) {
+export function icon(id:string) {
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${shapes[id] ?? shapes.rust_blade}"/></svg>`;
 }
 
@@ -43,13 +43,13 @@ export function openInventory() {
   });
   const count=Math.max(36,Math.ceil(slots.length/6)*6);
   el('inventory-body').innerHTML=`<div class="row"><b>${s.gold} золота · Рун ${stock.runes}</b>
-    <button class="btn small gold" data-action="openForge">Заточка</button></div>
+    <small>Торговля и заточка в городе</small></div>
     <p class="statline">${slots.length?'Нажми или удерживай предмет, чтобы открыть его свойства.':'Сумка пуста. Ищи добычу за городом.'}</p>
     <div class="bag-grid">${slots.join('')}${'<i></i>'.repeat(count-slots.length)}</div>
     <div class="card"><b>Талисманы</b><p>${keys.map(k=>stones[k][0]+' ×'+f.gems[k]).join(' · ')}</p>
     <p class="statline">Знаки кузнеца · ${f.marks} · Осколки · ${f.shards}</p></div>`;
   show('screen-inventory');
-  for(const slot of document.querySelectorAll<HTMLButtonElement>('.bag-slot')) {
+  for(const slot of document.querySelectorAll<HTMLButtonElement>('#inventory-body .bag-slot')) {
     let timer:number|undefined;
     const cancel=()=>window.clearTimeout(timer);
     slot.onpointerdown=e=>{
@@ -105,20 +105,20 @@ export function inspect(id:string,uid:number) {
     ${w && perkText(w)?'<p class="perk">'+perkText(w)+'</p>':''}
     ${comparison(id,uid)}
     ${w?`<p>Атака от заточки +${w.level*6}% · Гнёзда ${w.gems.length}/${sockets(w)}</p>
-      <p>${w.gems.map(k=>stones[k][0]).join(' · ')}</p>
-      <button class="btn" data-action="openForge" data-arg1="${uid}">Заточка и талисманы</button>`:''}
+      <p>${w.gems.map(k=>stones[k][0]).join(' · ')}</p>`:''}
     <button class="btn gold" data-action="equipItem" ${args}>Надеть</button>
-    ${w && (w.level || w.gems.length)?'<p>Улучшенная вещь защищена от продажи и разбора.</p>':
-      `<button class="btn" data-action="sellItem" ${args}>Продать за ${d.sell} золота</button>`}
-    ${salvageValue(id) && !(w && (w.level || w.gems.length))?`<button class="btn" data-action="salvage" ${args}>Разобрать · Осколки +${salvageValue(id)}</button>`:''}`;
+    <p class="statline">У купца · ${d.sell} золота</p>
+    ${salvageValue(id)?`<button class="btn" data-action="salvage" ${args}>Разобрать · Осколки +${salvageValue(id)}</button>`:''}`;
   if (!box.open) box.showModal();
   box.scrollTop=0;
 }
 
 export function dismantle(id:string,uid?:number) {
   const item=findItem(id);
-  if(!item || !confirm('Разобрать «'+item.name+'»? Получишь осколки ×'+salvageValue(id)+'. Восстановить вещь нельзя.')) return;
-  if(salvage(id,uid)) {
+  const w=forge(getGame()).weapons.find(w=>w.uid===uid && w.id===id);
+  const warning=(w?.level?' Заточка +'+w.level+' исчезнет.':'')+(w?.gems.length?' Талисманы вернутся в сумку.':'');
+  if(!item || !confirm('Разобрать «'+item.name+'»? Получишь осколки ×'+salvageValue(id)+'.'+warning+' Восстановить вещь нельзя.')) return;
+  if(salvage(id,uid,true)) {
     persist(getGame());
     openInventory();
   }
@@ -136,7 +136,12 @@ export function openForge(uid=forge(getGame()).active,notice='') {
   el('forge-body').innerHTML=`<div class="row">
     <button class="btn small" data-action="openForge">Моё оружие</button>
     <button class="btn small" data-action="openForge" data-arg1="0">Броня</button>
-    <button class="btn small" data-action="openInventory">Сумка</button></div>
+    </div>
+    <details class="forge-select"><summary>Выбрать оружие из сумки</summary>
+      ${f.weapons.filter(item=>item.uid!==f.active && item.id!=='starter').map(item=>
+        `<button class="btn" data-action="openForge" data-arg1="${item.uid}">${findItem(item.id)!.name} +${item.level} · ${perkText(item)} ${item.gems.map(k=>stones[k][0]).join(' · ')}</button>`
+      ).join('') || '<p>В сумке нет оружия</p>'}
+    </details>
     <div class="card sel"><b>${title} +${level}</b> ${w && uid!==f.active?'· из сумки':''}
     <p>${w?'Атака':'Здоровье'} +${level*6}%${w?'':' · Защита +'+2*level}</p>
     ${w && perkText(w)?'<p class="perk">'+perkText(w)+'</p>':''}
