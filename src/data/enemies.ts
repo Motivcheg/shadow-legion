@@ -1,12 +1,32 @@
 import { MERCS } from './mercenaries';
 import type { MercDef } from './mercenaries';
+import type { StatusDef } from './types';
 
 export interface EnemySpec {
   name: string;
   hp: number; atk: number; def: number; spd: number;
-  skill: { name: string; kind: string; mult: number; hits?: number };
+  skill: { name: string; kind: string; mult: number; hits?: number; status?: StatusDef };
   color: string;
   isBoss: boolean;
+}
+
+export interface BossSkillDef {
+  name: string;
+  kind: 'single' | 'multi' | 'aoe';
+  mult: number;
+  hits?: number;
+  status: StatusDef;
+}
+
+/** Фирменные навыки боссов по главам: оглушение и кровотечение (M3c). */
+export const BOSS_SKILLS: BossSkillDef[] = [
+  { name: 'Пепельный замах', kind: 'single', mult: 1.7, status: { kind: 'stun', dur: 1 } },
+  { name: 'Жатва теней', kind: 'multi', mult: 0.8, hits: 3, status: { kind: 'bleed', ratio: 0.5, dur: 3 } },
+  { name: 'Пустотный вопль', kind: 'aoe', mult: 1.2, status: { kind: 'stun', dur: 1 } },
+];
+
+export function bossSkill(chapter: number): BossSkillDef {
+  return { ...BOSS_SKILLS[(chapter - 1) % BOSS_SKILLS.length] };
 }
 
 export function enemyDef(name: string, base: MercDef, lvl: number, mul: number): EnemySpec {
@@ -30,10 +50,12 @@ export function campaignTeam(chapter: number, wave: number, waveCount: number): 
   for (let i = 0; i < count; i++) {
     const base = MERCS[(chapter * 2 + i) % MERCS.length];
     const isBoss = wave === waveCount && i === 0;
-    team.push(enemyDef(
+    const e = enemyDef(
       isBoss ? 'BOSS' : 'ENEMY',
       base, lvl, isBoss ? 1.9 : 1.0,
-    ));
+    );
+    if (isBoss) e.skill = bossSkill(chapter);
+    team.push(e);
   }
   return team;
 }
