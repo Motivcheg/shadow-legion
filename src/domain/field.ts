@@ -1,0 +1,233 @@
+import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
+import { activeWeapon, forge } from './forge';
+import { findItem } from '../data/items';
+
+export type Point = { x: number; y: number };
+export const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.y-b.y);
+const clamp = (x: number, limit: number) => Math.max(0, Math.min(limit,x));
+export const width = 900, height = 1520;
+export const areas = ['Лагерь у тракта','Пепельный тракт','Литейная','Ворота крепости'];
+export const area = (y:number) => y > 1350 ? 0 : y > 910 ? 1 : y > 475 ? 2 : 3;
+const species = [
+  {name:'Грабитель', hp:360, atk:56, xp:16, item:'rust_blade', chance:.14},
+  {name:'Разведчик', hp:460, atk:68, xp:21, item:'wooden_charm', chance:.12},
+  {name:'Литейщик', hp:810, atk:98, xp:36, item:'bone_dagger', chance:.12},
+  {name:'Часовой', hp:1140, atk:117, xp:49, item:'shadow_plate', chance:.09},
+  {name:'Пикинёр', hp:1420, atk:146, xp:65, item:'moon_lance', chance:.08},
+  {name:'Страж Пепла', hp:4800, atk:225, xp:175, item:'ash_blade', chance:.05},
+];
+
+function spawn(x:number,y:number,kind:number) {
+  const def = species[kind];
+  return {x,y,kind,home:{x,y},def,hp:def.hp,shield:kind===3?200:0,respawn:0,
+    attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
+}
+export type Mob = ReturnType<typeof spawn>;
+export type Effect = Point & { to: Point; color:string; text:string; life:number; burst:number };
+
+export class Field {
+  hero = {x:450,y:1370};
+  mobs = [
+    spawn(488,1240,0),spawn(315,1160,1),spawn(595,1090,0),spawn(455,992,1),
+    spawn(170,1045,0),spawn(742,1190,1),spawn(360,840,2),spawn(570,775,2),
+    spawn(205,680,3),spawn(460,605,3),spawn(705,560,2),spawn(313,395,4),
+    spawn(621,365,4),spawn(450,165,5),
+  ];
+  state = getGame();
+  stats = statsOf('hero_'+this.state.cls);
+  hp = this.stats.hp;
+  rage = 0;
+  shield = 0;
+  target: Mob | null = null;
+  attack = 0;
+  skill = 0;
+  dash = 0;
+  evade = 0;
+  facing = {x:0,y:-1};
+  dodge = {...this.facing};
+  safe = 0;
+  vow = true;
+  hits = 0;
+  effects: Effect[] = [];
+  message = 'Иди на север ↑  Удерживай «Атака»';
+  notice = 7;
+  constructor(private save:()=>void, private random = Math.random) {}
+
+  refresh() {
+    this.stats = statsOf('hero_'+this.state.cls);
+    this.hp = Math.min(this.hp,this.stats.hp);
+  }
+
+  tell(message:string) {
+    this.message = message;
+    this.notice = 3;
+  }
+
+  private fx(from:Point,to:Point,color:string,text='',burst=0) {
+    this.effects.push({x:from.x,y:from.y,to:{x:to.x,y:to.y},color,text,burst,life:.55});
+  }
+
+  nearest(p:Point,range:number) {
+    let best:Mob|null = null;
+    for (const m of this.mobs) {
+      const d = distance(m,p);
+      if (m.hp>0 && d<=range) { best=m; range=d; }
+    }
+    return best;
+  }
+
+  private reward(m:Mob) {
+    m.respawn = m.kind===5 ? 60 : 16;
+    this.target = null;
+    const f = forge(this.state);
+    const gold = Math.round(m.def.xp*.75);
+    addGold(gold);
+    const up = addXp(m.def.xp).length;
+    const loot = ['+'+m.def.xp+' опыта','+'+gold+' зол.'];
+    if (m.kind>=2) { f.shards++; loot.push('+1 осколок'); }
+    if (m.kind>=4) { f.marks++; loot.push('+1 знак'); }
+    if (this.random()<m.def.chance) {
+      addItem(m.def.item);
+      loot.push(findItem(m.def.item)!.name);
+    }
+    this.refresh();
+    if (up) { this.hp=this.stats.hp; loot.unshift('Ур. '+this.state.level); }
+    this.tell(loot.join(' · '));
+    this.save();
+  }
+
+  act(move:'attack'|'skill'|'ultimate'|'dash') {
+    if (this.hp<=0 || this.evade>0) return;
+    if (move==='dash') {
+      if (this.dash>0) return;
+      this.dodge={...this.facing};
+      this.evade=.2;
+      this.dash=3;
+      return;
+    }
+    if (area(this.hero.y)===0) {
+      this.tell('Для атаки выйди за ворота ↑');
+      return;
+    }
+    const basic=move==='attack', special=move==='skill', ultimate=move==='ultimate';
+    if ((basic && this.attack>0) || (special && this.skill>0) || (ultimate && this.rage<100)) return;
+    const cls=this.state.cls, warrior=cls==='warrior';
+    const range=warrior ? (ultimate?112:76) : 184;
+    const enemy=this.target ?? this.nearest(this.hero,range);
+    if (!enemy || distance(enemy,this.hero)>range || distance(enemy.home,this.hero)>275) {
+      if (this.notice<=0) this.tell('Подойди ближе к цели');
+      return;
+    }
+    this.target=enemy;
+    const gems=activeWeapon(this.state).gems;
+    if (basic) {
+      this.attack=1/this.stats.spd;
+      this.hits++;
+      this.rage=clamp(this.rage+18+(this.hits%4===0 && gems.includes('echo')?10:0),100);
+    }
+    if (special) this.skill=4;
+    if (ultimate) this.rage=0;
+    const center=warrior ? this.hero : enemy;
+    const targets=ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=112) : [enemy];
+    if (ultimate) this.fx(center,center,'#ffca65','',112);
+    if (special && cls==='mage') enemy.root=2;
+    const mult=ultimate ? this.stats.skill.mult*(cls==='mage'?1.2:1) :
+      special ? (warrior?2.2:cls==='mage'?1.6:1.8) : 1;
+    for (const m of targets) {
+      m.aggro=true;
+      const crit=this.random()<(cls==='ranger'?.2:.1);
+      let damage=Math.round(this.stats.atk*mult*(crit?1.6:1));
+      const bonus=basic && gems.includes('split')?1.25:1;
+      const absorbed=Math.min(m.shield,Math.round(damage*bonus));
+      m.shield-=absorbed;
+      damage-=Math.round(absorbed/bonus);
+      m.hp=Math.max(0,m.hp-damage);
+      m.flash=.14;
+      this.fx(this.hero,m,crit?'#ffd060':special?'#87e6ff':'#fff4ce',String(damage+absorbed)+(crit?'!':''));
+      if (!m.hp) this.reward(m);
+    }
+  }
+
+  private hit(m:Mob) {
+    const boss=m.kind===5;
+    if (this.evade>0 || distance(m.aim,this.hero)>(boss?86:46)) return;
+    const raw=Math.round(m.def.atk*(boss?1.6:1)*100/(100+this.stats.def)*(this.state.cls==='warrior'?.9:1));
+    const blocked=Math.min(this.shield,raw);
+    this.shield-=blocked;
+    this.hp=Math.max(0,this.hp-raw+blocked);
+    this.rage=clamp(this.rage+6,100);
+    this.fx(m,this.hero,'#ff8065','−'+(raw-blocked));
+    if (this.vow && this.hp<=this.stats.hp*.35 && activeWeapon(this.state).gems.includes('vow')) {
+      this.shield=Math.round(this.stats.hp*.12);
+      this.vow=false;
+    }
+  }
+
+  step(dt:number,x:number,y:number,held:boolean) {
+    if (!this.hp) return;
+    this.notice-=dt;
+    this.attack=Math.max(0,this.attack-dt);
+    this.skill=Math.max(0,this.skill-dt);
+    this.dash=Math.max(0,this.dash-dt);
+    this.effects=this.effects.filter(e=>(e.life-=dt)>0);
+    const len=Math.hypot(x,y);
+    if (len) this.facing={x:x/len,y:y/len};
+    const h=this.hero;
+    const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
+    h.x=clamp(h.x+(this.evade>0?this.dodge.x:x)*delta,width);
+    h.y=clamp(h.y+(this.evade>0?this.dodge.y:y)*delta,height);
+    this.evade=Math.max(0,this.evade-dt);
+    if (this.target && distance(h,this.target)>285) this.target=null;
+    if (held) this.act('attack');
+    let fighting=false;
+    for (const m of this.mobs) {
+      if (m.hp<=0) {
+        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind));
+        continue;
+      }
+      m.flash-=dt;
+      m.root-=dt;
+      m.attack-=dt;
+      const d=distance(m,h);
+      if (d<115) m.aggro=true;
+      if (!m.aggro) continue;
+      if (distance(h,m.home)>275 || h.y>1350) {
+        Object.assign(m,spawn(m.home.x,m.home.y,m.kind));
+        if (this.target===m) this.target=null;
+        continue;
+      }
+      fighting=true;
+      if (m.warning>0) {
+        m.warning-=dt;
+        if (m.warning<=0) {
+          this.hit(m);
+          m.attack=m.kind===5?1.45:.95;
+          if (!this.hp) return;
+        }
+      } else if (d>39 && m.root<=0) {
+        const speed=Math.min(d-39,dt*(m.kind===5?88:69));
+        m.x+=(h.x-m.x)*speed/d;
+        m.y+=(h.y-m.y)*speed/d;
+      } else if (d<=43 && m.attack<=0) {
+        m.aim={...h};
+        m.warning=m.kind===5?1.2:.62;
+      }
+    }
+    this.safe=fighting?0:this.safe+dt;
+    if (this.safe>3) {
+      this.hp=Math.min(this.stats.hp,this.hp+dt*this.stats.hp*.09);
+      this.vow=true;
+      this.shield=0;
+    }
+  }
+
+  revive() {
+    this.hero={x:450,y:1370};
+    this.hp=this.stats.hp;
+    this.effects=[];
+    this.facing={x:0,y:-1};
+    this.target=null;
+    this.rage=this.evade=this.shield=0;
+    this.tell('Лагерь · добыча сохранена');
+  }
+}

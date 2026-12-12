@@ -54,7 +54,15 @@ export function getGame(): GameState {
 
 export function initNewGame(cls: string): void { state = defaultState(cls); forge(state); }
 export function hasSave(): boolean { return state !== null; }
-export function setGame(s: GameState): void { state = s; forge(s); }
+export function setGame(s: GameState): void {
+  state = s;
+  const f = forge(s);
+  const bag = s.inventory ??= {};
+  for (const id of Object.keys(bag)) if (findItem(id)?.slot === 'w') delete bag[id];
+  for (const w of f.weapons) {
+    if (w.uid !== f.active && w.id !== 'starter') bag[w.id] = (bag[w.id] ?? 0) + 1;
+  }
+ }
 
 export function isHero(id: string): boolean { return id.startsWith('hero_'); }
 export function defOf(id: string) { return isHero(id) ? HEROES[id.slice(5)] : findMerc(id); }
@@ -186,9 +194,11 @@ export function equipItem(id: string, uid?: number): boolean {
     if (!w) return false;
     forge(s).active = w.uid;
   }
-  if (prev) s.inventory![prev] = (s.inventory![prev] ?? 0) + 1;
-  s.inventory![id] = c - 1;
-  if (!s.inventory![id]) delete s.inventory![id];
+  if (prev !== id) {
+    if (prev) s.inventory![prev] = (s.inventory![prev] ?? 0) + 1;
+    s.inventory![id] = c - 1;
+    if (!s.inventory![id]) delete s.inventory![id];
+  }
   s.equipped[d.slot] = id;
   return true;
 }

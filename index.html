@@ -10,10 +10,10 @@
 
 <div id="screen-title" class="screen active">
   <h1>ТЕНЕВОЙ ЛЕГИОН</h1>
-  <p class="subtitle">Собери отряд. Вверь его судьбе. Ты — командир.</p>
+  <p class="subtitle">Путь к Пепельной крепости</p>
   <h2>Выбери класс героя</h2>
   <div id="class-list"></div>
-  <p class="muted" style="margin-top:12px">Альфа 0.5.0 · Прогресс хранится на этом устройстве.</p>
+  <p class="muted" style="margin-top:12px">Альфа 0.6.0 · Прогресс хранится на этом устройстве.</p>
 </div>
 
 <div id="screen-world" class="screen">
@@ -28,30 +28,20 @@
     <button data-action="openMenu" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Меню</button>
   </div>
   <div id="world-wrap">
-    <div id="world-canvas"></div>
+    <canvas id="field"></canvas>
     <div id="world-stick" aria-hidden="true"><i></i></div>
-    <button id="world-prompt" data-action="talkNearby"></button>
-    <div id="world-dialog">
-      <b id="wd-name"></b>
-      <p id="wd-text"></p>
-      <button class="btn small gold" data-action="openCampaign">Кампании</button>
-      <button class="btn small" data-action="npcClose">Дальше</button>
-    </div>
+    <div id="vitals"></div><div id="notice"></div>
     <div id="world-menu">
-      <button data-action="openSquad" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-2a8 6 0 0 1 16 0v2M17 5a4 4 0 0 1 0 7m2 2q4 2 3 7"/></svg>Отряд</button>
       <button data-action="openInventory" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l2 13H3z M9 9V6a3 3 0 1 1 6 0v3M8 14h8"/></svg>Сумка</button>
       <button data-action="openForge" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20l-5 5h-3v4l4 4H6l4-4v-4H6z"/></svg>Кузница</button>
     </div>
-    <div class="map-actions">
-      <button data-action="openCampaign" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 4c5-5 8 4 15 0v10c-7 4-10-5-15 0"/></svg>Кампания</button>
-      <button data-action="openHunt" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 .01 0M12 1v6m0 10v6M1 12h6m10 0h6M12 11v2"/></svg>Охота</button>
+    <div id="combat-pad">
+      <button id="ultimate"></button><button id="skill"></button>
+      <button id="dash">Рывок</button><button id="attack">Атака</button>
     </div>
+    <div id="fallen" hidden><div class="card"><h2>Герой пал</h2><p>Добыча сохранена</p>
+      <button class="btn gold" id="revive">Вернуться в лагерь</button></div></div>
   </div>
-</div>
-
-<div id="screen-hunt" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Охота</b><span></span></div>
-  <div id="hunt-body"></div>
 </div>
 
 <div id="screen-hero" class="screen">
@@ -59,29 +49,9 @@
   <div id="hero-body"></div>
 </div>
 
-<div id="screen-squad" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Отряд</b><span></span></div>
-  <div id="squad-body"></div>
-</div>
-
-<div id="screen-recruit" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Вербовка</b><span></span></div>
-  <div id="recruit-body"></div>
-</div>
-
 <div id="screen-forge" class="screen">
   <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Кузница</b><span></span></div>
   <div id="forge-body"></div>
-</div>
-
-<div id="screen-campaign" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Кампания</b><button class="backbtn" data-action="openJournal">Контракты</button></div>
-  <div id="campaign-body"></div>
-</div>
-
-<div id="screen-arena" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Арена</b><span></span></div>
-  <div id="arena-body"></div>
 </div>
 
 <div id="screen-inventory" class="screen">
@@ -89,55 +59,22 @@
   <div id="inventory-body"></div>
 </div>
 
-<div id="screen-journal" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Контракты легиона</b></div>
-  <div id="journal-body"></div>
-</div>
-
 <div id="screen-menu" class="screen">
-  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Меню</b><span></span></div>
-  <h1 style="font-size:21px">ТЕНЕВОЙ ЛЕГИОН</h1>
-  <p class="muted">Удерживай карту и веди палец в сторону движения. Нажми на щит слева вверху, чтобы открыть персонажа.</p>
-    <button class="btn gold" data-action="openJournal">Контракты легиона</button>
-    <button class="btn" data-action="train">Учения со стражем</button>
-    <button class="btn" data-action="openHero">Персонаж</button>
-    <button class="btn" data-action="openRecruit">Вербовка</button>
-    <button class="btn" data-action="openArena">Арена</button>
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Полевой справочник</b></div>
+  <div class="card"><b>Путь на север ↑</b>
+  <p>Пепельный тракт · грабители и разведчики. В литейной добывай осколки. За ней у ворот крепости пикинёры и Страж Пепла оставляют знаки кузнеца.</p>
+  <p>В лагере безопасно. После трёх секунд вне боя восстанавливается здоровье.</p></div>
+  <div class="card"><b>Управление</b>
+  <p>Веди пальцем по карте для движения. Коснись врага, чтобы выбрать цель. Коснись пустой земли для отмены.</p>
+  <p>Нажми «Атака» один раз или удерживай для серии. Первый навык восстанавливается за 4 секунды. Главный навык требует 100 ярости.</p>
+  <p>Красный круг показывает место удара. Рывок идёт по направлению движения.</p>
+  <p>На ПК — WASD, пробел, Q, E и левый Shift.</p></div>
+  <button class="btn" data-action="openHero">Персонаж</button>
+  <button class="btn" data-action="openInventory">Сумка</button>
+  <button class="btn" data-action="openForge">Кузница</button>
   <button class="btn" data-action="openWorld">На карту</button>
   <button class="btn small" data-action="hardReset">Сбросить прогресс</button>
 </div>
-
-<div id="screen-battle" class="screen">
-  <div class="topnav"><b id="battle-title" style="color:var(--gold)"></b><span id="battle-controls">
-    <button class="btn small" id="btn-speed" data-action="toggleSpeed">x1</button>
-    <button class="btn small" data-action="retreat">Отступить</button>
-  </span></div>
-  <div id="battle-wrap">
-    <canvas id="cv" width="900" height="460"></canvas>
-    <div id="battle-overlay"></div>
-  </div>
-  <div id="command-panel">
-    <div id="threat"></div>
-    <div class="choices"><button id="pause-btn" data-action="pauseFight"></button><button id="mode-btn" data-action="switchMode"></button></div>
-    <div class="row"><span id="orders-left"></span><span id="fight-time"></span></div>
-    <div class="choices">
-      <button id="rally-btn" data-action="issueOrder" data-arg1="rally"></button>
-      <button id="ward-btn" data-action="issueOrder" data-arg1="cover"></button>
-      <button id="break-btn" data-action="issueOrder" data-arg1="interrupt"></button>
-    </div>
-    <div id="series-control"></div>
-    <div id="rage-label"></div><div class="rage-track"><div id="rage-fill"></div></div>
-    <div class="choices"><button id="minor-btn" data-action="queueSkill" data-arg1="minor"></button><button id="ult-btn" data-action="queueSkill" data-arg1="ultimate"></button></div>
-    <div id="mark-label"></div><div class="choices" id="target-list"></div>
-    <details><summary>Как командовать отрядом</summary>
-      <p>Нажми «Пауза», чтобы отдать приказы. «Натиск» даёт +25% урона на 5 секунд. «Прикрыть» снижает урон удара босса на 75%. «Сорвать» отменяет удар. На 4 секунды босс перестаёт атаковать и получает на 35% больше урона.</p>
-      <p>Кнопка режима переключает «Авто», «Копить» и «Вручную». Первые два режима сами прикрывают линию, если есть очки. «Копить» оставляет ярость для главного навыка.</p>
-      <p>Нажми на доступный навык для перехода в ручной режим. Герой применит навык в свой ход. Повторное нажатие отменяет выбор.</p>
-    </details>
-  </div>
-  <div id="log"></div>
-</div>
-
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>
