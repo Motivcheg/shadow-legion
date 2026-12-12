@@ -1,3 +1,4 @@
+import { forge, activeWeapon, createWeapon, type newForge } from '../domain/forge';
 import { emptyGear, unitPower, unitStats, upgradeCost, xpNeed, type Gear } from '../domain/character/stats';
 import { HEROES } from '../data/heroes';
 import { MERCS, RECRUIT_COST, findMerc } from '../data/mercenaries';
@@ -5,6 +6,7 @@ import { findItem } from '../data/items';
 
 export interface GameState {
   v: number;
+  forge?: ReturnType<typeof newForge>;
   cls: string;
   level: number;
   xp: number;
@@ -45,13 +47,17 @@ export function getGame(): GameState {
   return state;
 }
 
-export function initNewGame(cls: string): void { state = defaultState(cls); }
+export function initNewGame(cls: string): void { state = defaultState(cls); forge(state); }
 export function hasSave(): boolean { return state !== null; }
-export function setGame(s: GameState): void { state = s; }
+export function setGame(s: GameState): void { state = s; forge(s); }
 
 export function isHero(id: string): boolean { return id.startsWith('hero_'); }
 export function defOf(id: string) { return isHero(id) ? HEROES[id.slice(5)] : findMerc(id); }
-export function gearOf(id: string): Gear { return state ? (state.gear[id] ?? emptyGear()) : emptyGear(); }
+export function gearOf(id: string): Gear {
+  if (!state) return emptyGear();
+  const g = state.gear[id] ?? emptyGear();
+  return id === 'hero_' + state.cls ? { ...g, w: activeWeapon(state).level } : g;
+}
 
 export type EquipSlot = 'w' | 'a' | 't';
 export function equippedOf(): Partial<Record<EquipSlot, string>> {
@@ -111,12 +117,12 @@ export function recruitPool(): string[] {
 }
 export function upgradeGear(id: string, slot: 'w' | 'a'): boolean {
   const s = getGame();
-  const g = s.gear[id] ?? emptyGear();
+  const g = gearOf(id);
   const cost = upgradeCost(g[slot]);
   if (s.gold < cost) return false;
   s.gold -= cost;
-  g[slot]++;
-  s.gear[id] = g;
+  if (id === 'hero_' + s.cls && slot === 'w') activeWeapon(s).level++;
+  else (s.gear[id] ??= emptyGear())[slot]++;
   return true;
 }
 export function prefOf(id: string): 'front' | 'weakest' {
@@ -130,16 +136,31 @@ export function toggleTarget(id: string): void {
 
 export function addItem(id: string, n = 1): void {
   const s = getGame();
+  if (findItem(id)?.slot === 'w') {
+    const f = forge(s);
+    for (let i = 0; i < n; i++) createWeapon(f, id);
+  }
   s.inventory = s.inventory ?? {};
   s.inventory[id] = (s.inventory[id] ?? 0) + n;
 }
 export function sellPriceOf(id: string): number {
   return findItem(id)?.sell ?? 0;
 }
-export function sellItem(id: string): boolean {
+function takeWeapon(s: GameState, id: string, uid?: number) {
+  const f = forge(s);
+  return f.weapons.find(w => w.id === id && w.uid !== f.active && (uid === undefined || uid === w.uid));
+}
+
+export function sellItem(id: string, uid?: number): boolean {
   const s = getGame();
   const c = s.inventory?.[id] ?? 0;
   if (c <= 0) return false;
+  if (findItem(id)?.slot === 'w') {
+    const w = takeWeapon(s, id, uid);
+    if (!w || w.level || w.gems.length) return false;
+    const f = forge(s);
+    f.weapons.splice(f.weapons.indexOf(w), 1);
+  }
   s.inventory![id] = c - 1;
   if (!s.inventory![id]) delete s.inventory![id];
   s.gold += sellPriceOf(id);
@@ -147,7 +168,7 @@ export function sellItem(id: string): boolean {
 }
 
 /** Надеть предмет из сумки в слот героя. Предмет из занятого слота возвращается в сумку. */
-export function equipItem(id: string): boolean {
+export function equipItem(id: string, uid?: number): boolean {
   const s = getGame();
   const c = s.inventory?.[id] ?? 0;
   if (c <= 0) return false;
@@ -155,7 +176,12 @@ export function equipItem(id: string): boolean {
   if (!d) return false;
   s.equipped = s.equipped ?? {};
   const prev = s.equipped[d.slot];
-  if (prev) addItem(prev, 1);
+  if (d.slot === 'w') {
+    const w = takeWeapon(s, id, uid);
+    if (!w) return false;
+    forge(s).active = w.uid;
+  }
+  if (prev) s.inventory![prev] = (s.inventory![prev] ?? 0) + 1;
   s.inventory![id] = c - 1;
   if (!s.inventory![id]) delete s.inventory![id];
   s.equipped[d.slot] = id;
@@ -166,8 +192,13 @@ export function unequipItem(slot: EquipSlot): boolean {
   const s = getGame();
   const id = s.equipped?.[slot];
   if (!id) return false;
+  if (slot === 'w') {
+    const f = forge(s);
+    f.active = f.weapons.find(w => w.id === 'starter')!.uid;
+  }
   delete s.equipped![slot];
-  addItem(id, 1);
+  const bag = s.inventory ??= {};
+  bag[id] = (bag[id] ?? 0) + 1;
   return true;
 }
 

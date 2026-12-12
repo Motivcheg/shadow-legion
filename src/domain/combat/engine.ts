@@ -1,3 +1,4 @@
+import type { Stone } from '../forge';
 import type { SkillDef, StatusDef, StatusKind } from '../../data/types';
 import type { Stats } from '../character/stats';
 
@@ -29,6 +30,9 @@ export interface CombatUnit {
   stun: number;
   bleed: number;
   bleedDmg: number;
+  stones?: Stone[];
+  basics: number;
+  vowUsed: boolean;
   atkT: number;
   hitFlash: number;
 }
@@ -41,6 +45,7 @@ export type CombatEvent =
   | { type: 'death'; unit: CombatUnit }
   | { type: 'status'; unit: CombatUnit; kind: StatusKind; amount?: number }
   | { type: 'skip'; unit: CombatUnit }
+  | { type: 'stone'; unit: CombatUnit; key: Stone; amount: number }
   | { type: 'end'; winner: Side };
 
 export interface UnitSpec {
@@ -54,6 +59,7 @@ export interface UnitSpec {
   x: number;
   y: number;
   w: number;
+  stones?: Stone[];
   isBoss?: boolean;
 }
 
@@ -95,6 +101,7 @@ export class Battle {
   constructor(allies: UnitSpec[], enemies: UnitSpec[], seed = 1) {
     this.rng = mulberry32(seed);
     this.units = [...allies, ...enemies].map((spec) => ({
+      stones: spec.stones, basics: 0, vowUsed: false,
       id: spec.id,
       name: spec.name,
       side: spec.side,
@@ -165,15 +172,26 @@ export class Battle {
     return u.pref === 'weakest' ? this.weakestOf(foes) : this.frontOf(foes, u.y);
   }
 
-  private applyDamage(u: CombatUnit, dmg: number, crit = false, from?: string): void {
+  private applyDamage(u: CombatUnit, dmg: number, crit = false, from?: string, split?: CombatUnit): void {
     if (u.passive === 'brave') dmg = Math.max(1, Math.round(dmg * 0.9));
     let rest = dmg;
     if (u.shield > 0) {
       const absorbed = Math.min(u.shield, rest);
       u.shield -= absorbed;
       rest -= absorbed;
+      if (split && u.shield > 0) {
+        const extra = Math.min(u.shield, Math.round(dmg / 4));
+        u.shield -= extra;
+        this.events.push({ type: 'stone', unit: split, key: 'split', amount: extra });
+      }
     }
     u.hp -= rest;
+    if (u.hp > 0 && u.hp <= 0.35 * u.maxHp && !u.vowUsed && u.stones?.includes('vow')) {
+      u.vowUsed = true;
+      const amount = Math.round(u.maxHp * 0.12);
+      u.shield += amount;
+      this.events.push({ type: 'stone', unit: u, key: 'vow', amount });
+    }
     u.rage = Math.min(100, u.rage + 6);
     if (u.hp <= 0) {
       u.hp = 0;
@@ -183,10 +201,15 @@ export class Battle {
     this.events.push({ type: 'damage', unit: u, amount: dmg, crit: crit || undefined, from });
   }
 
-  private doAttack(att: CombatUnit, target: CombatUnit, mult: number): void {
+  private doAttack(att: CombatUnit, target: CombatUnit, mult: number, basic = false): void {
     const res = damageEx(toStats(att), toStats(target), mult, this.rng, att.crit);
-    this.applyDamage(target, res.amount, res.crit, att.name);
+    this.applyDamage(target, res.amount, res.crit, att.name, basic && att.stones?.includes('split') ? att : undefined);
     att.rage = Math.min(100, att.rage + 12);
+    if (basic && ++att.basics % 4 === 0 && att.stones?.includes('echo')) {
+      const amount = Math.min(10, 100 - att.rage);
+      att.rage += amount;
+      this.events.push({ type: 'stone', unit: att, key: 'echo', amount });
+    }
     target.hitFlash = 1;
   }
 
@@ -292,7 +315,7 @@ export class Battle {
         this.castSkill(u, foes, friends, u.skill2);
       } else {
         const t = u.skill.kind === 'weakest' ? this.weakestOf(foes) : this.pickTarget(u, foes);
-        if (t) this.doAttack(u, t, 1);
+        if (t) this.doAttack(u, t, 1, true);
       }
     }
     if (!this.side('L').some((u) => u.alive)) this.finish('R');

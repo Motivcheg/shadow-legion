@@ -1,3 +1,5 @@
+import { activeWeapon, stones, type Stone } from '../domain/forge';
+import type { Hunt } from '../domain/hunt';
 import { formation, position } from '../domain/formation';
 import { arenaReward } from '../domain/campaign';
 import { CH_NAMES, WAVES_PER_CH } from '../data/chapters';
@@ -17,11 +19,13 @@ interface BattleConfig {
   enemies: { name: string; hp: number; atk: number; def: number; spd: number; color: string;
     skill: { name: string; kind: string; mult: number; hits?: number; status?: StatusDef }; isBoss: boolean }[];
   reward: { gold: number; xp: number };
+  hunt?: Hunt;
   campaign?: boolean;
   boss?: boolean;
   onComplete(win: boolean): void;
 }
 
+let totals: Partial<Record<Stone, number>> = {};
 let battle: Battle | null = null;
 let cfg: BattleConfig | null = null;
 let speed = 1;
@@ -34,7 +38,7 @@ const ctx = () => cv().getContext('2d') as CanvasRenderingContext2D;
 
 function unitSpecFromStats(id: string, idx: number, passive?: string, pref?: 'front' | 'weakest'): UnitSpec {
   const st = statsOf(id);
-  return { id, name: st.name, side: 'L', stats: st, ...position(idx), w: 24, passive, pref };
+  return { id, stones: id.startsWith('hero_') ? activeWeapon(getGame()).gems : undefined, name: st.name, side: 'L', stats: st, ...position(idx), w: 24, passive, pref };
 }
 
 function enemySpec(idx: number): UnitSpec {
@@ -50,6 +54,7 @@ function enemySpec(idx: number): UnitSpec {
 export function startBattle(config: BattleConfig): void {
   floaties = [];
   effects = [];
+  totals = {};
   cfg = config;
   const s = getGame();
   const cells = formation(s);
@@ -83,7 +88,16 @@ function finishBattle(win: boolean, withdrew = false): void {
   const s = getGame();
   const oldLevel = s.level;
   let dropLine = '';
-  if (win) {
+  if (cfg.hunt) {
+    const loot = cfg.hunt.settle(win);
+    if (loot) {
+      const lines = loot.items.map(id => findItem(id)!.name);
+      if (loot.shards) lines.push('Осколки +' + loot.shards);
+      if (loot.marks) lines.push('Знак кузнеца +1');
+      if (loot.gem) lines.push('Талисман «' + stones[loot.gem][0] + '»');
+      dropLine = lines.length ? '<p class="trophies">' + lines.join(' · ') + '</p>' : '';
+    }
+  } else if (win) {
     spendCampaignRewards(cfg.reward.gold, cfg.reward.xp);
     const dropId = rollLoot(Math.random, !!cfg.boss);
     if (dropId) {
@@ -99,15 +113,19 @@ function finishBattle(win: boolean, withdrew = false): void {
   ov.innerHTML = `<h2 style="color:${win ? 'var(--gold)' : '#ff8080'}">${withdrew ? 'ОТСТУПЛЕНИЕ' : win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ'}</h2>
     ${win ? `<p class="muted">+${cfg.reward.gold} золота · +${cfg.reward.xp} опыта</p>${dropLine}` : '<p class="muted">Наград нет. Попробуй изменить состав отряда или улучшить снаряжение.</p>'}
     ${win ? `<p>${s.level > oldLevel ? 'Новый уровень ' + s.level + '! ' : ''}${progress}</p>` : ''}
+    ${Object.entries(totals).map(([k,v]) => `<small>${stones[k as Stone][0]} · +${v}</small>`).join('')}
+    ${cfg.hunt ? `<button class="btn gold" data-action="startHunt" data-arg1="${cfg.hunt.index}">Ещё охота</button>
+      <button class="btn" data-action="openHunt">Итоги и маршруты</button>` : ''}
     ${next ? `<button class="btn gold" data-action="startCampaign" data-arg1="${s.chapter}" data-arg2="${s.wave}">${CH_NAMES[s.chapter - 1]} · ${s.wave === WAVES_PER_CH ? 'Босс' : 'Волна ' + s.wave} →</button>` : ''}
     <button class="btn" data-action="battleFinish">В город</button>
-    ${win ? '' : '<button class="btn" style="max-width:240px" data-action="retryBattle">Ещё раз</button>'}`;
+    ${win || cfg.hunt ? '' : '<button class="btn" style="max-width:240px" data-action="retryBattle">Ещё раз</button>'}`;
   ov.style.display = 'flex';
 }
 
 export function battleFinish(): void { battle = null; cfg = null; openWorld(); }
 export function retryBattle(): void {
   if (!cfg) { battleFinish(); return; }
+  if (cfg.hunt) return;
   const copy = { ...cfg, enemies: cfg.enemies.map((e) => ({ ...e, skill: { ...e.skill } })), reward: cfg.campaign ? cfg.reward : arenaReward(getGame().streak) };
   battle = null;
   startBattle(copy);
@@ -142,7 +160,10 @@ function loop(): void {
 }
 
 function handleEvent(ev: CombatEvent): void {
-  if (ev.type === 'damage') {
+  if (ev.type === 'stone') {
+    totals[ev.key] = (totals[ev.key] ?? 0) + ev.amount;
+    log('› ' + stones[ev.key][0] + ' +' + ev.amount);
+  } else if (ev.type === 'damage') {
     addFloaty(ev.unit, '-' + ev.amount + (ev.crit ? '!' : ''), ev.crit ? '#e8b64a' : '#ff8080');
     if (ev.from === 'Кровотечение') log('› Кровотечение: ' + ev.unit.name + ' -' + ev.amount);
     else if (ev.crit && ev.from) log('› КРИТ! ' + ev.from + ' → ' + ev.unit.name + ': -' + ev.amount);

@@ -2,10 +2,23 @@ import type { GameState } from '../app/state';
 
 const KEY = 'shadow_legion_save_v2';
 
+let readOnly = false;
+let warned = false;
+
 export function loadState(): GameState | null {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as GameState;
+    if (raw) {
+      const s = JSON.parse(raw) as GameState;
+      if (!s.forge && s.cls) {
+        try { localStorage.setItem(KEY + '_before_forge', raw); }
+        catch {
+          readOnly = true;
+          alert('Нет места для копии. Старое сохранение защищено. Прогресс этой сессии не сохранится.');
+        }
+      }
+      return s;
+    }
   } catch {
     // повреждённое сохранение игнорируем — начинаем заново
   }
@@ -13,10 +26,12 @@ export function loadState(): GameState | null {
 }
 
 export function persist(state: GameState): void {
+  if (readOnly) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
-    // приватный режим: сохранение недоступно, игра продолжается
+    if (!warned) alert('Не удалось сохранить прогресс. Проверь доступ к хранилищу браузера.');
+    warned = true;
   }
 }
 

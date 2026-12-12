@@ -1,3 +1,4 @@
+import { forgePanel, weaponsPanel } from './hunt';
 import { formation, move } from '../domain/formation';
 import { stage, advance, arenaReward } from '../domain/campaign';
 import { getGame, hasSave, initNewGame, setGame, statsOf, powerOf, teamPower,
@@ -111,7 +112,7 @@ export function openRecruit(): void {
 
 export function openForge(): void {
   const s = getGame();
-  let html = '<p class="muted">Оружие: +6% атаки за уровень. Броня: +6% здоровья и +2 защиты за уровень.</p>';
+  let html = forgePanel() + '<p class="muted">Оружие: +6% атаки за уровень. Броня: +6% здоровья и +2 защиты за уровень.</p>';
   const ids = ['hero_' + s.cls, ...s.owned];
   for (const id of ids) {
     const g = gearOf(id), st = statsOf(id);
@@ -273,12 +274,13 @@ export function openInventory(): void {
   const inv = s.inventory ?? {};
   const ids = Object.keys(inv).filter((id) => (inv[id] ?? 0) > 0);
   let html = '<p class="muted">Трофеи с врагов. Надевайте предметы — они усиливают героя — или продавайте за золото.</p>';
+  html += '<div class="row"><button class="btn small" data-action="openHunt">Охота</button><button class="btn small" data-action="openForge">Кузница</button></div>' + weaponsPanel();
   if (ids.length === 0) {
     html += '<div class="card"><span class="muted">Сумка пуста. Побеждайте в кампании и на арене — враги роняют предметы, а боссы дропают всегда.</span></div>';
   }
   for (const id of ids) {
     const d = findItem(id);
-    if (!d) continue;
+    if (!d || d.slot === 'w') continue;
     const n = inv[id];
     html += `<div class="card"><div class="row"><b style="color:${d.color}">${d.name}</b><span class="chip">${RARITY_LABEL[d.rarity]} ×${n}</span></div>
       <div class="statline">${itemStatLine(d)} · Цена продажи: ${d.sell} золота</div>
@@ -289,12 +291,12 @@ export function openInventory(): void {
   show('screen-inventory');
 }
 
-export function sellAction(id: string): void {
-  if (sellItem(id)) { persist(getGame()); openInventory(); }
+export function sellAction(id: string, uid?: number): void {
+  if (sellItem(id, uid)) { persist(getGame()); openInventory(); }
 }
 
-export function equipAction(id: string): void {
-  if (equipItem(id)) { persist(getGame()); renderHud(); openInventory(); }
+export function equipAction(id: string, uid?: number): void {
+  if (equipItem(id, uid)) { persist(getGame()); renderHud(); openInventory(); }
 }
 
 export function unequipAction(slot: string): void {

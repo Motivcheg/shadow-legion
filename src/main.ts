@@ -1,3 +1,4 @@
+import { openHunt, startHunt, forgeAction } from './ui/hunt';
 import './styles.css';
 import { show, el } from './ui/router';
 import { renderTitle, bootFromSave, selectCell, openSquad, openRecruit, openForge, openCampaign, openArena,
@@ -13,13 +14,18 @@ const actions: Record<string, (args: Args) => void> = {
   selectCell: (a) => selectCell(Number(a.arg1)),
   openSquad: () => openSquad(),
   openRecruit: () => openRecruit(),
+  openHunt: () => openHunt(),
+  clearRun: () => openHunt(true),
+  startHunt: (a) => startHunt(Number(a.arg1)),
+  craft: (a) => forgeAction(a.arg1 ?? '', false),
+  socket: (a) => forgeAction(a.arg1 ?? '', true),
   openForge: () => openForge(),
   openCampaign: () => openCampaign(),
   openArena: () => openArena(),
   openMenu: () => openMenu(),
   openInventory: () => openInventory(),
-  sellItem: (a) => { if (a.arg1) sellAction(a.arg1); },
-  equipItem: (a) => { if (a.arg1) equipAction(a.arg1); },
+  sellItem: (a) => { if (a.arg1) sellAction(a.arg1, a.arg2 ? Number(a.arg2) : undefined); },
+  equipItem: (a) => { if (a.arg1) equipAction(a.arg1, a.arg2 ? Number(a.arg2) : undefined); },
   unequip: (a) => { if (a.arg1) unequipAction(a.arg1); },
   openHero: () => openHero(),
   npcClose: () => npcClose(),

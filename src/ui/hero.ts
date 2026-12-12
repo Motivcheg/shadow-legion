@@ -48,7 +48,7 @@ export function openHero(): void {
   const slotRow = (label: string, slot: 'w' | 'a' | 't'): string => {
     const itemId = eq[slot];
     const item = itemId ? findItem(itemId) : undefined;
-    return `<div class="row"><span class="muted">${label}</span><b style="color:${item ? item.color : 'inherit'}">${item ? item.name : 'пусто'}</b>
+    return `<div class="row"><span class="muted">${label}</span><b style="color:${item ? item.color : 'inherit'}">${item ? item.name : slot === 'w' ? 'Стартовое оружие' : 'пусто'}</b>
       ${item ? `<button class="btn small" data-action="unequip" data-arg1="${slot}">Снять</button>` : ''}</div>`;
   };
 

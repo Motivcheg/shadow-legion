@@ -13,7 +13,7 @@
   <p class="subtitle">Собери отряд. Вверь его судьбе. Ты — командир.</p>
   <h2>Выбери класс героя</h2>
   <div id="class-list"></div>
-  <p class="muted" style="margin-top:12px">Прототип v0.2. Прогресс сохраняется в браузере.</p>
+  <p class="muted" style="margin-top:12px">Прототип v0.3. Прогресс сохраняется в браузере.</p>
 </div>
 
 <div id="screen-world" class="screen">
@@ -40,7 +40,13 @@
       <button class="icn" data-action="openMenu" title="Меню"><span>☰</span><i>Меню</i></button>
     </div>
   </div>
+  <button class="btn gold" data-action="openHunt">Охота · Крепость Пепла</button>
   <p class="muted" style="margin-top:6px">WASD / стрелки / палец — движение. E или тап по NPC — разговор.</p>
+</div>
+
+<div id="screen-hunt" class="screen">
+  <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Охота</b><span></span></div>
+  <div id="hunt-body"></div>
 </div>
 
 <div id="screen-hero" class="screen">
