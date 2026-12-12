@@ -83,9 +83,7 @@ export function damage(att: Stats, dfn: Stats, mult: number, rng: Rng): number {
 
 function toStats(u: CombatUnit): Stats {
   return { name: u.name, cls: '', hp: u.maxHp, atk: u.atk, def: u.def, spd: u.spd, color: u.color, skill: u.skill };
-}
-
-export class Battle {
+}export class Battle {
   readonly units: CombatUnit[];
   events: CombatEvent[] = [];
   private rng: Rng;
@@ -297,4 +295,4 @@ export class Battle {
     if (!this.side('L').some((u) => u.alive)) this.finish('R');
     else if (!this.side('R').some((u) => u.alive)) this.finish('L');
   }
-        }
+}
