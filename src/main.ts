@@ -12,6 +12,7 @@ import { openWorld, track, town } from './ui/worldui';
 
 type Args = { arg1?: string; arg2?: string };
 const actions: Record<string, (args: Args) => void> = {
+  talents: () => town('talents'),
   town: (a) => town(a.arg1??'',a.arg2),
   route: (a) => town('route',a.arg1),
   openWorld: () => openWorld(),

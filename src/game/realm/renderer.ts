@@ -1,0 +1,178 @@
+import { Camera,sin,cos } from './camera';
+import { Mesh } from './mesh';
+import { buildLandmarks,type Light,type Site } from './architecture';
+import { wilds } from './wilds';
+import { landscape,left,top,span } from './land';
+
+const vertex=`
+attribute vec3 pos;
+attribute vec3 col;
+uniform vec4 eye;
+uniform float wind;
+uniform vec4 screen;
+uniform float mode;
+varying vec3 tint;
+varying vec2 uv;
+varying float fog;
+varying float cut;
+varying vec3 worldPos;
+void main(){
+  vec3 p=pos-vec3(eye.xy,0.);
+  if(mode<2.5 && pos.z>12. && col.g>col.r*1.16 && col.g>col.b*1.06){
+    p.x+=sin(wind*1.7+pos.x*.016+pos.y*.025)*pos.z*.021;
+  }
+  if(mode==1.)p=vec3(p.x+p.z*.61,p.y-p.z*.36,0.);
+  float depth=eye.z-p.y*${cos}-p.z*${sin};
+  vec2 plane=vec2(p.x,p.y*${sin}-p.z*${cos});
+  vec2 pixels=plane*eye.w*eye.z+screen.zw*depth;
+  gl_Position=vec4((pixels*2./screen.xy-depth)*vec2(1.,-1.),depth*1.03-155.,depth);
+  tint=col;
+  worldPos=pos;
+  uv=(pos.xy-vec2(${left}.,${top}.))/${span}.;
+  fog=smoothstep(185.,1170.,-p.y);
+  cut=mode==2. && p.y>12. ? 1.-smoothstep(47.,95.,length(plane+vec2(0.,24.))) : 0.;
+}`;
+const fragment=`
+precision highp float;
+varying vec3 worldPos;
+varying vec3 tint;
+varying vec2 uv;
+varying float fog;
+varying float cut;
+uniform sampler2D ground;
+uniform float mode;
+uniform vec2 viewport;
+void main(){
+  vec3 c=tint;
+  if(mode==0.)c=texture2D(ground,uv).rgb;
+  vec2 q=gl_FragCoord.xy/viewport-.5;
+  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+  if(cut>.15 && grain<cut*.92)discard;
+  if(mode==2.){
+    vec2 grid=worldPos.xy*.31+worldPos.z*vec2(.21,.56);
+    float pat=fract(52.982*fract(dot(floor(grid),vec2(.06711,.005837))));
+    c*=.93+pat*.13;
+    c*=.68+.32*smoothstep(0.,19.,worldPos.z);
+  }
+  c=mix(c,vec3(.45,.625,.74),fog*.93);
+  c*=1.04-dot(q,q)*.48;
+  c+=vec3(.06,.029,.008)*max(.0,q.y-q.x);
+  c+=(grain-.5)*.021;
+  gl_FragColor=mode==1.?vec4(.055,.078,.15,.4):vec4(c,1.);
+}`;
+
+type Batch={buffer:WebGLBuffer;n:number;x:number;y:number};
+export class Renderer {
+  lights:Light[]=[];
+  private chunks:Batch[]=[];
+  private shadows=false;
+  private floor:Batch;
+  private dynamic:Batch;
+  private program:WebGLProgram;
+  private pos:number;
+  private col:number;
+  private mode:WebGLUniformLocation;
+  private eye:WebGLUniformLocation;
+  private screen:WebGLUniformLocation;
+  private wind:WebGLUniformLocation;
+  private viewport:WebGLUniformLocation;
+  constructor(private gl:WebGLRenderingContext){
+    this.shadows=!!gl.getContextAttributes()?.stencil;
+    const program=this.program=gl.createProgram()!;
+    for(const [kind,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]] as const){
+      const shader=gl.createShader(kind)!;
+      gl.shaderSource(shader,src);gl.compileShader(shader);
+      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader)??'shader');
+      gl.attachShader(program,shader);gl.deleteShader(shader);
+    }
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('link');
+    gl.useProgram(program);
+    this.pos=gl.getAttribLocation(program,'pos');
+    this.col=gl.getAttribLocation(program,'col');
+    this.wind=gl.getUniformLocation(program,'wind')!;
+    this.mode=gl.getUniformLocation(program,'mode')!;
+    this.eye=gl.getUniformLocation(program,'eye')!;
+    this.screen=gl.getUniformLocation(program,'screen')!;
+    this.viewport=gl.getUniformLocation(program,'viewport')!;
+    gl.enableVertexAttribArray(this.pos);gl.enableVertexAttribArray(this.col);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,landscape());
+    gl.generateMipmap(gl.TEXTURE_2D);
+    for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    const floor=new Mesh();
+    floor.face([-6500,-6500,0],[6500,-6500,0],[6500,6500,0],0xffffff,[-6500,6500,0]);
+    this.floor=this.batch(floor);this.dynamic=this.batch(new Mesh());
+    // Pack nearby static models together. Only visible sectors are submitted per frame.
+    for(const populate of [buildLandmarks,wilds]){
+      const tiles=new Map<number,Mesh>();
+      const site:Site=(x,y,a,s)=>{
+        const id=Math.floor(x/240)+100*Math.floor(y/240);
+        let mesh=tiles.get(id);
+        if(!mesh){mesh=new Mesh();tiles.set(id,mesh);}
+        return mesh.place(x,y,a,s);
+      };
+      populate(site,this.lights);
+      for(const mesh of tiles.values())this.chunks.push(this.batch(mesh));
+    }
+  }
+  private batch(mesh:Mesh){
+    const g=this.gl,buffer=g.createBuffer()!;
+    g.bindBuffer(g.ARRAY_BUFFER,buffer);
+    g.bufferData(g.ARRAY_BUFFER,new Float32Array(mesh.data),g.STATIC_DRAW);
+    return {buffer,n:mesh.data.length/6,x:Math.floor(mesh.x/240)*240+120,y:Math.floor(mesh.y/240)*240+120};
+  }
+  draw(cam:Camera,actors:Mesh,w:number,h:number){
+    const g=this.gl;
+    g.viewport(0,0,g.drawingBufferWidth,g.drawingBufferHeight);
+    g.useProgram(this.program);
+    g.uniform1f(this.wind,(performance.now()*.001)%4096);
+    g.uniform2f(this.viewport,g.drawingBufferWidth,g.drawingBufferHeight);
+    g.uniform4f(this.eye,cam.x,cam.y,cam.depth,cam.scale);
+    g.uniform4f(this.screen,w,h,cam.cx,cam.cy);
+    g.clearColor(.38,.5,.61,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT|g.STENCIL_BUFFER_BIT);
+    const chunks=this.chunks.filter(b=>{
+      const dy=b.y-cam.y;
+      if(dy>cam.depth+300 || dy< -2200)return false;
+      const p=cam.project(b.x,b.y);
+      return p.x>-380*p.k && p.x<w+380*p.k && p.y> -340*p.k && p.y<h+465*p.k;
+    });
+    this.dynamic.n=actors.data.length/6;
+    g.bindBuffer(g.ARRAY_BUFFER,this.dynamic.buffer);
+    g.bufferData(g.ARRAY_BUFFER,new Float32Array(actors.data),g.DYNAMIC_DRAW);
+    const pass=(mode:number,list:Batch[])=>{
+      g.uniform1f(this.mode,mode);
+      for(const b of list){
+        g.bindBuffer(g.ARRAY_BUFFER,b.buffer);
+        g.vertexAttribPointer(this.pos,3,g.FLOAT,false,24,0);
+        g.vertexAttribPointer(this.col,3,g.FLOAT,false,24,12);
+        g.drawArrays(g.TRIANGLES,0,b.n);
+      }
+    };
+    g.disable(g.DEPTH_TEST);
+    pass(0,[this.floor]);
+    if(this.shadows){
+      g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);
+      g.enable(g.STENCIL_TEST);
+      g.stencilFunc(g.EQUAL,0,255);g.stencilOp(g.KEEP,g.KEEP,g.INCR);
+      pass(1,[...chunks,this.dynamic]);
+      g.disable(g.STENCIL_TEST);g.disable(g.BLEND);
+    }
+    g.enable(g.DEPTH_TEST);
+    pass(2,chunks);
+    pass(3,[this.dynamic]);
+  }
+}
+
+// Share the uploaded terrain when leaving the class selection screen.
+let preview:{canvas:HTMLCanvasElement;renderer:Renderer}|undefined;
+export function getStage(){
+  if(preview)return preview;
+  const canvas=document.createElement('canvas');
+  const gl=canvas.getContext('webgl',{alpha:false,antialias:true,stencil:true});
+  if(!gl)return;
+  preview={canvas,renderer:new Renderer(gl)};
+  canvas.addEventListener('webglcontextlost',()=>{preview=undefined;});
+  return preview;
+}

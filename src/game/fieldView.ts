@@ -1,5 +1,9 @@
+import { Camera } from './realm/camera';
+import { Actors, mobScale } from './realm/actors';
+import { Renderer, getStage } from './realm/renderer';
+import { overlay } from './realm/overlay';
 import { unlocked } from '../domain/seals';
-import { wing, pass, caveTop, caveWall, trails, places, residents, waypoint } from '../domain/atlas';
+import { cityBlocks, wing, pass, caveTop, caveWall, trails, places, residents, waypoint } from '../domain/atlas';
 import { bounties } from '../domain/bounties';
 import { Field, rootStrike, distance, width, height, north, area, areas, type Point } from '../domain/field';
 
@@ -108,6 +112,10 @@ function ground() {
       label(c,side?'Медные копи →':'← Тихая роща',side?844:56,y-28,'#ffde9a');
     }
   }
+  for(const [l,t,r,b] of cityBlocks){
+    c.fillStyle='#48404d';c.fillRect(l,t,r-l,b-t);
+    c.strokeStyle='#baa582';c.strokeRect(l,t,r-l,b-t);
+  }
   c.fillStyle='#494044';c.fillRect(220,1351,460,height-1351);
   for(let y=1352;y<height;y+=19) for(let x=220;x<660;x+=38){
     c.fillStyle=rand()<.5?'#77655b':'#6c5e59';
@@ -163,7 +171,7 @@ function actor(c:Brush,p:Point,color:string,enemy:boolean,scale:number) {
   c.restore();
 }
 
-export class FieldView {
+class FlatView {
   private terrain=ground();
   private forest:CanvasPattern;
   private c:Brush;
@@ -323,5 +331,93 @@ export class FieldView {
       }
       label(c,e.text,e.to.x+15,e.to.y-14-t*42,e.color);
     }
+  }
+}
+
+export class FieldView{
+  private flat?:FlatView;
+  private renderer?:Renderer;
+  private world=document.createElement('canvas');
+  private camera=new Camera();
+  private actors=new Actors();
+  private labels:Brush;
+  private field?:Field;
+  private zoom=1;
+  private use3d=true;
+  private last=0;
+  private time=0;
+  constructor(private canvas:HTMLCanvasElement){
+    this.labels=canvas.getContext('2d')!;
+    try{
+      const stage=getStage();
+      if(stage){this.world=stage.canvas;this.renderer=stage.renderer;}
+    }catch(error){console.warn('3D',error);}
+    const surface=this.world;
+    surface.id='realm';
+    surface.setAttribute('aria-hidden','true');
+    canvas.before(surface);
+    const select=document.getElementById('graphics') as HTMLSelectElement;
+    const init=()=>{
+      try{
+        const gl=surface.getContext('webgl',{alpha:false,antialias:true,stencil:true});
+        if(gl)this.renderer=new Renderer(gl);
+      }catch(error){ console.warn('3D',error); }
+    };
+    const mode=()=>{
+      this.use3d=!!this.renderer && select.value!=='flat';
+      surface.hidden=!this.use3d;
+      if(!this.use3d)this.flat??=new FlatView(canvas);
+      this.zoom=select.value==='near'?1.26:select.value==='wide'?.8:1;
+      if(!this.renderer)select.value='flat';
+      select.disabled=!this.renderer;
+      if(this.field)document.dispatchEvent(new Event('panel-open'));
+    };
+    const preference=()=>{try{return localStorage.getItem('legion-camera')||'normal';}catch{return 'normal';}};
+    select.value=preference();mode();
+    select.onchange=()=>{
+      try{localStorage.setItem('legion-camera',select.value);}catch{}
+      mode();
+    };
+    surface.addEventListener('webglcontextlost',event=>{
+      event.preventDefault();this.renderer=undefined;mode();
+    });
+    surface.addEventListener('webglcontextrestored',()=>{
+      init();select.value=preference();mode();
+    });
+  }
+  point(x:number,y:number){
+    if(!this.use3d)return this.flat!.point(x,y);
+    const people=this.field?.mobs.filter(m=>m.hp>0)??[];
+    let best=Infinity,body:Point|undefined;
+    for(const p of [...residents,...people]){
+      const foot=this.camera.project(p.x,p.y);
+      const head=this.camera.project(p.x,p.y,'boss' in p?mobScale(p)*55:58);
+      const dx=x-(head.x+foot.x)/2;
+      if(Math.abs(dx)>Math.max(23,26*foot.k) || y<head.y-16 || y>foot.y+13)continue;
+      const d=Math.hypot(dx,y-(head.y+foot.y)/2);
+      if(d<best){best=d;body=p;}
+    }
+    return body??this.camera.point(x,y);
+  }
+  draw(f:Field,center?:Point){
+    this.field=f;
+    if(!this.use3d)return this.flat!.draw(f,center);
+    const w=innerWidth,h=innerHeight,ratio=Math.min(2,devicePixelRatio);
+    const now=performance.now()/1000;
+    if(!center)this.time+=Math.min(.06,now-this.last);
+    this.last=now;
+    this.camera.follow(f.hero,w,h,center,this.zoom);
+    for(const canvas of [this.world,this.canvas]){
+      const k=canvas===this.world?Math.min(ratio,1.55,Math.sqrt(1760000/(w*h))):ratio;
+      if(canvas.width!==Math.round(w*k) || canvas.height!==Math.round(h*k)){
+        canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);
+      }
+    }
+    const actors=this.actors.build(f,this.camera,this.time,w,h);
+    this.renderer!.draw(this.camera,actors,w,h);
+    const c=this.labels;
+    c.setTransform(ratio,0,0,ratio,0,0);
+    c.clearRect(0,0,w,h);
+    overlay(c,this.camera,f,this.renderer!.lights,this.time,w,h);
   }
 }

@@ -5,6 +5,7 @@ import { updateBounties } from './bounties';
 import { supplies } from '../domain/forge';
 import { getGame } from '../app/state';
 import { HEROES } from '../data/heroes';
+import { openTalents } from './talents';
 import { Field, area, areas } from '../domain/field';
 import { FieldView } from '../game/fieldView';
 import { mountStick } from '../game/joystick';
@@ -17,6 +18,7 @@ let world:Field | undefined;
 
 export function town(id:string,arg=''){
   if(!world) return;
+  if(id==='talents')return openTalents(world);
   if(id==='atlas') return atlas(world);
   if(id==='route'){
     const index=Number(arg);
@@ -139,6 +141,7 @@ function mount(field:Field) {
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
   const hero=HEROES[field.state.cls];
+  ultimate.setAttribute?.('aria-label',hero.skill.name);
   const pressed=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
   const text=(node:HTMLElement,value:string)=>{if(node.textContent!==value) node.textContent=value;};
   let last=performance.now();
@@ -161,9 +164,9 @@ function mount(field:Field) {
     skill.disabled=field.skill>0;
     ultimate.disabled=field.rage<100;
     dash.disabled=field.dash>0;
-    text(skill,field.skill>0?field.skill.toFixed(1):hero.skill2!.name);
-    text(ultimate,field.rage<100?hero.skill.name+' '+field.rage+'%':hero.skill.name);
-    text(dash,field.dash>0?field.dash.toFixed(1):'Рывок');
+    text(el('skill-name'),field.skill>0?field.skill.toFixed(1):hero.skill2!.name);
+    text(el('ult-name'),field.rage<100?field.rage+'%':hero.skill.name);
+    text(el('dash-name'),field.dash>0?field.dash.toFixed(1):'Рывок');
     attack.classList.toggle('charging',field.attack>0);
   }
   requestAnimationFrame(frame);

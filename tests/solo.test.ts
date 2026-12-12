@@ -7,7 +7,8 @@ beforeEach(()=>initNewGame('warrior'));
 
 it('движение не блокирует обычную атаку, навык и рывок',()=>{
   const f=new Field(()=>{},()=>.95);
-  f.hero={x:488,y:1280};
+  f.mobs[0].y=1140;
+  f.hero={x:488,y:1180};
   f.step(.03,1,0,true);
   expect(f.mobs[0].hp).toBe(255);
   f.act('skill');
@@ -15,7 +16,7 @@ it('движение не блокирует обычную атаку, навы
   f.act('dash');
   for(let i=0;i<5;i++) f.step(.04,1,0,true);
   expect(f.hero.x).toBeGreaterThan(590);
-  expect(f.hero.y).toBe(1280);
+  expect(f.hero.y).toBe(1180);
 });
 
 it('патруль делает паузы и не уходит от места появления',()=>{

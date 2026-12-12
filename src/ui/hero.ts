@@ -1,3 +1,4 @@
+import { available,training } from '../domain/talents';
 import { bonuses, perkText, activeWeapon } from '../domain/forge';
 // Экран персонажа: статы, снаряжение, классовые навыки. Только отображение:
 // все расчёты — в domain/app, данные — в data.
@@ -23,8 +24,9 @@ export function openHero(): void {
   const pct = Math.min(100, Math.round((s.xp / need) * 100));
   const w=activeWeapon(s);
   const perks=bonuses(w);
-  const speed=st.spd*(1+perks.haste/100);
-  const crit=(s.cls==='ranger'?20:10)+perks.crit;
+  const build=training(s);
+  const speed=st.spd*(1+(perks.haste+build.haste)/100);
+  const crit=build.crit+perks.crit;
   const dps=Math.round(st.atk*speed*(1+.006*crit));
   const parts: string[] = [];
 
@@ -40,6 +42,7 @@ export function openHero(): void {
     <p class="statline">Опыт: ${s.xp} / ${need}</p>
   </div>`);
 
+  parts.push(`<button class="btn gold" data-action="talents">Таланты · Свободно очков ${available(s)}</button>`);
   parts.push(`<div class="card"><b>Статы</b>
     ${statRow('Здоровье', st.hp)}
     ${statRow('Атака', st.atk)}
@@ -75,8 +78,8 @@ export function openHero(): void {
   </div>`);
 
   parts.push(`<div class="card"><b>Навыки</b>
-    <div class="skill"><b>Базовая атака</b><div class="statline">Удар по выбранной или ближайшей цели. Ярость: +18 за удар, +6 за полученный урон.</div></div>
-    ${def.skill2 ? `<div class="skill"><b>${def.skill2.name}</b><div class="statline">${s.cls==='mage'?'Урон и обездвиживание на 2 секунды':s.cls==='ranger'?'Урон залпа 180%':'Урон 220%'}. Перезарядка 4 секунды.</div></div>` : ''}
+    <div class="skill"><b>Базовая атака</b><div class="statline">Удар по выбранной или ближайшей цели. Ярость +${build.attackRage} за удар, +${build.hitRage} за попадание врага.</div></div>
+    ${def.skill2 ? `<div class="skill"><b>${def.skill2.name}</b><div class="statline">${s.cls==='mage'?'Обездвиживание на '+build.root+' с':s.cls==='ranger'?'Урон залпа 180%':'Урон 220%'}. Перезарядка ${build.cooldown} с.</div></div>` : ''}
     <div class="skill"><b>${def.skill.name}</b><div class="statline">Урон по области ${Math.round(ultimatePower[s.cls]*100)}% атаки с учётом пассивных эффектов. Ульта: требует 100 ярости.</div></div>
     ${def.passive ? `<div class="skill"><b>${def.passive.name} (пассивно)</b><div class="statline">${def.passive.txt}</div></div>` : ''}
   </div>`);

@@ -9,6 +9,7 @@ export interface GameState {
   v: number;
   vault?: {id:string; weapon?:import('../domain/forge').Weapon}[];
   expedition?: import('../domain/seals').SealProgress;
+  talents?:[number,number];
   tracked?: string;
   bounties?: { kills: Record<string,number>; claimed: string[] };
   stock?: { runes: number; kills: number; armorFails: number };

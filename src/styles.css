@@ -189,7 +189,7 @@ summary{padding:12px 0;color:var(--gold);cursor:pointer}
 /* Карта остаётся под открытой панелью. */
 body:has(.drawer.active){overflow:hidden}
 #screen-world.behind{display:block}
-.behind .map-status,.behind #world-wrap>:not(#field){display:none}
+.behind .map-status,.behind #world-wrap>:not(#field):not(#realm){display:none}
 #map-return{position:fixed;inset:0;z-index:11;border:0;background:transparent;color:var(--txt);cursor:pointer;touch-action:manipulation}
 #map-return span{position:absolute;top:max(env(safe-area-inset-top),9px);left:max(env(safe-area-inset-left),10px);padding:7px 12px;border-radius:20px;background:#100e1fd9;color:#f8d995;font-size:12px}
 #pause-health{color:#a6f6cf}
@@ -243,3 +243,49 @@ body:has(.drawer.active){overflow:hidden}
  .storage-zone{padding:3px}
  .storage-zone .bag-grid{grid-template-columns:repeat(4,minmax(0,1fr));max-width:100%}
 }
+
+#realm,#field{position:absolute;inset:0;width:100%;height:100%}
+#realm{pointer-events:none}
+.camera-setting{display:flex;align-items:center;justify-content:space-between;color:#efcf97;margin:12px 0}
+#graphics{font:inherit;color:#ffe4ad;background:#211e2c;padding:11px;border:1px solid #86704d;border-radius:10px}
+#screen-title.active{display:grid;grid-template-rows:auto minmax(200px,1fr) auto;position:fixed;inset:0;background:#0e151d;overflow:auto;text-align:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.crest{padding:18px 0 6px;color:#e8c280}
+.crest h1{font:700 clamp(21px,6.6vw,34px) Georgia,serif;color:#f4d28f;margin:6px;letter-spacing:2px}
+.crest p{font-size:10px;letter-spacing:6px}
+#class-stage{position:relative;overflow:hidden;mask-image:linear-gradient(transparent,black 17% 83%,transparent)}
+#class-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.creation{margin:auto;padding:0 12px 14px;width:min(460px,100%)}
+.creation h2{color:#f3e5c4;font:21px Georgia,serif;margin:4px 0 14px}
+#class-list{display:flex;gap:6px}
+#class-list button{flex:1;background:#172330;border:1px solid #48505c;border-radius:8px;min-height:48px;color:#cdd9da;font:600 14px system-ui}
+#class-list [aria-pressed=true]{background:#4b3824;color:#ffdd99;border-color:#e4b66c}
+#class-info{font-size:14px;line-height:1.75;color:#f6daa6;margin:13px auto}
+#class-info p{color:#c6d3db;font-size:13px}
+#start-game{height:52px;font:700 17px Georgia,serif;background:linear-gradient(#ecbe75,#ab6a34);color:#271820}
+@media(min-aspect-ratio:6/5){
+ #screen-title.active{grid-template-columns:52% 48%;grid-template-rows:auto 1fr}
+ #class-stage{grid-column:1;grid-row:1/3;mask-image:linear-gradient(90deg,black 75%,transparent)}
+ .crest{grid-column:2}
+ .crest h1{font-size:clamp(16px,3vw,34px)}
+}
+#combat-pad button{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:10px;line-height:1.12;gap:2px;color:#ffedc5;border:1px solid #ebcb8e;background:radial-gradient(ellipse at 32% 25%,#4a6174,#112335 71%);box-shadow:0 3px 8px #11192d77,inset 0 0 0 3px #162132,inset 0 0 0 4px #d4ae6a99}
+#combat-pad svg{width:26px;height:26px;stroke:currentColor;fill:#d7ac6e47;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7;pointer-events:none}
+#combat-pad #attack{font-size:13px;background:radial-gradient(ellipse at 35% 20%,#b86b3c,#632825 70%);box-shadow:0 3px 10px #091425aa,inset 0 0 0 3px #522825,inset 0 0 0 4px #f7c37aab}
+#attack svg{width:36px;height:36px}
+#combat-pad #ultimate{background:radial-gradient(#9b5b28,#482033)}
+#combat-pad button:disabled{background:#162135dc;color:#b9c9d6;border-color:#7e8995}
+#combat-pad #ultimate:disabled{background:#24212cde}
+#combat-pad button.charging,#combat-pad button:active{filter:brightness(1.45)}
+.map-info,.map-key,.map-hero,#notice,#vitals,#jobs{background:linear-gradient(140deg,#172536ef,#081321e0);border-radius:9px;border-color:#b29c706b}
+#jobs{min-width:60px;top:calc(var(--edge-t) + 165px)}
+@media(max-height:500px){#jobs{top:auto}}
+.talent-guide{font-size:13px;line-height:1.45;color:#d4cbdd}
+.branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:center}
+.branches h2{color:#ffe3a3;font:18px Georgia,serif}
+.branches section{display:grid;grid-template-rows:auto repeat(3,1fr);align-content:start}
+.branches button{position:relative;display:grid;gap:4px;align-content:center;background:#272637;border:1px solid #d5ab63;border-radius:10px;color:#ffe5a0;padding:9px 5px;margin:6px 0;font:14px system-ui}
+.branches button span{font-size:12px;line-height:1.35;color:#e3dee6}
+.branches button:disabled{background:#171723;border-color:#39374b;color:#b9aecb;opacity:1}
+.branches button:disabled span{color:#b4adbf}
+.branches button.learned{color:#b1ffe2;background:#16332f;border-color:#61c7a6}
+.branches button+button:before{content:'';position:absolute;bottom:100%;height:13px;left:50%;border-left:2px solid #978053}

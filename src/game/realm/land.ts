@@ -1,0 +1,81 @@
+import { trails } from '../../domain/atlas';
+import { seed,tau } from './mesh';
+export const left=-1086, top=-1160, span=3072;
+
+export function landscape(){
+  const tile=document.createElement('canvas'),rand=seed(831);
+  tile.width=tile.height=2048;
+  const c=tile.getContext('2d')!;
+  c.scale(tile.width/span,tile.height/span);c.translate(-left,-top);
+  const fill=(x:number,y:number,w:number,h:number,color:string)=>{
+    c.fillStyle=color;c.fillRect(x,y,w,h);
+  };
+  const path=(p:number[],width:number,stroke:string)=>{
+    c.beginPath();c.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
+    c.lineWidth=width;c.strokeStyle=stroke;c.stroke();
+  };
+  const arc=(x:number,y:number,r:number,w:number,color:string)=>{
+    c.beginPath();c.arc(x,y,r,0,tau);c.lineWidth=w;c.strokeStyle=color;c.stroke();
+  };
+  const gradient=c.createLinearGradient(0,-920,0,1680);
+  ['#82a7bd','#96b6c4','#62779a','#403b4f','#644940','#707951','#688456','#3c5a49'].forEach((col,i)=>gradient.addColorStop(i/7,col));
+  c.fillStyle=gradient;c.fillRect(left,top,span,span);
+  fill(-1086,240,1086,1660,'#386545');
+  fill(900,245,1090,1670,'#985f43');
+  fill(-720,-530,460,790,'#403956');
+  for(let i=0;i<6500;i++){
+    const x=left+rand()*span,y=top+rand()*span,r=10+rand()*86;
+    const g=c.createRadialGradient(x,y,1,x,y,r);
+    g.addColorStop(0,i%2?'#f2df8530':'#02192945');g.addColorStop(1,'#17273200');
+    c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+  }
+  c.lineJoin='round';
+  const road:number[]=[];
+  for(let y=-850;y<1495;y+=18) road.push(450+Math.sin(y/105)*44*Math.min(1,Math.abs(y-1300)/210),y);
+  for(const p of [road,...trails,[-478,385,-478,-350]]){
+    const stone=p[0]===-478;
+    for(const [w,col] of [[152,'#917d5030'],[119,'#b4a07b40'],[105,'#917b5e66'],[91,stone?'#695776':'#bb9e7388']] as const) path(p,w,col);
+    for(const d of [-22,22]) path(p.map((v,i)=>i%2?v:v+d),6,'#60493630');
+  }
+  for(let i=0;i<56000;i++){
+    const x=left+rand()*span,y=top+rand()*span;
+    fill(x,y,1+rand()*7,1+rand()*3,i%2?'#0c182d35':'#fff2bb33');
+  }
+  // Individually bevelled paving blocks, inlaid brass compass and roadside flagstones.
+  function pave(x:number,y:number,w:number,h:number){
+    const gray=Math.floor(rand()*21);
+    fill(x,y,w,h,'#4e4c54');
+    fill(x+1,y+1,w-1,h-1,'#c7bfad');
+    fill(x+2,y+2,w-2,h-2,'rgb('+(123+gray)+','+(118+gray)+','+(116+gray)+')');
+    fill(x+3,y+h-2,w-3,2,'#30334242');
+    for(let j=0;j<5;j++)fill(x+rand()*w,y+rand()*h,2,1,'#1c1c2322');
+  }
+  for(let row=0;row<23;row++){
+    const y=1256+row*16;
+    const half=y<1340?4:y>1410 && y<1510?19:11;
+    for(let i=-half;i<half;i++)pave(450+i*24+(row%2)*12,y,24,16);
+  }
+  for(let y=1050;y<1256;y+=16) for(let j=0;j<5;j++){
+    if(rand()<(y-1040)/175)pave(390+j*23+Math.sin(y/105)*22,y,23,16);
+  }
+  function seal(x:number,y:number,r:number,trim:string){
+    c.fillStyle='#283948ba';c.beginPath();c.arc(x,y,r,0,tau);c.fill();
+    for(const k of [1,.93,.73,.68,.36]) arc(x,y,r*k,2,trim);
+    for(let i=0;i<48;i++){
+      const a=i*tau/48;
+      const at=(d:number,t=a)=>[x+Math.cos(t)*r*d,y+Math.sin(t)*r*d];
+      path([...at(.8),...at(.9)],2,trim);
+      if(i%6===0){
+        c.beginPath();const p=at(.92);c.moveTo(p[0],p[1]);
+        for(const [a1,b] of [[.28,-.38],[.13,0],[.28,.38]]){
+          const q=at(a1,a+b);c.lineTo(q[0],q[1]);
+        }
+        c.fillStyle=i%12===0?trim:'#9d8e74';c.fill();
+      }
+    }
+  }
+  seal(450,1395,78,'#efca82');
+  seal(450,165,129,'#ea9966');seal(450,-658,128,'#75e7fb');seal(-480,-335,133,'#a5e8ae');
+  return tile;
+}

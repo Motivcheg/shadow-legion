@@ -8,14 +8,17 @@
 <body>
 <div id="app">
 
-<div id="screen-title" class="screen active">
-  <h1>ТЕНЕВОЙ ЛЕГИОН</h1>
-  <p class="subtitle">Путь к Пепельной крепости</p>
-  <h2>Выбери класс героя</h2>
-  <div id="class-list"></div>
-  <p class="muted" style="margin-top:12px">Альфа 0.12.0 · Прогресс хранится на этом устройстве.</p>
+<div id="screen-title" class="screen">
+  <header class="crest"><div aria-hidden="true">✦</div><h1>ТЕНЕВОЙ ЛЕГИОН</h1><p>КАМНЕГРАД</p></header>
+  <div id="class-stage"></div>
+  <div class="creation">
+    <h2>Выбери класс</h2>
+    <div id="class-list"></div>
+    <div id="class-info"></div>
+    <button class="btn gold" data-action="pickClass" id="start-game">Войти в Камнеград</button>
+    <p class="statline">Альфа 0.80 · Сохранение на устройстве</p>
+  </div>
 </div>
-
 <div id="screen-world" class="screen">
   <div class="map-status">
     <button class="map-hero" data-action="openHero" aria-label="Персонаж">
@@ -36,8 +39,9 @@
       <button data-action="openInventory" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l2 13H3z M9 9V6a3 3 0 1 1 6 0v3M8 14h8"/></svg>Сумка</button>
     </div>
     <div id="combat-pad">
-      <button id="ultimate"></button><button id="skill"></button>
-      <button id="dash">Рывок</button><button id="attack">Атака</button>
+      <button id="ultimate"><svg viewBox="0 0 32 32"><path d="M16 1l4 10 10-5-5 11 5 7-10-1-4 8-4-8-10 1 5-7L2 6l10 5Z"/><path d="M16 9l4 8-4 6-4-6Z"/></svg><span id="ult-name"></span></button><button id="skill"><svg viewBox="0 0 32 32"><path d="M4 23 25 3l-9 16 13-9-9 16L7 29l8-6Z"/></svg><span id="skill-name"></span></button>
+      <button id="dash"><svg viewBox="0 0 32 32"><path d="M1 7h8l9 9-9 9H1l9-9ZM14 7h8l9 9-9 9h-8l9-9Z"/></svg><span id="dash-name">Рывок</span></button>
+      <button id="attack"><svg viewBox="0 0 32 32"><path d="M9 19 24 3l6-1-1 6-16 15ZM5 16l11 11M3 29l8-8M2 26l4 4M6 3l7 7-4 4-6-6-1-6Zm12 19 4-4 6 8-2 2Z"/></svg>Атака</button>
     </div>
     <div id="fallen" hidden><div class="card"><h2>Герой пал</h2><p>Добыча сохранена</p>
       <button class="btn gold" id="revive">Вернуться в город</button></div></div>
@@ -75,9 +79,18 @@
   <nav class="quick-menu">
     <button class="btn" data-action="openHero">Персонаж</button>
     <button class="btn" data-action="openInventory">Сумка</button>
+    <button class="btn" data-action="talents">Таланты</button>
     <button class="btn" data-action="openBounties">Задания</button>
   </nav>
   <button class="btn" data-action="town" data-arg1="atlas">Карта земель</button>
+  <label class="camera-setting">Камера
+    <select id="graphics">
+      <option value="normal">3D · Обычная</option>
+      <option value="near">3D · Ближняя</option>
+      <option value="wide">3D · Обзорная</option>
+      <option value="flat">2D · Экономная</option>
+    </select>
+  </label>
   <details><summary>Маршруты и управление</summary>
   <div class="card"><b>Из Камнеграда</b>
   <p>На западе ловчие оставляют осколки, на востоке рудокопы дают знаки кузнеца. Обе дороги поворачивают к крепости. Нажми на название локации сверху, чтобы выбрать маршрут.</p>
@@ -85,7 +98,7 @@
   <p>В Камнеграде безопасно. Для торговли и заточки коснись купца или кузнеца на площади. После трёх секунд вне боя восстанавливается здоровье.</p></div>
   <div class="card"><b>Управление</b>
   <p>Веди пальцем в левой нижней части карты. Правой рукой можно одновременно атаковать и делать рывки. Коснись врага, чтобы выбрать цель. Коснись пустой земли для отмены.</p>
-  <p>Нажми «Атака» один раз или удерживай для серии. Первый навык восстанавливается за 4 секунды. Главный навык требует 100 ярости.</p>
+  <p>Нажми «Атака» один раз или удерживай для серии. Базовая перезарядка навыка 4 секунды. Главный навык требует 100 ярости.</p>
   <p>Красный круг показывает место удара. Рывок идёт по направлению движения.</p>
   <p>На ПК — WASD, пробел, Q, E и левый Shift.</p></div>
   </details>

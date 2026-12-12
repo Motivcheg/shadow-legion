@@ -1,3 +1,4 @@
+import { training } from './talents';
 import { hunts, ready, trace, unlocked, closeHall } from './seals';
 import { recordKill } from './bounties';
 import { getGame, statsOf, addXp, addItem, addGold } from '../app/state';
@@ -48,8 +49,9 @@ function wander(m:Mob,dt:number,random:()=>number) {
     return;
   }
   const stride=Math.min(d,dt*29);
-  m.x+=(m.goal.x-m.x)*stride/d;
-  m.y+=(m.goal.y-m.y)*stride/d;
+  const x=m.x,y=m.y;
+  move(m,(m.goal.x-x)*stride/d,(m.goal.y-y)*stride/d,m.kind===13);
+  if(m.x===x && m.y===y)m.goal={...m.home};
 }
 
 export class Field {
@@ -66,6 +68,7 @@ export class Field {
       .map(([x,y])=>spawn(kind===9?-x:900+x,y,kind))),
   ];
   state = getGame();
+  build=training(this.state);
   stats = statsOf('hero_'+this.state.cls);
   hp = this.stats.hp;
   rage = 0;
@@ -116,6 +119,7 @@ export class Field {
   }
 
   refresh() {
+    this.build=training(this.state);
     this.stats = statsOf('hero_'+this.state.cls);
     this.hp = Math.min(this.hp,this.stats.hp);
   }
@@ -198,7 +202,7 @@ export class Field {
       if (this.dash>0) return;
       this.dodge={...this.facing};
       this.evade=.2;
-      this.dash=3;
+      this.dash=this.build.has('fleet')?2:3;
       return;
     }
     if (inTown(this.hero)) {
@@ -208,7 +212,7 @@ export class Field {
     const basic=move==='attack', special=move==='skill', ultimate=move==='ultimate';
     if ((basic && this.attack>0) || (special && this.skill>0) || (ultimate && this.rage<100)) return;
     const cls=this.state.cls, warrior=cls==='warrior';
-    const range=warrior ? (ultimate?144:76) : 184;
+    const range=warrior ? (ultimate?144:76) : this.build.has('reach')?219:184;
     const enemy=this.target ?? this.nearest(this.hero,range);
     if (!enemy || distance(enemy,this.hero)>range || distance(enemy.home,this.hero)>275) {
       if (this.notice<=0) this.tell('Подойди ближе к цели');
@@ -219,21 +223,31 @@ export class Field {
     const gems=weapon.gems;
     const perks=bonuses(weapon);
     if (basic) {
-      this.attack=1/(this.stats.spd*(1+perks.haste/100));
+      this.attack=1/(this.stats.spd*(1+(perks.haste+this.build.haste)/100));
       this.hits++;
-      this.rage=clamp(this.rage+18+(this.hits%4===0 && gems.includes('echo')?10:0),100);
+      this.rage=clamp(this.rage+this.build.attackRage+(this.hits%4===0 && gems.includes('echo')?10:0),100);
     }
-    if (special) this.skill=4;
-    if (ultimate) this.rage=0;
+    if (special) {
+      this.skill=this.build.cooldown;
+      if(this.build.has('wall'))this.shield=Math.max(this.shield,Math.round(this.stats.hp*.08));
+    }
+    if (ultimate) this.rage=this.build.has('embers')?30:0;
     const center=warrior ? this.hero : enemy;
-    const targets=ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=144 && distance(m.home,this.hero)<=275) : [enemy];
-    if (ultimate) this.fx(center,center,'#ffca65','',144);
-    if (special && cls==='mage') enemy.root=2;
-    const mult=ultimate ? ultimatePower[cls] :
+    const targets=ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=this.build.radius && distance(m.home,this.hero)<=275) : [enemy];
+    if (ultimate) this.fx(center,center,'#ffca65','',this.build.radius);
+    if (special && cls==='mage') enemy.root=this.build.root;
+    let mult=ultimate ? ultimatePower[cls] :
       special ? (warrior?2.2:cls==='mage'?1.6:1.8) : 1;
+    if(special && this.build.has('spark'))mult*=1.25;
+    if(basic){
+      if(this.build.has('blood') && this.hp<=this.stats.hp/2)mult*=1.3;
+      if(this.build.has('sight') && distance(this.hero,enemy)>=130)mult*=1.35;
+      if(this.build.has('third') && this.hits%3===0)mult*=1.55;
+    }
     for (const m of targets) {
+      if(ultimate && this.build.has('winter'))m.root=Math.max(m.root,2);
       m.aggro=true;
-      const crit=this.random()<((cls==='ranger'?20:10)+perks.crit)/100;
+      const crit=this.random()<(this.build.crit+perks.crit)/100;
       let damage=Math.round(this.stats.atk*mult*(crit?1.6:1));
       const bonus=basic && gems.includes('split')?1.25:1;
       const absorbed=Math.min(m.shield,Math.round(damage*bonus));
@@ -260,11 +274,11 @@ export class Field {
       const along=x*Math.cos(angle)+y*Math.sin(angle);
       if(this.evade>0 || along< -rootStrike.back || along>rootStrike.reach || Math.abs(y*Math.cos(angle)-x*Math.sin(angle))>rootStrike.halfWidth) return;
     } else if (this.evade>0 || (m.ring ? d<61 || d>206 : d>(boss?86:46))) return;
-    const raw=Math.round(m.def.atk*(boss?1.6:1)*100/(100+this.stats.def)*(this.state.cls==='warrior'?.9:1));
+    const raw=Math.round(m.def.atk*(boss?1.6:1)*100/(100+this.stats.def)*(this.state.cls==='warrior'?.9:1)*(this.build.has('guard')?.9:1));
     const blocked=Math.min(this.shield,raw);
     this.shield-=blocked;
     this.hp=Math.max(0,this.hp-raw+blocked);
-    this.rage=clamp(this.rage+6,100);
+    this.rage=clamp(this.rage+this.build.hitRage,100);
     this.fx(m,this.hero,'#ff8065','−'+(raw-blocked));
     if (this.vow && this.hp<=this.stats.hp*.35 && activeWeapon(this.state).gems.includes('vow')) {
       this.shield=Math.round(this.stats.hp*.12);
@@ -338,8 +352,7 @@ export class Field {
         this.tell('Ледяное кольцо · встань ближе к боссу!');
       } else if (d>39 && m.root<=0) {
         const speed=Math.min(d-39,dt*(m.boss?88:69));
-        m.x+=(h.x-m.x)*speed/d;
-        m.y+=(h.y-m.y)*speed/d;
+        move(m,(h.x-m.x)*speed/d,(h.y-m.y)*speed/d,m.kind===13);
       } else if (d<=43 && m.attack<=0) {
         m.cleave=false;
         m.ring=false;
