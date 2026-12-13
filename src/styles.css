@@ -331,3 +331,29 @@ body:has(.drawer.active){overflow:hidden}
   #combat-pad #first{top:69px;left:-30px}
   #combat-pad #second{top:-60px;left:36px}
 }
+/* Field instruments */
+#jobs{width:84px;min-width:0;padding:0 2px;font-size:12px}
+#ride{left:calc(var(--edge-l) + 90px);font-size:12px;border-radius:22px}
+#talk,#cache,#heal{position:absolute;z-index:6;border-radius:28px;top:auto;left:auto;transform:none;min-width:54px;height:42px;padding:0 11px;font-size:12px;right:calc(var(--edge-r) + 188px);bottom:calc(var(--edge-b) + 82px)}
+#talk,#cache{right:var(--edge-r);bottom:calc(var(--edge-b) + 187px);color:#ffe0a2;border:1px solid #ae8e57;background:#152127cc;max-width:172px}
+#cache[hidden]{display:none}
+#heal{color:#ffc4aa;border:1px solid #ce8d79}
+#radar{position:absolute;top:var(--edge-t);right:calc(var(--edge-r) + 128px);width:clamp(64px,20vh,98px);height:auto;aspect-ratio:1;z-index:4;background:radial-gradient(#253337bd,#0b191ae6);border:1px solid #a08b5a;border-radius:50%;touch-action:manipulation}
+@media(orientation:portrait){
+ #radar{right:var(--edge-r);top:calc(var(--edge-t) + 145px);width:74px}
+ #talk,#cache{bottom:calc(var(--edge-b) + 207px)}
+}
+@media(max-height:355px){#talk,#cache{bottom:calc(var(--edge-b) + 158px);right:calc(var(--edge-r) + 93px)}}
+.tabs{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.tabs button{width:auto;flex:1 0 auto}
+.tabs [aria-pressed=true]{color:#ffe1a4;border-color:#d6a55d;background:#604228}
+.required{position:absolute;top:1px;left:2px;padding:0 2px;font-size:10px;color:#fff;background:#09121ac9}
+.material{display:flex;flex-direction:column;justify-content:center;align-items:center;border:1px solid #637375;border-radius:8px;color:#e6d7b2;font-size:11px;min-height:58px;overflow-wrap:anywhere;text-align:center}
+.ore{font-size:17px;color:#ecb966;margin:0 3px}
+.recipe svg{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle}
+.chart canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;margin:8px 0;border:1px solid #827756;border-radius:12px}
+.chart .btn{width:auto;min-width:46px}
+.chart{margin-bottom:14px}
+#town-body input{background:#0b161d;color:#ffe2ab;font:inherit;width:76px;padding:9px;margin:6px;border:1px solid #846944}
+#town-body label{display:block}
+#town-body summary,#forge-body summary{padding:12px 4px;color:#ebcc8e;cursor:pointer}

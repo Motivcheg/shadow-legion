@@ -31,7 +31,7 @@ export function mitigation(level:number,enemy:number,boss:boolean){
 export const ranged=(kind:number)=>[3,7,15,18,19,22,25,26].includes(kind);
 export const beast=(kind:number)=>[17,20,23,27,29].includes(kind);
 export const echo=(kind:number)=>[19,25].includes(kind);
-export const leash=(kind:number)=>kind>=firstWild?415:kind===16?275:340;
+export const leash=(kind:number)=>kind>=firstWarden?415:kind>=firstWild?620:kind===16?275:kind===5 || kind===8 || kind===13?340:480;
 export function wildCamps(){
   const camps:{x:number;y:number;kind:number}[]=[];
   regions.forEach((zone,i)=>{

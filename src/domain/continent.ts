@@ -96,6 +96,9 @@ add(trail([17400,2240],[17940,1980],[18480,2050],[18940,2580]),33);
 add(trace([sites[10],{x:-81800,y:200900},{x:-72270,y:198400}]),31);
 add(trace([sites[8],{x:-118000,y:-34750},sites[7]]),30);
 add(trace([sites[5],{x:33000,y:-82900},{x:river(-37200)+2100,y:-37200},sites[1]]),40);
+add(trail([450,-960],[110,-1960],[-1660,-3400],[-3890,-5220]),48);
+add(trail([3290,810],[2680,-260],[2450,-1200],[2910,-2250]),43);
+add(trail([-4200,-3880],[-4450,-4530],[-3890,-5220]),43);
 const ford=river(narrows);
 add(trace([sites[7],{x:-51800,y:-68600},{x:-25600,y:-39100},{x:ford-480,y:narrows}]),39);
 add([{x:ford-480,y:narrows},{x:ford+480,y:narrows}],65);
@@ -226,6 +229,7 @@ export function camp(a:number,b:number){
   if(den)return {...den,seed:1,champion:true,lair:true,settlement:false};
   const seed=Math.abs(Math.imul(a,73856093)^Math.imul(b,19349663)^78421);
   const x=a*cellSize+240+seed%700,y=b*cellSize+240+(seed>>>9)%700;
+  if(Math.hypot(x-2910,y+2250)<750 || Math.hypot(x+3890,y+5220)<750)return;
   // Leave intermittent clear stretches between occupied valleys.
   if((seed>>>12)%7===0 || !outer(x,y) || edge(x,y)<320 || sites.some((p,i)=>Math.hypot(p.x-x,p.y-y)<(i>=12?920:655)))return;
   if(Math.abs(y-centre)<180 && x> -1700 && x<bridge)return;

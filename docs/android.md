@@ -1,6 +1,8 @@
-# Android · 0.93 Alpha
+# Android · 0.94 Alpha
 
-Пакет `com.motivcheg.shadowlegion`. Прогресс Android хранится в Capacitor Preferences, ключ `shadow_legion_save_v2`. Веб-профиль хранится отдельно в localStorage того же origin. Облачной синхронизации нет. Не удаляйте приложение и не очищайте его данные при обновлении.
+Текущая сборка 26. Сохранение shadow_legion_alpha_094 начинается с чистого героя. Подпись прежняя. Проверка сохранений ниже относится к 0.90–0.93. [Изменения 0.94](alpha-094.md).
+
+Пакет `com.motivcheg.shadowlegion`. Прогресс Android хранится в Capacitor Preferences, в версиях до 0.94 ключ `shadow_legion_save_v2`. Веб-профиль хранится отдельно в localStorage того же origin. Облачной синхронизации нет. Не удаляйте приложение и не очищайте его данные при обновлении.
 
 ## Локальная debug-сборка
 

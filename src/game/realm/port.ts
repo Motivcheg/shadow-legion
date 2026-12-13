@@ -158,8 +158,8 @@ export function markings(c:CanvasRenderingContext2D,f:Field,project:Project,
     for(const k of [1,Math.max(0,1-m.warning/strike.delay)]){
       c.beginPath();
       for(const p of strike.centers)circle(p,k*strike.radius);
-      c.fillStyle=k===1?'#e5163e99':'#ff6239cd';c.fill();
-      c.lineWidth=1.5;c.strokeStyle=k===1?'#ffc18a':'#ffeeb1';c.stroke();
+      c.fillStyle=k===1?'#bd35473d':'#fb794955';c.fill();
+      c.lineWidth=1.5;c.strokeStyle=k===1?'#ffc18ab0':'#ffeeb1';c.stroke();
     }
     const q=project(m.aim);
     label(m.warning.toFixed(1),q.x,q.y+17,'#fff');

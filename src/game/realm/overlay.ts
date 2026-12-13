@@ -86,21 +86,21 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
           const p=cam.project(m.x+x*Math.cos(a)-y*Math.sin(a),m.y+x*Math.sin(a)+y*Math.cos(a));
           c.lineTo(p.x,p.y);
         }
-        c.closePath();c.fillStyle='#ff303a66';c.fill();
+        c.closePath();c.fillStyle='#c9514238';c.fill();
         c.strokeStyle='#ffbd90';c.lineWidth=1.5;c.stroke();
       }
     }else if(m.ring){
       c.beginPath();circle(m.aim,206);circle(m.aim,61);
-      c.fillStyle='#f2434d66';c.fill('evenodd');c.strokeStyle='#ff7179';c.stroke();
+      c.fillStyle='#d9534935';c.fill('evenodd');c.strokeStyle='#ff7179';c.stroke();
       ring(m.aim,61,'#84ffe4','#38ffc433');
       const p=at(m.aim);text(m.warning.toFixed(1),p.x,p.y+22,'#fff');
     }else{
       const r=m.boss?86:46;
-      ring(m.aim,r,'#ff887d','#fe232c49');
-      ring(m.aim,Math.max(0,1-m.warning/(m.boss?1.2:.62))*r,'#ff533744','#fe333955');
+      ring(m.aim,r,'#ffb197bb','#ef655327');
+      ring(m.aim,Math.max(0,1-m.warning/(m.boss?1.2:.62))*r,'#ff533744','#f965552a');
     }
   }
-  const task=mainland(f.hero)?undefined:bounties.find(b=>b.id===f.tracked);
+  const task=bounties.find(b=>b.id===f.tracked);
   const candidates=task?f.mobs.filter(m=>task.kinds.includes(m.kind)):[];
   const nearest=candidates.filter(m=>m.hp>0).sort((a,b)=>distance(a,f.hero)-distance(b,f.hero))[0];
   const goal=f.goal ?? (task?.id==='tide' && !f.beacon?places[harborId]:nearest);
@@ -136,6 +136,16 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
     const loc=at(p,109);
     if(!on(loc.x,loc.y))continue;
     text((f.state.stonesFound?.includes(frontierStart+i)?'◆ ':'◇ ')+p.name,loc.x,loc.y,'#b3eee4',13);
+  }
+  for(const chest of f.caches){
+    if(Math.abs(chest.x-f.hero.x)>1100 || f.state.opened?.includes(chest.x+','+chest.y))continue;
+    const p=at(chest,8);
+    if(!on(p.x,p.y))continue;
+    c.save();c.translate(p.x,p.y);c.scale(p.k,p.k);
+    c.fillStyle='#301f18';c.fillRect(-13,-9,26,17);
+    c.strokeStyle='#d7a45d';c.lineWidth=2;c.strokeRect(-13,-9,26,17);
+    c.fillStyle='#eabb72';c.fillRect(-13,-4,26,2);c.fillRect(-3,-5,6,6);c.restore();
+    text('Тайник',p.x,p.y-16,'#ffdc88',11);
   }
   for(const n of residents){
     const p=at(n,57);
@@ -173,7 +183,16 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
       const start=at(e,25);
       const dx=p.x-start.x,dy=p.y-start.y;
       const k=1/(Math.hypot(dx,dy)||1);
-      const swing=(1-u*2.5)*32;
+      const swing=Math.sin(Math.PI*(1-u*2.5))*46;
+      const tail=Math.max(0,1-u*2.5);
+      c.save();c.translate(p.x,p.y);c.rotate(Math.atan2(dy,dx));
+      c.globalAlpha=.52*tail;c.strokeStyle=e.color;c.lineCap='round';
+      for(let i=0;i<3;i++){
+        const a=1.35-2.65*tail-i*.13;
+        c.beginPath();c.arc(-34,0,48+i*4,a-.95*tail,a);
+        c.lineWidth=(4-i)*tail;c.stroke();
+      }
+      c.restore();
       c.save();c.globalCompositeOperation='lighter';c.lineCap='round';
       c.beginPath();c.moveTo(start.x,start.y);
       c.quadraticCurveTo(start.x+dx*.5-dy*k*swing,start.y+dy*.5+dx*k*swing,p.x+dx*k*12,p.y+dy*k*12);

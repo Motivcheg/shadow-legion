@@ -22,9 +22,11 @@ export function landscape(){
   const gradient=c.createLinearGradient(0,-920,0,1680);
   ['#788d99','#909da3','#586879','#494453','#645048','#707351','#68724e','#495943'].forEach((col,i)=>gradient.addColorStop(i/7,col));
   c.fillStyle=gradient;c.fillRect(left,top,span,span);
-  fill(-1086,240,1086,1660,'#425845');
-  fill(900,245,1090,1670,'#765849');
-  fill(-720,-530,460,790,'#403956');
+  for(const [x,y,r,tint] of [[-480,820,1080,'#354b3edd'],[1370,900,1060,'#795b45cf'],[-470,-280,660,'#3d384ee0']] as const){
+    const fade=c.createRadialGradient(x,y,0,x,y,r);
+    fade.addColorStop(0,tint);fade.addColorStop(1,'#293a2900');
+    c.fillStyle=fade;c.fillRect(x-r,y-r,r*2,r*2);
+  }
   for(let i=0;i<6500;i++){
     const x=left+rand()*span,y=top+rand()*span,r=10+rand()*86;
     const g=c.createRadialGradient(x,y,1,x,y,r);
@@ -33,7 +35,7 @@ export function landscape(){
   }
   c.lineJoin='round';
   const road:number[]=[];
-  for(let y=-850;y<1495;y+=18) road.push(450+Math.sin(y/105)*44*Math.min(1,Math.abs(y-1300)/210),y);
+  for(let y=-980;y<1495;y+=18) road.push(450+Math.sin(y/105)*44*Math.min(1,Math.abs(y-1300)/210),y);
   for(const p of [road,...trails,[-478,385,-478,-350]]){
     const stone=p[0]===-478;
     for(const [w,col] of [[152,'#917d5030'],[119,'#b4a07b40'],[105,'#917b5e66'],[91,stone?'#695776':'#bb9e7388']] as const) path(p,w,col);
@@ -98,7 +100,7 @@ export function landscape(){
   arc(450,1693,88,5,'#594e43');
   seal(450,1693,75,'#bfac80');
   seal(450,1395,57,'#c5a56e');
-  seal(450,165,129,'#ea9966');seal(450,-658,128,'#75e7fb');seal(-480,-335,133,'#a5e8ae');
+  seal(-480,-335,133,'#a5e8ae');
   pier(c);
   return tile;
 }

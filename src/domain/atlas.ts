@@ -5,7 +5,7 @@ import { coast,harborId,pierX } from './harbor';
 import { hunts } from './seals';
 export type Point={x:number;y:number};
 export const width=900, height=1610, north=820, wing=720, pass=255;
-export const areas=['Златоград','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name),'Грозовая гавань',...regions.map(r=>r.name)];
+export const areas=['Златоград','Пепельный тракт','Литейная','Пепельное капище','Ледяной разлом','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name),'Грозовая гавань',...regions.map(r=>r.name)];
 sites.forEach((s,i)=>areas[landId+i]=s.name);
 vistas.forEach((p,i)=>areas[vistaId+i]=p.name);
 hollows.forEach((p,i)=>areas[hollowId+i]=p.name);
@@ -25,8 +25,8 @@ export const places=[
   {x:450,y:1450,hint:'Кузнец, купец, склад и староста'},
   {x:450,y:1110,hint:'Начало охоты · руны и талисманы'},
   {x:450,y:705,hint:'Бойцы со щитами · броня'},
-  {x:450,y:165,hint:'Страж Пепла · ур. 5 · Клятва пепла'},
-  {x:450,y:-640,hint:'Владыка инея · ур. 9 · Сердце инея'},
+  {x:2910,y:-2250,hint:'Пепельный кантор · ур. 5 · Клятва пепла'},
+  {x:-3890,y:-5220,hint:'Собиратель зим · ур. 9 · Сердце инея'},
   {x:-445,y:945,hint:'Лёгкая охота · осколок с каждого ловчего'},
   {x:1345,y:945,hint:'Опасно · знак кузнеца с каждого рудокопа'},
   {x:-480,y:-335,hint:'Хранитель корней · эпический амулет'},
@@ -47,6 +47,15 @@ export const cityBlocks=[0,1].flatMap(side=>[
   [0,1610,142,1920],[155,1620,284,1745],[148,1800,372,1920],
 ].map(([l,t,r,b])=>side?[900-r,t,900-l,b]:[l,t,r,b]));
 export function move(p:Point,dx:number,dy:number,open=false) {
+  const nx=p.x+dx,ny=p.y+dy;
+  // Blend the region seams without opening the harbour, sealed cave or city blocks.
+  if(mainland(p)!==outer(nx,ny) && Math.hypot(dx,dy)<=150){
+    const south=Math.min(p.y,ny)>2280 || Math.min(p.y,ny)>1850 && Math.min(Math.abs(nx),Math.abs(p.x))>1750;
+    const flanks=Math.min(p.y,ny)>280 && Math.max(p.y,ny)<1210;
+    const passNorth=Math.max(p.y,ny)< -760 && Math.min(nx,p.x)>140 && Math.max(nx,p.x)<710;
+    if(south || flanks || passNorth){p.x=nx;p.y=ny;return;}
+  }
+  if(p.y<=-775 && p.y>=-960 && ny<=-775 && nx>140 && nx<710){p.x=nx;p.y=ny;return;}
   if(mainland(p))return march(p,dx,dy);
   if(exitLane(p.y+dy) && (p.x+dx>width+wing || p.x+dx< -wing)){
     p.x+=dx;p.y+=dy;return;
@@ -82,7 +91,10 @@ export function move(p:Point,dx:number,dy:number,open=false) {
 export function waypoint(from:Point,to:Point) {
   if(mainland(from)){
     if(mainland(to))return bearing(from,to);
-    return {x:from.x<0?-650:1550,y:1450};
+    if(from.x< -720 && from.y<=1920)return {x:-650,y:1450};
+    if(from.x>1620 && from.x<5200 && from.y>=-960 && from.y<=1920)return {x:1550,y:1450};
+    if(from.x< -6240 && from.y>1920)return {x:Math.min(from.x,-6480),y:1450};
+    return bearing(from,{x:3500,y:1450});
   }
   if(mainland(to)){
     if(southern(from))return waypoint(from,places[0]);

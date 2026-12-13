@@ -18,7 +18,7 @@ export const routes: Route[] = [
     mobs: [['Часовой','guard','shadow_plate',6], ['Литейщик','blade','bone_dagger',15], ['Лекарь','priest','wolf_fang',5]] },
   { name: 'Ворота крепости', level: 5, xp: 110, gold: 125,
     gate: 'Заверши первую главу', open: s => s.chapter > 1,
-    mobs: [['Страж Пепла','blade','ash_blade',4], ['Пикинёр','guard','moon_lance',8], ['Стрелок','archer','worn_mail',25]] },
+    mobs: [['Пепельный кантор','blade','ash_blade',4], ['Пикинёр','guard','moon_lance',8], ['Стрелок','archer','worn_mail',25]] },
 ];
 
 export const recipes = { shards: 12, marks: 30 };

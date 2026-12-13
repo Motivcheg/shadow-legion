@@ -77,7 +77,7 @@ it('стрелка ведёт через проход в обе стороны �
   for(const place of places.slice(0,7)){
     for(const [a,b] of [[place,places[7]],[places[7],place]]){
       const p={...a};
-      for(let i=0;i<900 && Math.hypot(p.x-b.x,p.y-b.y)>60;i++){
+      for(let i=0;i<4000 && Math.hypot(p.x-b.x,p.y-b.y)>60;i++){
         const next=waypoint(p,b);
         const angle=Math.atan2(next.y-p.y,next.x-p.x);
         move(p,6*Math.cos(angle),6*Math.sin(angle),true);

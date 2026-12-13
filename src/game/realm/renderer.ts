@@ -143,7 +143,10 @@ void main(){
   c=mix(c*vec3(.99-.08*north,.97-.07*ash,.94+.06*north-.1*ash),mist,haze);
   c*=1.04-dot(q,q)*.48;
   c+=vec3(.06,.029,.008)*max(.0,q.y-q.x);
-  c+=(grain-.5)*.021;
+  float luma=dot(c,vec3(.2126,.7152,.0722));
+  c=mix(vec3(luma),c,.80);
+  c=mix(c*vec3(.85,.94,1.04),c*vec3(1.06,1.015,.94),smoothstep(.12,.72,luma));
+  c+=(grain-.5)*.018;
   gl_FragColor=mode==1.?vec4(.055,.078,.15,.4):vec4(c,1.);
 }`;
 

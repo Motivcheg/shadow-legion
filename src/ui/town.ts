@@ -1,12 +1,13 @@
+import {chart} from './explore';
 import { mainland } from '../domain/continent';
-import { caravanCard,continentMap } from './continent';
+import { continentMap } from './continent';
 import { southPage } from './frontier';
 import { southern } from '../domain/frontier';
 import { harborId, offers } from '../domain/harbor';
 import { hunts, ready, unlocked } from '../domain/seals';
 import { getGame } from '../app/state';
 import { findItem, itemStatLine,rewardId,classLabel } from '../data/items';
-import { areas, area, places, trails, inTown } from '../domain/atlas';
+import { areas, area, places, inTown } from '../domain/atlas';
 import type { Field } from '../domain/field';
 import { perkText, stones, type Weapon } from '../domain/forge';
 import { openSales, openStorage } from './trade';
@@ -24,37 +25,17 @@ export function panel(title:string,html:string){
 }
 
 export function atlas(field:Field,south=southern(field.hero)){
-  if(mainland(field.hero))return panel('Континент · 50 × 50 км',continentMap(field));
-  if(south)return panel('Южный предел',southPage(field));
   const {x,y}=field.hero;
   const here=area(y,x);
   const journal=field.state.expedition;
   const open=unlocked(field.state);
   const voyage=field.state.voyage;
   const port=here===harborId;
-  panel('Златоград · окрестности',`${inTown(field.hero)?'<button class="btn gold" data-action="town" data-arg1="mainland" data-arg2="0">К восточным воротам</button><button class="btn" data-action="town" data-arg1="overview">Континент · 50 × 50 км</button>':''}<button class="btn gold" data-action="town" data-arg1="south">Южный предел ↓ · 11 областей</button>
-  ${inTown(field.hero)?caravanCard(field):''}
-  <svg class="atlas" viewBox="-930 -870 2760 3020" role="img" aria-label="Схема дорог. Белая точка — герой">
-    <path d="M0 -820H900V255H1620V1610H-720V255H0Z" fill="#253b38"/>
-    <path d="M135 1610H765V1920H135Z" fill="#435056"/>
-    <path d="M450 1490V1990" stroke="#ad946b" stroke-width="25"/>
-    <text x="450" y="2110" fill="#e1c385" text-anchor="middle">↓ Южный предел</text>
-    <path d="M0 -820H900V0H0Z" fill="#284560"/>
-    <path d="M1100 255V-785H1620V255Z" fill="#176370"/>
-    <text x="1350" y="-365" fill="#94f0ed" text-anchor="middle">Гавань</text>
-    <circle cx="1360" cy="-55" r="45" fill="#74ede4"/>
-    <path d="M900 255H1620V1610H900Z" fill="#553935"/>
-    ${open?'<path d="M-720 255V-530H-260V255Z" fill="#58486f"/><path d="M-480 -335V385" stroke="#ad946b" stroke-width="23"/>':''}
-    <path d="M1360 385V-545" stroke="#69cecb" stroke-width="23" stroke-dasharray="42 22"/>
-    <g fill="none" stroke="#ad946b" stroke-width="25">
-      <path d="M450 -640V1450"/>
-      ${trails.map(path=>'<polyline points="'+path.join(' ')+'"/>').join('')}
-    </g>
-    ${places.slice(0,open?8:7).map((p,i)=>`<g fill="${field.destination===i?'#75f5ef':'#ffdd9b'}"><circle cx="${p.x}" cy="${p.y}" r="45"/>
-      <text x="${p.x}" y="${Math.abs(x-p.x)<540 && Math.abs(y-p.y+125)<144?p.y+184:p.y-84}" text-anchor="middle">${areas[i]}</text></g>`).join('')}
-    ${hunts.map(h=>ready(field.state,h.elite)?'<text x="'+h.x+'" y="'+h.y+'" fill="#ffbe57">★</text>':'').join('')}
-    <circle cx="${y>1920?450:x}" cy="${Math.min(y,1920)}" r="62" fill="white" stroke="#129d99" stroke-width="24"/>
-  </svg>
+  panel('Златоград · земли дозора',`
+  ${inTown(field.hero)?'<button class="btn gold" data-action="town" data-arg1="mainland" data-arg2="0">К восточным воротам</button>':''}
+  ${continentMap(field)}
+  <details><summary>Южные долины</summary>${southPage(field)}</details>
+  <details><summary>Город, порт и печати</summary>
   <p>● Ты здесь · ${areas[here]}</p>
   <p class="statline">Выбери место и следуй за бирюзовой стрелкой. Она временно заменит метку задания.</p>
   ${field.destination!==undefined?'<button class="btn" data-action="route" data-arg1="-1">Убрать маршрут</button>':''}
@@ -82,7 +63,8 @@ export function atlas(field:Field,south=southern(field.hero)){
     <p class="statline">Венец корней · шанс 8%. До гарантированной добычи осталось побед · ${4-(journal?.victories??0)%4}</p>`:'<small>Обе печати откроют проход на севере рощи.</small>'}
   </div>
   ${[0,5,1,6,2,3,4].map(i=>`<button class="btn path-choice" data-action="route" data-arg1="${i}">${areas[i]} · ${Math.round(Math.hypot(x-places[i].x,y-places[i].y)/10)} м
-    <small>${places[i].hint}</small></button>`).join('')}`);
+    <small>${places[i].hint}</small></button>`).join('')}</details>`);
+  chart(field);
 }
 
 const services=`<nav class="quick-menu">

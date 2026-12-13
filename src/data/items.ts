@@ -9,14 +9,18 @@ export function weaponClass(d:ItemDef){
     case 'Посох':return 'mage';
   }
 }
+export function equipmentClass(d:ItemDef){
+  if(d.slot==='a')return d.id.startsWith('mage_')?'mage':d.id.startsWith('ranger_')?'ranger':'warrior';
+  return weaponClass(d);
+}
 export function equipmentLock(d:ItemDef,hero:{cls:string;level:number}){
-  const cls=weaponClass(d);
+  const cls=equipmentClass(d);
   if(d.slot==='w' && !cls)return 'Неизвестный тип оружия';
   if(cls && cls!==hero.cls)return 'Нужный класс · '+HEROES[cls].name;
   return (d.required??1)>hero.level?'Нужен ур. '+d.required:'';
 }
 export function classLabel(d:ItemDef){
-  const cls=weaponClass(d);
+  const cls=equipmentClass(d);
   return cls?HEROES[cls].name:'';
 }
 
@@ -113,6 +117,13 @@ const titles:Record<string,string>={
   void_reaver:'пустоты',ash_blade:'клятвы пепла',ember_tooth:'пепельной гончей',wave_breaker:'волнолома'
 };
 for(const base of [...ITEM_DEFS,...marineItems,...relics,ashBlade]){
+  if(base.slot==='a'){
+    for(const cls of ['mage','ranger']){
+      const id=cls+'_'+base.id;
+      variants.set(id,{...base,id,name:(cls==='mage'?'Мантия':'Куртка')+' · '+base.name});
+    }
+    continue;
+  }
   if(base.slot!=='w' || !titles[base.id])continue;
   for(const [cls,family] of [['ranger','Лук'],['mage','Посох']]){
     const id=cls+'_'+base.id;
@@ -136,7 +147,7 @@ export function itemStatLine(d: ItemDef): string {
   if (d.atk) parts.push('Атака +' + d.atk);
   if (d.hp) parts.push('Здоровье +' + d.hp);
   if (d.def) parts.push('Защита +' + d.def);
-  if(d.id==='tide_shell')parts.push('Рывок в бою даёт щит на 6% макс. ОЗ');
+  if(d.id.endsWith('tide_shell'))parts.push('Рывок в бою даёт щит на 6% макс. ОЗ');
   if(d.id==='storm_eye')parts.push('Умение даёт 12 ярости');
   return parts.join(' · ') || 'Без свойств';
 }

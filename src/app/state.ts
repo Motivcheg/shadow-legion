@@ -7,6 +7,14 @@ import { findItem, equipmentLock, weaponClass } from '../data/items';
 
 export interface GameState {
   v: number;
+  explored?:string[];
+  opened?:string[];
+  flasks?:number;
+  audio?:boolean;
+  fieldNotes?:number;
+  tempered?:boolean;
+  crafted?:boolean;
+
   vault?: {id:string; weapon?:import('../domain/forge').Weapon}[];
   stonesFound?:number[];
   orders?:number;
@@ -127,7 +135,7 @@ export function statsOf(id: string, gear = gearOf(id), equipped = equippedOf()) 
 export function previewEquipment(itemId:string, uid?:number) {
   const s=getGame();
   const item=findItem(itemId);
-  if (!item) return;
+  if (!item || item.slot==='a' && equipmentLock(item,s)) return;
   const hero='hero_'+s.cls;
   const gear={...gearOf(hero)};
   if(item.slot==='w') {
@@ -238,7 +246,7 @@ export function equipItem(id: string, uid?: number): boolean {
   const c = s.inventory?.[id] ?? 0;
   if (c <= 0) return false;
   const d = findItem(id);
-  if (!d) return false;
+  if (!d || equipmentLock(d,s)) return false;
   s.equipped = s.equipped ?? {};
   const prev = s.equipped[d.slot];
   if (d.slot === 'w') {

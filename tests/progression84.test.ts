@@ -101,7 +101,7 @@ it('directional strike only hits the front of the cone',()=>{
 it('eastern road connects both ways, mounted speed and combat dismount',()=>{
   const f=new Field(()=>{});
   f.hero={x:450,y:1450};
-  f.ride();f.step(.04,1,0,false);
+  f.state.level=10;f.ride();f.step(.04,1,0,false);
   expect(f.hero.x-450).toBeCloseTo(155*.85*3.5*.04);
   for(let i=0;i<80;i++)move(f.hero,20,0);
   expect(mainland(f.hero)).toBe(true);
@@ -117,7 +117,7 @@ it('eastern road connects both ways, mounted speed and combat dismount',()=>{
 });
 it('misses, fully absorbed hits and failed actions leave riders mounted',()=>{
   const f=new Field(()=>{});
-  f.ride();
+  f.state.level=10;f.ride();
   f.act('attack');
   expect(f.mounted).toBe(true);
   const m=f.mobs[0],hp=f.hp;

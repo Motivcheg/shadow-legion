@@ -1,7 +1,7 @@
 import {it,expect} from 'vitest';
 import {sites,vistas,river,crossings,centre,mainland} from '../src/domain/continent';
 import {hollows} from '../src/domain/landscape';
-import {waypoint,move,type Point} from '../src/domain/atlas';
+import {waypoint,move,places,type Point} from '../src/domain/atlas';
 
 const nodes=[...sites,...vistas,...hollows];
 function follow(start:Point,to:Point){
@@ -63,3 +63,14 @@ it('cross in both directions only at the two intact bridges',()=>{
     }
   }
 });
+
+it('new sanctuaries and settlements connect to the market',()=>{
+  const failures=[];
+  for(const from of [...nodes,places[3],places[4]]){
+    for(const [a,b] of [[from,places[0]],[places[0],from]]){
+      const r=follow(a,b);
+      if(r.error)failures.push([a.x,b.x,r]);
+    }
+  }
+  expect(failures).toEqual([]);
+},30000);

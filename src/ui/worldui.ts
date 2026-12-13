@@ -1,8 +1,8 @@
+import {chapters,claimChapter} from '../domain/chronicle';
 import { residents } from '../domain/atlas';
 import { distance } from '../domain/field';
 import { careers,learned } from '../domain/mastery';
 import { inTown } from '../domain/atlas';
-import { continentMap } from './continent';
 import { visit, atlas,panel } from './town';
 import { bounties } from '../domain/bounties';
 import { updateBounties } from './bounties';
@@ -18,10 +18,36 @@ import { persist } from '../services/save';
 import { renderHud } from './hud';
 import { el, show } from './router';
 
+import {radar,lab} from './explore';
+let audio:AudioContext|undefined;
+function note(freq:number,duration=.1){
+  if(!audio || !world?.state.audio)return;
+  const osc=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+  osc.type='triangle';osc.frequency.setValueAtTime(freq,t);osc.frequency.exponentialRampToValueAtTime(freq*.45,t+duration);
+  g.gain.setValueAtTime(.095,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);
+  osc.connect(g).connect(audio.destination);osc.start();osc.stop(t+duration);
+}
 let world:Field | undefined;
 
 export function town(id:string,arg=''){
   if(!world) return;
+  if(id==='audio'){
+    audio??=new AudioContext();void audio.resume();
+    world.state.audio=!world.state.audio;persist(world.state);
+    el('audio-opt').textContent=world.state.audio?'Звук · вкл':'Звук · выкл';note(680,.3);return;
+  }
+  if(id==='sandbox'){panel('Разработчик · альфа','');lab(world);return;}
+  if(id==='story'||id==='claimChapter'){
+    const s=world.state;
+    if(id==='claimChapter' && claimChapter(s)){persist(s);renderHud();updateBounties();note(960,.3);}
+    const index=s.fieldNotes??0,c=chapters[index];
+    panel('Хроника · Пепельный дозор',c?`<div class="card"><small>Глава ${index+1} из ${chapters.length}</small>
+      <h2>${c.title}</h2><p>${c.tale}</p><b>${c.task}</b>
+      <p>Награда · ${50+25*index} золота и 3 руны</p>
+      ${c.done(s)?'<button class="btn gold" data-action="town" data-arg1="claimChapter">Забрать награду</button>':'<button class="btn" data-action="route" data-arg1="'+c.route+'">Показать путь</button>'}</div>`:
+      '<div class="card">Колокола снова звучат над Златоградом. На юге отзывается девятый. Дозорных было восемь.</div>');
+    return;
+  }
   if(id==='caravan'){
     if(world.caravan(arg)){
       if(arg==='supply'){
@@ -32,7 +58,7 @@ export function town(id:string,arg=''){
     else el('town-title').textContent='Рейс недоступен · выйди из боя';
     return;
   }
-  if(id==='overview')return panel('Златоград · континент',continentMap(world));
+  if(id==='overview')return atlas(world);
   if(id==='mainland'){
     if(world.voyageTo(Number(arg)))openWorld();
     else el('town-title').textContent='Переход недоступен в бою';
@@ -115,6 +141,12 @@ function mount(field:Field) {
   const ride=el('ride'),talk=el('talk');
   const nearby=()=>inTown(field.hero)?residents.filter(p=>distance(p,field.hero)<128).sort((a,b)=>distance(a,field.hero)-distance(b,field.hero))[0]:undefined;
   talk.onclick=()=>{const p=nearby();if(p && active())visit(field,p.id);};
+  let nextRadar=0,explored=field.state.explored?.length??0;
+  el('radar').onclick=()=>atlas(field);
+  el('cache').onclick=()=>{if(active()){field.lootChest();note(970,.28);}};
+  el('heal').onclick=()=>{if(active()&&field.drink())note(590,.36);};
+  el('audio-opt').textContent=field.state.audio?'Звук · вкл':'Звук · выкл';
+  document.addEventListener('pointerdown',()=>{if(field.state.audio&&!audio){audio=new AudioContext();void audio.resume();}});
   ride.onclick=()=>{if(active())field.ride();};
   const dash=el<HTMLButtonElement>('dash');
   let held:number|null=null;
@@ -198,7 +230,17 @@ function mount(field:Field) {
     if (!active()) return;
     const x=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft') || stick.motion.vx;
     const y=pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp') || stick.motion.vy;
+    const hpBefore=field.hp,oldLoot=field.lootTime;
     field.step(dt,x,y,held!==null || keys.has('Space'));
+    if(field.hp<hpBefore)note(114);
+    if(field.lootTime>oldLoot)note(760,.21);
+    if(field.effects.some(e=>e.life>=.4 && e.life<.4+dt && e.text && !e.text.startsWith('−')))note(260);
+    if(now>=nextRadar){
+      if(explored!==(field.state.explored?.length??0)){explored=field.state.explored?.length??0;persist(field.state);}
+      radar(field);nextRadar=now+140;
+      el('cache').hidden=!field.chest;
+      text(el('heal'),field.drinkDelay>0?'♥ '+Math.ceil(field.drinkDelay)+' с':'♥ ×'+(field.state.flasks??3));
+    }
     if(!field.hp) reset();
     view.draw(field);
     el('fallen').hidden=!!field.hp;
@@ -222,7 +264,7 @@ function mount(field:Field) {
     const npc=nearby();
     talk.hidden=!npc;
     if(npc)text(talk,'Говорить · '+npc.name);
-    text(ride,field.mounted?'Спешиться':'В седло');
+    text(ride,field.mounted?'Спешиться':field.state.level<10?'Конь · 10':'В седло');
     const career=careers[field.state.cls];
     for(const [b,key,title] of [[first,'first',career[2]],[second,'second',career[3]],[low,'low','Выпад']] as const){
       const timer=field.timers[key];

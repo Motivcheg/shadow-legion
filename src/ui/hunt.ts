@@ -33,7 +33,7 @@ const shapes:Record<string,string>={
   twilight_aegis:'M4 9 20 4 36 9 Q35 30 20 36 Q5 29 4 9Z M20 9 27 19 20 30 13 19Z',
 };
 export function icon(id:string) {
-  if(id.startsWith('mage_') || id.startsWith('ranger_'))id=id.split('_')[0];
+  if(id.startsWith('mage_') || id.startsWith('ranger_'))id=findItem(id)?.slot==='a'?id.slice(id.indexOf('_')+1):id.split('_')[0];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${shapes[id.startsWith('arm_')?id.split('_')[1]:id] ?? shapes.rust_blade}"/></svg>`;
 }
 
@@ -48,21 +48,31 @@ export function bagItems() {
   return items;
 }
 
+let filter='all';
+const resourceIcon=(i:number)=>'<span class="ore">'+['⬟','◈','◆','♥','✹'][i]+'</span>';
 export function openInventory() {
   const s=getGame(), f=forge(s), stock=supplies(s);
-  const slots=bagItems().map(({id,uid,badge})=>{
+  const tabs=[['all','Всё'],['w','Оружие'],['a','Броня'],['t','Бижутерия'],['r','Ресурсы'],['q','Задания']];
+  const slots=bagItems().filter(e=>filter==='all'||findItem(e.id)?.slot===filter).map(({id,uid,badge})=>{
     const d=findItem(id)!;
     return `<button class="bag-slot" style="--grade:${d.color}" aria-label="${d.name} ${badge}"
-      data-action="inspect" data-arg1="${id}" data-arg2="${uid}">${icon(id)}<span>${badge}</span></button>`;
+      data-action="inspect" data-arg1="${id}" data-arg2="${uid}">${icon(id)}<small class="required">${d.required??1}</small><span>${badge}</span></button>`;
   });
+  if(filter==='all'||filter==='r')resources.forEach((r,i)=>slots.push('<div class="material">'+resourceIcon(i)+'<small>'+r+'</small><b>×'+(s.materials?.[r]??0)+'</b></div>'));
+  if(filter==='q'||filter==='all'){
+    if(s.caravan==='deliver')slots.push('<div class="material">▤ Груз обоза</div>');
+    for(const seal of s.expedition?.seals??[])slots.push('<div class="material">✧ Печать '+seal+'</div>');
+  }
   const count=Math.max(36,Math.ceil(slots.length/6)*6);
   el('inventory-body').innerHTML=`<div class="row"><b>${s.gold} золота · Рун ${stock.runes}</b>
     <small>Торговля и заточка в городе</small></div>
-    <p class="statline">${slots.length?'Нажми или удерживай предмет, чтобы открыть его свойства.':'Сумка пуста. Ищи добычу за городом.'}</p>
+    <div class="tabs">${tabs.map(([k,t])=>'<button class="btn small" data-filter="'+k+'" aria-pressed="'+(filter===k)+'">'+t+'</button>').join('')}</div>
+    <p class="statline">${filter==='q'&&!slots.length?'Здесь появятся печати и груз обоза.':slots.length?'Нажми или удерживай предмет, чтобы открыть его свойства.':'Сумка пуста. Ищи добычу за городом.'}</p>
     <div class="bag-grid">${slots.join('')}${'<i></i>'.repeat(count-slots.length)}</div>
     <div class="card">${resources.map(r=>r+' ×'+(s.materials?.[r]??0)).join(' · ')}</div>
     <div class="card"><b>Талисманы</b><p>${keys.map(k=>stones[k][0]+' ×'+f.gems[k]).join(' · ')}</p>
     <p class="statline">Знаки кузнеца · ${f.marks} · Осколки · ${f.shards} · Жемчуг · ${s.voyage?.pearls??0}</p></div>`;
+  el('inventory-body').querySelectorAll<HTMLButtonElement>('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter!;openInventory();});
   show('screen-inventory');
   for(const slot of document.querySelectorAll<HTMLButtonElement>('#inventory-body .bag-slot')) {
     let timer:number|undefined;
@@ -116,7 +126,7 @@ export function inspect(id:string,uid:number) {
   const box=el<HTMLDialogElement>('item-sheet');
   box.innerHTML=`<div class="row"><b style="color:${d.color}">${d.name} ${w?'+'+w.level:''}</b>
     <button class="btn small" data-action="closeItem">Закрыть</button></div>
-    <p>${d.family?d.family+' · '+classLabel(d)+' · ур. '+d.required:SLOT_LABEL[d.slot]} · ${RARITY_LABEL[d.rarity]}</p>
+    <p>${d.family?d.family+' · '+classLabel(d)+' · ур. '+d.required:SLOT_LABEL[d.slot]+' · '+classLabel(d)} · ${RARITY_LABEL[d.rarity]}</p>
     <p>${itemStatLine(d)}</p>
     ${w && perkText(w)?'<p class="perk">'+perkText(w)+'</p>':''}
     ${comparison(id,uid)}
@@ -149,6 +159,7 @@ export function openForge(uid=forge(getGame()).active,notice='') {
   const {weapon:w,level,cost,chance}=plan;
   const title=w ? findItem(w.id)?.name ?? 'Стартовое оружие' : 'Броня героя';
   const space=w && sockets(w)>w.gems.length;
+  const expanded=Array.from(el('forge-body').querySelectorAll('details[open] summary')).map(s=>s.textContent);
   el('forge-body').innerHTML=`<div class="row">
     <button class="btn small" data-action="openForge">Моё оружие</button>
     <button class="btn small" data-action="openForge" data-arg1="0">Броня</button>
@@ -178,12 +189,12 @@ export function openForge(uid=forge(getGame()).active,notice='') {
     }).join('')}`:''}
     <h2>Мастерская · ур. ${s.level}</h2>
     <p class="statline">Железо, шкуры и янтарь падают с разных врагов. Сердца дают элитные враги, ядра — боссы. Золотой и багровый грейды с 25-го уровня.</p>
-    ${designs(s).map(({id,cost})=>{
+    ${(['w','a','t'] as const).map(slot=>'<details class="card"><summary>'+SLOT_LABEL[slot].toUpperCase()+'</summary>'+designs(s).filter(d=>findItem(d.id)?.slot===slot).map(({id,cost})=>{
       const d=findItem(id)!;
-      return `<div class="card"><b style="color:${d.color}">${d.name} · ${itemStatLine(d)}</b>
-        <p>${cost.map((n,i)=>n?resources[i]+' '+(s.materials?.[resources[i]]??0)+'/'+n:'').filter(Boolean).join(' · ')}</p>
+      return `<div class="card"><b class="recipe" style="color:${d.color}">${icon(id)}${d.name} · ${itemStatLine(d)}</b>
+        <p>${cost.map((n,i)=>n?resourceIcon(i)+resources[i]+' '+(s.materials?.[resources[i]]??0)+'/'+n:'').filter(Boolean).join(' · ')}</p>
         <button class="btn" data-action="craft" data-arg1="mat:${id}" ${cost.some((n,i)=>n>(s.materials?.[resources[i]]??0))?'disabled':''}>Создать</button></div>`;
-    }).join('')}
+    }).join('')+'</details>').join('')}
     <h2>Создание за осколки</h2>
     <p class="statline">Осколки · ${f.shards} · Золото · ${s.gold}. Разбирай вещи в сумке. У нового оружия одно случайное свойство, у эпического — два.</p>
     ${patterns.map(p=>{
@@ -194,6 +205,7 @@ export function openForge(uid=forge(getGame()).active,notice='') {
     }).join('')}
     <div class="card"><b>${findItem(rewardId('ash_blade',s.cls))!.name}</b> · ${itemStatLine(findItem('ash_blade')!)}
     <button class="btn" data-action="craft" data-arg1="ash_blade" ${f.marks<recipes.marks?'disabled':''}>Заказать · ${f.marks}/${recipes.marks} знаков</button></div>`;
+  for(const d of el('forge-body').querySelectorAll('details'))if(expanded.includes(d.querySelector('summary')?.textContent??''))d.open=true;
   show('screen-forge');
   if(!notice || notice==='Предмет создан') el('screen-forge').scrollTop=0;
 }

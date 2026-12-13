@@ -1,30 +1,13 @@
-import { frontierStart,regions,roads,rim } from '../domain/frontier';
+import { frontierStart,regions } from '../domain/frontier';
 import { wardens,firstWarden } from '../domain/threat';
 import { findItem } from '../data/items';
 import type { Field } from '../domain/field';
 
 export function southPage(f:Field){
   const found=(i:number)=>f.state.stonesFound?.includes(frontierStart+i);
-  const roadLines=roads.map(line=>'<polyline points="'+line.filter((_,k)=>k%2===0 || k===line.length-1).map(p=>p.x+','+p.y).join(' ')+'"/>').join('');
-  const outline=(i:number)=>Array.from({length:92},(_,k)=>{
-    const a=2*Math.PI*k/92,d=rim(i,a);
-    return Math.round(regions[i].x+Math.cos(a)*d)+','+Math.round(regions[i].y+Math.sin(a)*d);
-  }).join(' ');
   const pass=f.resting;
   const {x,y}=f.hero;
-  return `<button class="btn" data-action="town" data-arg1="north">↑ Златоград и северные земли</button>
-    <svg viewBox="-6150 770 12500 12400" class="southern-map" aria-label="Южный предел" role="img">
-      <g fill="none" stroke="#424c42" stroke-width="370" stroke-linecap="round" stroke-linejoin="round">${roadLines}</g>
-      ${regions.map((r,i)=>`<polygon points="${outline(i)}" fill="#${r.land.toString(16)}" stroke="${f.destination===i+frontierStart?'#95fff4':'#857a61'}" stroke-width="55"/>`).join('')}
-      <g fill="none" stroke="#dbc294" stroke-width="55" stroke-dasharray="112 72">${roadLines}</g>
-      <text x="450" y="1460">Златоград</text>
-      ${regions.map((r,i)=>`<g transform="translate(${r.x} ${r.y})">
-        <path d="M0 -180L135 0 0 180 -135 0Z" fill="${found(i)?'#8af8ea':'#e2cb94'}" stroke="#172330" stroke-width="42"/>
-        <text y="${i===5?540:-320}">${r.name}</text>
-        <text y="${i===5?-320:500}" class="range">ур. ${r.level}</text>
-      </g>`).join('')}
-      <circle cx="${x}" cy="${Math.max(y,1830)}" r="141" fill="white" stroke="#167579" stroke-width="66"/>
-    </svg>
+  return `
     <p class="statline">Белая точка — герой. Подойди к камню в центре области, чтобы открыть его. Вне боя у камня или в городе можно перейти к любому открытому камню.</p>
     <div class="row"><b>Открыто · ${f.state.stonesFound?.length??0} / ${regions.length}</b>
       ${f.destination!==undefined?'<button class="btn small" data-action="route" data-arg1="-1">Убрать путь</button>':''}</div>

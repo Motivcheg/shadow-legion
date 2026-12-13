@@ -45,7 +45,7 @@ it.each([0,1,2,3,4,5,6,7,8,9])('пеший маршрут из места %i в 
   const port=places[harborId];
   for(const [a,b] of [[places[i],port],[port,places[i]]]){
     const p={x:a.x,y:a.y};
-    for(let j=0;j<900 && distance(p,b)>12;j++){
+    for(let j=0;j<4000 && distance(p,b)>12;j++){
       const to=waypoint(p,b);
       const d=Math.min(1,6/Math.max(1,distance(to,p)));
       move(p,(to.x-p.x)*d,(to.y-p.y)*d,true);

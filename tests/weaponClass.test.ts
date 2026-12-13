@@ -25,8 +25,12 @@ for(const cls of classes){
         }
       }
     }
-    addItem('worn_mail');
-    expect(equipItem('worn_mail')).toBe(true);
+    for(const owner of classes){
+      const id=rewardId('worn_mail',owner);
+      addItem(id);
+      expect(!!previewEquipment(id)).toBe(owner===cls);
+      expect(equipItem(id)).toBe(owner===cls);
+    }
   });
   it(cls+' receives usable shop and forge rewards with equivalent stats',()=>{
     initNewGame(cls);

@@ -1,0 +1,72 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Картограф · Златоград</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101a1e;color:#ede4ce;display:grid;grid-template-columns:285px 1fr;height:100vh;font:14px/1.45 system-ui}
+aside{padding:19px;overflow:auto;border-right:1px solid #43534c}h1{font:28px Georgia;margin:6px 0 18px}small,output{color:#a7c7b8}button,input,select,textarea{background:#1c292c;color:inherit;border:1px solid #46554e;padding:9px;border-radius:6px;max-width:100%;font:inherit}button,select{cursor:pointer}button:hover,button.on{background:#395348;border-color:#c4a165}
+section{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:9px 0}input,select,textarea{width:100%;margin:4px 0 8px}#save{background:#d7b272;color:#172225;font-weight:bold}main{position:relative;min-width:0}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crosshair}output{position:absolute;left:18px;bottom:18px;background:#102025df;padding:8px;pointer-events:none}#list button{width:100%;text-align:left;margin-top:4px}#msg{color:#f5cb82}label{display:block}
+</style>
+<aside><small>SHADOW LEGION　/　0.94</small><h1>Картограф</h1>
+<select id="jump"></select><section><button id="local">10 × 10 км</button><button id="full">Континент</button></section>
+<div id="tools"></div><label>Название<input id="title" maxlength="65" placeholder="Северный дозор"></label>
+<label>Радиус кисти, м<input type="number" id="radius" value="60" min="2" max="2000"></label>
+<label>Перепад высоты, м<input type="number" id="height" min="-500" max="500" value="25"></label>
+<textarea id="note" rows="2" maxlength="800" placeholder="Что должно быть в этом месте?"></textarea>
+<section><button id="undo">Отменить</button><button id="redo">Вернуть</button><button id="save">Скачать JSON</button><button id="load">Загрузить</button></section>
+<input type="file" id="file" accept=".json" hidden>
+<div id="msg"></div><small>Колесо — масштаб. Правая кнопка — перемещение. Дороги, реки и рельеф рисуй с зажатой кнопкой. Щелчок по записи переносит к метке. Черновик хранится в браузере.</small><div id="list"></div></aside>
+<main><canvas id="map"></canvas><output id="coords"></output></main>
+<script>/*world*/
+const base=source.default,$=id=>document.getElementById(id),map=$('map'),g=map.getContext('2d');
+const colors={'Обзор':'#aaa','Метка':'#f2d991','Город':'#e8916d','Дорога':'#ffd492','Река':'#64d0ec','Рельеф':'#c49571','Лес':'#78ba78','Лагерь':'#dc675c','Босс':'#cc98ff','Сундук':'#ffd044'};
+let x=450,y=1450,k=.06,items=[],redo=[],tool='Обзор',drag,line,prev;
+const W=()=>map.width,H=()=>map.height;
+const xy=([a,b])=>[(a-x)*k+W()/2,(b-y)*k+H()/2];
+const world=e=>[Math.round(x+(e.offsetX-W()/2)/k),Math.round(y+(e.offsetY-H()/2)/k)];
+function stroke(path,col,w){g.beginPath();for(const p of path)g.lineTo(...xy(p));g.lineWidth=w;g.strokeStyle=col;g.lineCap=g.lineJoin='round';g.stroke()}
+function tag(p,name,col,r){const [a,b]=xy(p);g.fillStyle=col;g.beginPath();g.arc(a,b,r,0,7);g.fill();g.lineWidth=4;g.strokeStyle='#162528';g.strokeText(name,a+9,b-6);g.fillText(name,a+9,b-6)}
+function draw(){
+ g.fillStyle='#233b37';g.fillRect(0,0,W(),H());g.font='13px system-ui';
+ const grid=10**Math.ceil(Math.log10(65/k));
+ for(let i=Math.floor((x-W()/2/k)/grid);i*grid<x+W()/2/k;i++)stroke([[i*grid,y-H()/k],[i*grid,y+H()/k]],'#38504a',1);
+ for(let j=Math.floor((y-H()/2/k)/grid);j*grid<y+H()/2/k;j++)stroke([[x-W()/k,j*grid],[x+W()/k,j*grid]],'#38504a',1);
+ stroke(base.river,'#447e92',Math.max(3,k*330));for(const road of base.roads)stroke(road,'#a89974',Math.max(1,k*66));
+ const used=[];for(const p of base.places){
+ const a=[p.x,p.y],show=!used.some(b=>Math.abs(a[0]-b[0])*k<110&&Math.abs(a[1]-b[1])*k<18);
+ tag(a,show?p.name:'','#d4c8a7',3);if(show)used.push(a)}
+ for(const m of [...items,...line?[line]:[]]){
+ const col=colors[m.kind];if(m.path.length>1||['Лес','Рельеф'].includes(m.kind))stroke([...m.path,m.path.at(-1)],col+'77',Math.max(4,m.radius*20*k));
+ tag(m.path[0],m.name+(m.kind==='Рельеф'?' '+m.height+' м':''),col,6)}
+ $('coords').value='Сетка '+grid/10+' м　·　ширина '+(W()/k/10000).toFixed(2)+' км　·　'+(prev?prev.join(' / '):'');
+}
+function go(a,b,span){x=a;y=b;k=Math.min(W(),H())/span;draw()}
+function update(){
+ const data={format:'shadow-legion-map-1',unitsPerMetre:10,items};
+ try{localStorage.setItem('legionDraft',JSON.stringify(data))}catch{$('msg').textContent='Скачай JSON для сохранения'}
+ $('list').replaceChildren();items.forEach((m,i)=>{const btn=document.createElement('button');btn.textContent=(i+1)+' · '+m.name;btn.onclick=()=>go(...m.path[0],Math.max(4000,m.radius*50));$('list').prepend(btn)});
+ draw();return data
+}
+function valid(d){return d?.format==='shadow-legion-map-1'&&Array.isArray(d.items)&&d.items.length<=2000&&d.items.every(m=>m&&Object.hasOwn(colors,m.kind)&&typeof m.name==='string'&&typeof m.note==='string'&&Number.isFinite(m.radius)&&m.radius>0&&m.radius<=2000&&Number.isFinite(m.height)&&Array.isArray(m.path)&&m.path.length&&m.path.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1000000)))}
+function choose(t){tool=t;for(const b of $('tools').querySelectorAll('button'))b.classList.toggle('on',b.textContent===t)}
+const palette=document.createElement('section');$('tools').append(palette);
+for(const [t,col] of Object.entries(colors)){const b=document.createElement('button');b.textContent=t;b.style.color=col;b.onclick=()=>choose(t);palette.append(b)}choose(tool);
+base.places.forEach((p,i)=>$('jump').add(new Option(p.name,i)));$('jump').onchange=e=>{const p=base.places[e.target.value];go(p.x,p.y,7000)};
+$('local').onclick=()=>go(450,1450,100000);$('full').onclick=()=>go(8400,1450,500000);
+map.oncontextmenu=e=>e.preventDefault();
+map.onwheel=e=>{e.preventDefault();const a=world(e);k=Math.max(.00065,Math.min(2,k*(e.deltaY<0?1.25:.8)));const b=world(e);x+=a[0]-b[0];y+=a[1]-b[1];draw()};
+map.onpointerdown=e=>{
+ map.setPointerCapture(e.pointerId);
+ if(tool==='Обзор'||e.button!==0){drag=[e.offsetX,e.offsetY,x,y];return}
+ if(!$('radius').reportValidity()||!$('height').reportValidity())return;
+ line={kind:tool,name:$('title').value.trim()||tool+' '+(items.length+1),note:$('note').value,radius:+$('radius').value||60,height:+$('height').value,path:[world(e)]};draw()
+};
+map.onpointermove=e=>{prev=world(e);if(drag){x=drag[2]+(drag[0]-e.offsetX)/k;y=drag[3]+(drag[1]-e.offsetY)/k}
+ if(line&&['Дорога','Река','Лес','Рельеф'].includes(tool)){const a=line.path.at(-1);if(Math.hypot(a[0]-prev[0],a[1]-prev[1])*k>3)line.path.push(prev)}
+ draw()};
+map.onpointerup=()=>{drag=null;if(line){items.push(line);line=null;redo=[];update()}};
+map.onpointercancel=()=>{drag=line=null;draw()};
+$('undo').onclick=()=>{if(items.length)redo.push(items.pop());update()};
+$('redo').onclick=()=>{if(redo.length)items.push(redo.pop());update()};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(update(),null,2)],{type:'application/json'}));a.download='zlatograd.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('load').onclick=()=>$('file').click();$('file').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!valid(data))throw Error();if(items.length&&!confirm('Заменить черновик загруженной картой?'))return;items=data.items;redo=[];update();$('msg').textContent='Загружено: '+items.length}catch{$('msg').textContent='Проверь формат файла'}finally{e.target.value=''}};
+try{const d=JSON.parse(localStorage.getItem('legionDraft'));if(valid(d))items=d.items}catch{}
+window.onresize=()=>{map.width=map.clientWidth;map.height=map.clientHeight;draw()};onresize();go(x,y,18000);update();
+</script></html>

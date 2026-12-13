@@ -16,7 +16,7 @@
     <div id="class-list"></div>
     <div id="class-info"></div>
     <button class="btn gold" data-action="pickClass" id="start-game">Войти в Златоград</button>
-    <p class="statline">Альфа 0.93 · Сохранение на устройстве</p>
+    <p class="statline">Альфа 0.94 · Сохранение на устройстве</p>
   </div>
 </div>
 <div id="screen-world" class="screen">
@@ -39,6 +39,8 @@
       <button data-action="openInventory" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l2 13H3z M9 9V6a3 3 0 1 1 6 0v3M8 14h8"/></svg>Сумка</button>
     </div>
     <button class="map-key" id="talk" hidden>Говорить</button>
+    <button class="map-key" id="heal">Настой</button><button class="map-key" id="cache" hidden>Тайник</button>
+    <canvas id="radar" width="190" height="190" aria-label="Мини-карта"></canvas>
     <button class="map-key" id="ride">В седло</button>
     <div id="combat-pad">
       <button id="first" hidden></button><button id="second" hidden></button>
@@ -81,6 +83,9 @@
 <div id="screen-menu" class="screen drawer">
   <div class="topnav"><button class="backbtn" data-action="openWorld">‹ На карту</button><b>Меню</b></div>
   <nav class="quick-menu">
+    <button class="btn" data-action="town" data-arg1="story">Хроника · обучение</button>
+    <button class="btn" data-action="town" data-arg1="sandbox">Меню разработчика</button>
+    <button class="btn" data-action="town" data-arg1="audio" id="audio-opt">Звук</button>
     <button class="btn" data-action="openHero">Персонаж</button>
     <button class="btn" data-action="openInventory">Сумка</button>
     <button class="btn" data-action="talents">Таланты</button>

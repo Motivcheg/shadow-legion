@@ -1,3 +1,4 @@
+import {chapters} from '../domain/chronicle';
 import { getGame } from '../app/state';
 import { bounties, progress, collect } from '../domain/bounties';
 import { supplies } from '../domain/forge';
@@ -7,14 +8,16 @@ import { el, show } from './router';
 export function updateBounties() {
   const s=getGame();
   const ready=bounties.filter(t=>progress(s,t.id)>=t.goal && !s.bounties?.claimed.includes(t.id));
+  const count=ready.length+Number(!!chapters[s.fieldNotes??0]?.done(s));
   const badge=el('jobs');
-  badge.textContent=ready.length?'Награды · '+ready.length:'Задания';
-  badge.classList.toggle('ready',ready.length>0);
+  badge.textContent=count?'Награды · '+count:'Задания';
+  badge.classList.toggle('ready',count>0);
 }
 
 export function openBounties(message='') {
   const s=getGame();
   el('jobs-body').innerHTML=`<div class="row"><b>Рун · ${supplies(s).runes}</b><b>Золото · ${s.gold}</b></div>
+    <button class="btn gold" data-action="town" data-arg1="story">Хроника · ${chapters[s.fieldNotes??0]?.title??'Завершено'}</button>
     <p class="statline">Задания выполняются одновременно с первой охоты. Награду можно получить один раз.</p>
     <p role="status">${message}</p>`+bounties.map(t=>{
       const count=progress(s,t.id);

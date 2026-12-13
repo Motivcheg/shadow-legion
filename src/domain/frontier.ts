@@ -104,6 +104,18 @@ export function terrain(x:number,y:number){
     if(radius-d>edge){edge=radius-d;zone=n.zone;}
     if(d<road){road=d;closest=i;}
   }
+  // Beyond the gate the former island rims are foothills, not barriers.
+  // Use the nearest valley for terrain between the old road samples.
+  if(y>2250 || Math.abs(x-450)>1250){
+    if(edge<0){
+      let min=Infinity;
+      for(const [i,r] of regions.entries()){
+        const d=(r.x-x)**2+(r.y-y)**2;
+        if(d<min){min=d;zone=i;}
+      }
+    }
+    edge=Math.max(90,edge);
+  }
   return {edge,zone,road,closest};
 }
 export function elevation(x:number,y:number){

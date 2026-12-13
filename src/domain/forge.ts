@@ -139,7 +139,7 @@ export function enhance(s:GameState,uid:number,random=Math.random) {
     return false;
   }
   if (weapon) {
-    if (success) weapon.level++;
+    if (success){weapon.level++;s.tempered=true;}
     weapon.fails=success ? 0 : (weapon.fails ?? 0)+1;
   } else {
     if (success) armor.a++;

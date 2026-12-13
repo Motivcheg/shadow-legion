@@ -6,9 +6,9 @@ import { supplies } from './forge';
 export const bounties = [
   {id:'road', title:'Безопасный тракт', target:'Грабители и разведчики', kinds:[0,1], goal:4, runes:3, gold:60},
   {id:'mill', title:'Потушить горны', target:'Литейщики и часовые', kinds:[2,3], goal:5, runes:6, gold:100},
-  {id:'gate', title:'Путь на север', target:'Страж Пепла', kinds:[5], goal:1, runes:8, gold:150},
+  {id:'gate', title:'Огонь капища', target:'Пепельный кантор', kinds:[5], goal:1, runes:8, gold:150},
   {id:'ice', title:'Следы во льду', target:'Инейники и ледяные часовые', kinds:[6,7], goal:6, runes:10, gold:200},
-  {id:'crown', title:'Последняя оттепель', target:'Владыка инея', kinds:[8], goal:1, runes:15, gold:400},
+  {id:'crown', title:'Последняя оттепель', target:'Собиратель зим', kinds:[8], goal:1, runes:15, gold:400},
   {id:'grove', title:'Засада в роще', target:'Ловчие на западе', kinds:[9], goal:6, runes:4, gold:90},
   {id:'mine', title:'Медная жила', target:'Рудокопы на востоке', kinds:[10], goal:5, runes:7, gold:135},
   {id:'shore', title:'Хруст панцирей', target:'Крабы и сирены в Грозовой гавани', kinds:[14,15], goal:4, runes:7, gold:150},

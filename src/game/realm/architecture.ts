@@ -224,8 +224,8 @@ export function buildLandmarks(site:Site,lights:Light[]){
       m.drum(0,0,100,14,22,30,0x353544);
       lights.push([x,y,97]);
     }
-    tower(site(450+d*168,250,0,1.13),0x61354c,0x443848);
-    tower(site(450+d*122,30,0,.77),0x355f6b);
+    tower(site(2910+d*158,-2410,0,.86),0x61354c,0x443848);
+    tower(site(-3890+d*175,-5350,0,.73),0x355f6b);
     for(let j=0;j<6;j++){
       const y=380+j*147;
       const m=site(1330+d*126,y);
@@ -246,14 +246,14 @@ export function buildLandmarks(site:Site,lights:Light[]){
     }
   }
   residents.forEach((p,i)=>market(site(p.x,p.y+79),[0x753a34,0x3e554b,0x424957,0x574154][i],i));
-  for(const [x,y] of [[450,-658],[-480,-335],[450,165]]){
+  for(const [x,y] of [[-3890,-5220],[-480,-335],[2910,-2250]]){
     for(let i=0;i<10;i++){
       const a=i*tau/10;
       if(Math.abs(Math.cos(a))<.32)continue;
       const m=site(x+Math.cos(a)*168,y+Math.sin(a)*163);
       m.drum(0,0,0,14,10,15,stone);
       m.drum(0,0,15,10,7,51,slate);
-      m.drum(0,0,66,11,0,29,y===-658?0x18deeff:y<0?0x1a5eb9d:0x1ff9955);
+      m.drum(0,0,66,11,0,29,y===-5220?0x18deeff:y===-335?0x1a5eb9d:0x1ff9955);
       lights.push([m.x,m.y,71]);
     }
   }

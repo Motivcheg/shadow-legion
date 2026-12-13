@@ -36,10 +36,10 @@ function horse(m:Mesh,p:Pose){
   }
 }
 
-function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank=0,equipped?:Field['state']['equipped'],mounted=false){
+function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank=0,equipped?:Field['state']['equipped'],mounted=false,kind=-1){
   const guard=job==='warrior',mage=job==='mage',ranger=job==='ranger';
   const foe=job==='enemy',npc=!guard&&!mage&&!ranger&&!foe;
-  const tide=equipped?.a==='tide_shell',breaker=equipped?.w==='wave_breaker';
+  const tide=equipped?.a?.endsWith('tide_shell'),breaker=equipped?.w?.endsWith('wave_breaker');
   if(tide)cloth=0x11858f;
   const metal=tide?0x49c7c9:foe?rank?0xb9a893:0x727385:guard?steel:leather;
   const hero=guard||ranger||mage;
@@ -95,8 +95,8 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
   m.drum(0,0,32+z,10,6,4,cloth,8,.8);
   for(const d of [-1,1]){
     const a:V=[d*10,0,31+z];
-    const lift=d===1?swing:0;
-    const hand:V=[d*(12+lift*3),5-movement*d*6+lift*13,21+z+lift*11];
+    const lift=d===1?swing:-.22*swing;
+    const hand:V=[d*(12-lift*9),5-movement*d*6+lift*18,21+z+lift*9];
     const mid:V=[d*13,hand[1]*.4-2,26+z+lift*3];
     m.beam(a,mid,4,cloth,3);
     m.beam(mid,hand,3.4,metal,2.5);
@@ -153,6 +153,15 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
   m.drum(0,0,41+z,8,6,6,guard?iron:cloth);
   m.drum(0,0,47+z,6,0,mage?12:4,guard?steel:cloth);
   m.drum(0,0,41+z,8.1,8.1,1.5,edge);
+  if(kind===5||kind===8){
+    const ice=kind===8,gem=ice?0x18ed9ff:0x1ff9e48;
+    for(let i=-2;i<=2;i++){
+      const h=ice?14+Math.abs(i)*4:19-Math.abs(i)*4;
+      m.beam([i*3,0,44+z],[i*5,-3,44+z+h],2.6,ice?iron:gold,.12);
+      m.drum(i*5,-3,44+z+h,1.5,0,3,gem,5);
+    }
+    for(const d of [-1,1])m.beam([d*10,0,30+z],[d*18,-3,43+z],5,metal,.3);
+  }
   if(!npc){
     for(const d of [-1,1]){
       m.box(d*2.7,7.1,39+z,3.4,1.6,1.2,foe?0x1ff5133:0x175e6fd);
@@ -223,7 +232,7 @@ export class Actors{
       }
       if(beast(kind) || echo(kind))wildFigure(mesh,kind,col,t,p.stride,p.walk,attack);
       else if(kind>=14 && kind<firstWild)seaLife(mesh,kind,t+p.x*.003,col,p.stride,attack);
-      else figure(mesh,body===f.hero && f.mounted?{...p,walk:0}:p,t,col,job,attack,rank,body===f.hero?f.state.equipped:undefined,body===f.hero && f.mounted);
+      else figure(mesh,body===f.hero && f.mounted?{...p,walk:0}:p,t,col,job,attack,rank,body===f.hero?f.state.equipped:undefined,body===f.hero && f.mounted,kind);
     };
     const convoy=f.convoy,cart=convoy.cart;
     if(Math.hypot(cart.x-f.hero.x,cart.y-f.hero.y)<1500){
@@ -255,16 +264,17 @@ export class Actors{
       const foe=convoy.battle?f.mobs.find(m=>m.raid && m.hp>0):undefined;
       draw(guard,1.12,0x285e78,'warrior',foe,foe && Math.abs(guard.x-foe.x)<180?Math.max(0,Math.cos((convoy.time-51)*Math.PI)):0);
     }
+    for(const g of f.guards)draw(g,1.08,0x46536a,'warrior');
     for(const n of residents)draw(n,.95,color(n.color),n.id);
     for(const m of f.mobs){
       if(!m.hp || Math.abs(m.x-f.hero.x)>w*1.6+180 || Math.abs(m.y-f.hero.y)>h*1.9+250)continue;
       if(cam.project(m.x,m.y).k<.42 && !m.boss)continue;
-      const palette=[0xbb402d,0x933e49,0xeb7a34,0x5b589b,0x71354d,0xfd5736,0x77bedb,0x7691cb,0x7ae8fa,0x79a352,0xbc6839,0xf3b441,0xff9833,0x78b770,0xe55537,0x9165c6,m.storm?0x983986:0x1595aa,0x514639,0x513a3c,0x51b9ae,0x968068,0x746e61,0x6e522e,0x434a3c,0x8c3d2c,0x86abd0,0x4c3b4a,0x433949,0xb9a68c,0x983624,0x664361,0x372341];
+      const palette=[0x844832,0x733945,0xa66a40,0x5b589b,0x71354d,0xfd5736,0x77bedb,0x7691cb,0x7ae8fa,0x79a352,0xbc6839,0xf3b441,0xff9833,0x78b770,0xe55537,0x9165c6,m.storm?0x983986:0x1595aa,0x514639,0x513a3c,0x51b9ae,0x968068,0x746e61,0x6e522e,0x434a3c,0x8c3d2c,0x86abd0,0x4c3b4a,0x433949,0xb9a68c,0x983624,0x664361,0x372341];
       draw(m,m.raid===2?1.38:mobScale(m),m.flash>0?0x1ffffff:m.root>0?0x51cdff:palette[m.kind],'enemy',m.aggro?f.hero:undefined,m.warning>0?.55:m.attack>.79?1:0,m.boss?2:m.elite?1:0,m.kind);
     }
     const hit=f.effects.find(e=>e.life>.29 && !e.burst && e.text && !e.text.startsWith('−') && !e.text.startsWith('+'));
     const target=hit?.to??(inTown(f.hero)?undefined:f.target??undefined);
-    draw(f.hero,1.36,f.evade?0x188eeff:f.state.cls==='warrior'?0x702c31:color(f.stats.color),f.state.cls,target,hit?Math.sin((.55-hit.life)*12):0);
+    draw(f.hero,1.36,f.evade?0x188eeff:f.state.cls==='warrior'?0x552a2f:color(f.stats.color),f.state.cls,target,hit?Math.sin(Math.min(1,Math.max(0,(.55-hit.life)*4.6))*Math.PI)**.65:0);
     if(f.state.voyage?.ray){
       const p=this.companion;
       const dx=f.hero.x-46-p.x,dy=f.hero.y-15-p.y;
@@ -286,6 +296,6 @@ export class Actors{
 export function previewActor(job:string,cloth:string,t:number,equipped?:Field["state"]["equipped"]){
   const m=new Mesh().place(450,1395,-.35+Math.sin(t*.65)*.32,1.55);
   const pose={x:450,y:1395,angle:0,stride:0,walk:0};
-  figure(m,pose,t,job==='warrior'?0x702c31:color(cloth),job,0,0,equipped);
+  figure(m,pose,t,job==='warrior'?0x552a2f:color(cloth),job,0,0,equipped);
   return m;
 }
