@@ -1,3 +1,4 @@
+import { roadAngle } from '../../domain/convoy';
 import { elevation } from '../../domain/frontier';
 import { beast,echo,firstWild } from '../../domain/threat';
 import { wildFigure } from './wildFigure';
@@ -224,12 +225,42 @@ export class Actors{
       else if(kind>=14 && kind<firstWild)seaLife(mesh,kind,t+p.x*.003,col,p.stride,attack);
       else figure(mesh,body===f.hero && f.mounted?{...p,walk:0}:p,t,col,job,attack,rank,body===f.hero?f.state.equipped:undefined,body===f.hero && f.mounted);
     };
+    const convoy=f.convoy,cart=convoy.cart;
+    if(Math.hypot(cart.x-f.hero.x,cart.y-f.hero.y)<1500){
+      const angle=roadAngle+(convoy.returning?Math.PI:0);
+      const moving=convoy.time<50 || (convoy.time>=100 && convoy.time<110) || (convoy.time>=115 && convoy.time<175);
+      const stride=(convoy.time<50?convoy.time:convoy.time<100?50:convoy.time<115?Math.min(60,convoy.time-50):Math.min(120,convoy.time-55))*11;
+      mesh.place(cart.x,cart.y,angle,1,elevation(cart.x,cart.y));
+      mesh.box(0,0,14,46,68,14,0x68472e);
+      mesh.box(0,0,28,44,64,16,0x315662);
+      mesh.drum(0,0,44,39,26,13,0xb99768,8,1.15);
+      for(const d of [-1,1]){
+        mesh.beam([d*16,24,21],[d*13,82,24],2,leather);
+        mesh.box(d*22,-30,31,5,6,9,0x1ffc05e);
+        for(const y of [-21,21]){
+          const x=d*26;
+          for(let j=0;j<8;j++){
+            const a=j*Math.PI/4+stride*.7,b=a+Math.PI/4;
+            const rim=(v:number):V=>[x,y+14*Math.cos(v),15+14*Math.sin(v)];
+            mesh.beam(rim(a),rim(b),2,iron);
+            mesh.beam([x,y,15],rim(a),1.2,0xa27343);
+          }
+        }
+      }
+      const x=cart.x-72*Math.sin(angle),y=cart.y+72*Math.cos(angle);
+      mesh.place(x,y,angle,1,elevation(x,y));
+      horse(mesh,{x,y,angle,stride,walk:moving?1:0});
+    }
+    for(const guard of convoy.guards){
+      const foe=convoy.battle?f.mobs.find(m=>m.raid && m.hp>0):undefined;
+      draw(guard,1.12,0x285e78,'warrior',foe,foe && Math.abs(guard.x-foe.x)<180?Math.max(0,Math.cos((convoy.time-51)*Math.PI)):0);
+    }
     for(const n of residents)draw(n,.95,color(n.color),n.id);
     for(const m of f.mobs){
       if(!m.hp || Math.abs(m.x-f.hero.x)>w*1.6+180 || Math.abs(m.y-f.hero.y)>h*1.9+250)continue;
       if(cam.project(m.x,m.y).k<.42 && !m.boss)continue;
       const palette=[0xbb402d,0x933e49,0xeb7a34,0x5b589b,0x71354d,0xfd5736,0x77bedb,0x7691cb,0x7ae8fa,0x79a352,0xbc6839,0xf3b441,0xff9833,0x78b770,0xe55537,0x9165c6,m.storm?0x983986:0x1595aa,0x514639,0x513a3c,0x51b9ae,0x968068,0x746e61,0x6e522e,0x434a3c,0x8c3d2c,0x86abd0,0x4c3b4a,0x433949,0xb9a68c,0x983624,0x664361,0x372341];
-      draw(m,mobScale(m),m.flash>0?0x1ffffff:m.root>0?0x51cdff:palette[m.kind],'enemy',m.aggro?f.hero:undefined,m.warning>0?.55:m.attack>.79?1:0,m.boss?2:m.elite?1:0,m.kind);
+      draw(m,m.raid===2?1.38:mobScale(m),m.flash>0?0x1ffffff:m.root>0?0x51cdff:palette[m.kind],'enemy',m.aggro?f.hero:undefined,m.warning>0?.55:m.attack>.79?1:0,m.boss?2:m.elite?1:0,m.kind);
     }
     const hit=f.effects.find(e=>e.life>.29 && !e.burst && e.text && !e.text.startsWith('−') && !e.text.startsWith('+'));
     const target=hit?.to??(inTown(f.hero)?undefined:f.target??undefined);

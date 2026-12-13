@@ -1,3 +1,4 @@
+import { Convoy,convoyId } from './convoy';
 import { guardians } from './continent';
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
 import { learned,unlocks,type Action } from './mastery';
@@ -39,8 +40,9 @@ const species = [
 ];
 
 type Group={key:string;level:number;champion:boolean};
-function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=false,guardian=-1) {
+function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=false,guardian=-1,raid=0) {
   let def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
+  if(raid)def={...def,name:raid===2?'Чёрный сборщик':'Грабитель тракта',hp:raid===2?2600:1080,atk:raid===2?126:87,xp:raid===2?170:55,chance:.08};
   const lord=guardians[guardian];
   if(lord){
     const {name,item,level}=lord;
@@ -53,7 +55,7 @@ function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=fal
     def={...def,name:group.champion?title:def.name,hp:Math.round((250+l*145+l*l*2)*(group.champion?2.5:1)),
       atk:Math.round((40+l*14)*(group.champion?1.27:1)),xp:(15+l*10)*(group.champion?3:1)};
   }
-  return {x,y,kind,def,group,raider,guardian,level:lord?lord.level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
+  return {x,y,kind,def,group,raider,guardian,raid,level:raid?raid===2?5:3:lord?lord.level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
     storm,landed:false,surge:undefined as Surge|undefined,turn:0,cleave:false,ring:false,
     elite:raider || !!group?.champion || kind===11 || kind===12,boss:!!lord || kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
     shield:kind===14?130:kind===12?350:kind===3?200:kind===7?420:0,
@@ -89,6 +91,7 @@ export class Field {
   charge=0;
   clearedPort=false;
   get goal(){
+    if(this.destination===convoyId)return this.convoy.cart;
     if(this.destination===wreckId)return wreck;
     if(this.destination===harborId && this.beacon)return this.clearedPort?landing:arena;
     if(this.destination!==undefined && this.destination>=landId)return sites[this.destination-landId];
@@ -311,6 +314,7 @@ export class Field {
   }
 
   canVisit(index:number) {
+    if(index===convoyId)return true;
     if(index===wreckId)return this.state.caravan==='fight';
     if(index>=landId)return !!sites[index-landId];
     if(mainland(this.hero))return false;
@@ -342,6 +346,46 @@ export class Field {
   }
 
   private sector='';
+  readonly convoy=new Convoy();
+  private bandits:Mob[]=[];
+  private assisted=false;
+  private guardTimer=0;
+  private convoyStep(dt:number){
+    const c=this.convoy;
+    if(c.advance(dt)){
+      this.assisted=false;
+      this.guardTimer=1;
+      this.bandits=c.guards.map((p,i)=>spawn(p.x+32,p.y+40,4,false,undefined,false,-1,c.rare && i===0?2:1));
+      this.mobs.push(...this.bandits);
+      if(distance(this.hero,c.cart)<700)this.tell('Засада · защити обоз до конца отсчёта');
+    }
+    if(!this.bandits.length)return;
+    const near=distance(this.hero,c.cart)<700;
+    if(c.battle && (this.guardTimer-=dt)<=0){
+      this.guardTimer+=2;
+      for(const guard of c.guards){
+        const m=this.bandits.find(b=>b.hp>0 && distance(b,guard)<185);
+        if(!m)continue;
+        m.hp=Math.max(0,m.hp-55);
+        m.flash=.14;
+        if(near)this.fx(guard,m,'#8bd3ff','55');
+        if(!m.hp){m.respawn=Infinity;m.aggro=false;m.warning=0;if(this.target===m)this.target=null;}
+      }
+    }
+    const won=this.bandits.every(m=>!m.hp);
+    if(c.battle && !won)return;
+    c.result=won?'Обоз спасён':'Груз разграблен';
+    if(won && this.assisted && near){
+      const gold=c.rare?125:45;
+      addGold(gold);
+      c.result+=' · +'+gold+' зол.';
+      this.save();
+    }
+    if(near)this.tell(c.result);
+    if(this.target?.raid)this.target=null;
+    this.mobs=this.mobs.filter(m=>!m.raid);
+    this.bandits=[];
+  }
   private elapsed=0;
   private waiting=new Map<string,number>();
   private populate(){
@@ -376,7 +420,7 @@ export class Field {
   }
 
   private reward(m:Mob) {
-    m.respawn = m.group?(m.elite?55:22):m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
+    m.respawn = m.raid?Infinity:m.group?(m.elite?55:22):m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
     if(m.raider && this.state.caravan==='fight'){
       this.state.caravan='deliver';this.destination=landId+3;
       this.tell('Груз отбит · остановись у обелиска Волчьей заставы');
@@ -565,6 +609,7 @@ export class Field {
         this.hp+=heal;
         this.fx(this.hero,this.hero,'#78efbc','+'+heal);
       }
+      if(m.raid && damage>0)this.assisted=true;
       m.hp=Math.max(0,m.hp-damage);
       m.flash=.14;
       this.fx(this.hero,m,crit?'#ffd060':special?'#87e6ff':'#fff4ce',String(damage+absorbed)+(crit?'!':''));
@@ -617,6 +662,7 @@ export class Field {
     const wasPort=inHarbor(h);
     move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta,unlocked(this.state));
     this.elapsed+=dt;
+    this.convoyStep(dt);
     this.populate();
     if(mainland(h)){
       if(this.destination!==undefined && this.destination<landId)this.destination=undefined;
@@ -652,7 +698,7 @@ export class Field {
     let fighting=false;
     for (const m of this.mobs) {
       if (m.hp<=0) {
-        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider,m.guardian));
+        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider,m.guardian,m.raid));
         continue;
       }
       if(!m.aggro && (Math.abs(m.x-h.x)>850 || Math.abs(m.y-h.y)>1050))continue;
@@ -668,7 +714,7 @@ export class Field {
         continue;
       }
       if (distance(h,m.home)>leash(m.kind) || inTown(h)) {
-        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider,m.guardian));
+        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider,m.guardian,m.raid));
         if (this.target===m) this.target=null;
         continue;
       }

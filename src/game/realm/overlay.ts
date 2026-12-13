@@ -121,6 +121,11 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
   }else if(!goal && candidates.some(m=>Number.isFinite(m.respawn)) && !inTown(f.hero)){
     text('Возрождение · '+Math.ceil(Math.min(...candidates.map(m=>m.respawn)))+' с',hero.x,hero.y+52,'#ffeaba');
   }
+  const caravan=f.convoy;
+  if(distance(f.hero,caravan.cart)<620){
+    const p=at(caravan.cart,86);
+    if(on(p.x,p.y))text(caravan.status,p.x,p.y,caravan.battle?'#ff986d':'#ffd78b',13);
+  }
   if(mainland(f.hero))for(const p of sites){
     if(distance(f.hero,p)>620)continue;
     const loc=at(p,98);

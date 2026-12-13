@@ -307,6 +307,10 @@ class FlatView {
       c.lineWidth=2;c.strokeStyle='#ff836d';c.stroke();
       oval(c,m.aim.x,m.aim.y,r*(1-m.warning/(m.boss?1.2:.62)),r*(1-m.warning/(m.boss?1.2:.62)),'#f6504544');
     }
+    const caravan=f.convoy,cart=caravan.cart;
+    for(const g of caravan.guards)oval(c,g.x,g.y,11,14,'#4890b0');
+    oval(c,cart.x,cart.y,24,32,'#c59b63');
+    label(c,caravan.status,cart.x,cart.y-46,'#ffde99');
     for(const m of f.mobs) {
       if(!m.hp || Math.abs(m.x-f.hero.x)>w+220 || Math.abs(m.y-f.hero.y)>h+220) continue;
       const boss=m.boss;

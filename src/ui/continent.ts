@@ -1,4 +1,5 @@
 import { supplyOrder } from '../domain/workshop';
+import { convoyId } from '../domain/convoy';
 import { findItem } from '../data/items';
 import { guardians,campLevel,coaches,mainland,bridge,landId,northEdge,river,roads,shore,sites } from '../domain/continent';
 import type { Field } from '../domain/field';
@@ -45,6 +46,9 @@ export function continentMap(f:Field){
     <circle cx="${250+(hero.x-bridge)/1000}" cy="${(hero.y-northEdge)/1000}" r="8" fill="white" stroke="#179a94" stroke-width="4"/>
     <path d="M22 465v8h50v-8" stroke="#ebdfba" fill="none"/><text x="85" y="478" fill="#ebdfba" font-size="17">5 км</text></svg>
     <p class="statline">Белая точка — ты. В седле ты едешь в 3,5 раза быстрее. Красные знамёна отмечают элиту. Следуй через Мост дозора к мельнице и Волчьей заставе. Подойди к обелиску, чтобы открыть переход вне боя.</p>
+    <section class="card"><b>Караван · ${f.convoy.status}</b>
+      <p>Волчья застава — Белая слобода. Помоги дозору победить и оставайся рядом с обозом. Награда за рейс — ${f.convoy.rare?125:45} зол.</p>
+      <button class="btn" data-action="route" data-arg1="${convoyId}">${active===convoyId?'В пути':'Найти караван'}</button></section>
     ${active!==undefined?'<button class="btn" data-action="route" data-arg1="-1">Убрать путь</button>':''}
     ${[0,1,2,3,12,14,13,4,5,6,7,8,9,10,11].map(i=>{
       const s=sites[i],g=guardians[i-12];
