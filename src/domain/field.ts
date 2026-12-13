@@ -1,4 +1,4 @@
-import { Convoy,convoyId } from './convoy';
+import { Convoy,convoyId,siegeId } from './convoy';
 import { guardians } from './continent';
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
 import { learned,unlocks,type Action } from './mastery';
@@ -42,7 +42,8 @@ const species = [
 type Group={key:string;level:number;champion:boolean};
 function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=false,guardian=-1,raid=0) {
   let def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
-  if(raid)def={...def,name:raid===2?'Чёрный сборщик':'Грабитель тракта',hp:raid===2?2600:1080,atk:raid===2?126:87,xp:raid===2?170:55,chance:.08};
+  if(raid===3)def={...def,name:'Князь дорог',hp:4700,atk:161,xp:240,item:'tribute',chance:.18};
+  else if(raid)def={...def,name:raid===2?'Чёрный сборщик':'Грабитель тракта',hp:raid===2?2600:1080,atk:raid===2?126:87,xp:raid===2?170:55,chance:.08};
   const lord=guardians[guardian];
   if(lord){
     const {name,item,level}=lord;
@@ -55,9 +56,9 @@ function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=fal
     def={...def,name:group.champion?title:def.name,hp:Math.round((250+l*145+l*l*2)*(group.champion?2.5:1)),
       atk:Math.round((40+l*14)*(group.champion?1.27:1)),xp:(15+l*10)*(group.champion?3:1)};
   }
-  return {x,y,kind,def,group,raider,guardian,raid,level:raid?raid===2?5:3:lord?lord.level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
+  return {x,y,kind,def,group,raider,guardian,raid,level:raid===3?5:raid?raid===2?5:3:lord?lord.level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
     storm,landed:false,surge:undefined as Surge|undefined,turn:0,cleave:false,ring:false,
-    elite:raider || !!group?.champion || kind===11 || kind===12,boss:!!lord || kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
+    elite:raider || !!group?.champion || kind===11 || kind===12,boss:raid===3 || !!lord || kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
     shield:kind===14?130:kind===12?350:kind===3?200:kind===7?420:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
@@ -91,6 +92,7 @@ export class Field {
   charge=0;
   clearedPort=false;
   get goal(){
+    if(this.destination===siegeId)return this.invader;
     if(this.destination===convoyId)return this.convoy.cart;
     if(this.destination===wreckId)return wreck;
     if(this.destination===harborId && this.beacon)return this.clearedPort?landing:arena;
@@ -314,6 +316,7 @@ export class Field {
   }
 
   canVisit(index:number) {
+    if(index===siegeId)return !!this.invader?.hp;
     if(index===convoyId)return true;
     if(index===wreckId)return this.state.caravan==='fight';
     if(index>=landId)return !!sites[index-landId];
@@ -350,7 +353,30 @@ export class Field {
   private bandits:Mob[]=[];
   private assisted=false;
   private guardTimer=0;
+  invader?:Mob;
+  siegeTime=0;
+  private siegeStep(dt:number){
+    const m=this.invader;
+    if(!m)return;
+    this.siegeTime-=dt;
+    if(!m.hp || this.siegeTime<=0){
+      if(this.destination===siegeId)this.destination=undefined;
+      if(this.target===m)this.target=null;
+      if(m.hp && distance(this.hero,m)<700)this.tell('Князь дорог ушёл с грузом');
+      this.mobs=this.mobs.filter(b=>b!==m);
+      this.invader=undefined;
+      return;
+    }
+    if(!m.aggro){
+      // Approach the southern gate without entering the safe obelisk radius.
+      const gate=sites[14],dx=gate.x-m.x,dy=gate.y+270-m.y;
+      const step=Math.min(1,dt*40/Math.max(1,Math.hypot(dx,dy)));
+      m.x+=dx*step;m.y+=dy*step;
+      m.home.x=m.x;m.home.y=m.y;
+    }
+  }
   private convoyStep(dt:number){
+    this.siegeStep(dt);
     const c=this.convoy;
     if(c.advance(dt)){
       this.assisted=false;
@@ -375,16 +401,26 @@ export class Field {
     const won=this.bandits.every(m=>!m.hp);
     if(c.battle && !won)return;
     c.result=won?'Обоз спасён':'Груз разграблен';
+    const restocked=won && this.state.shortage;
+    this.state.shortage=!won;
+    if(restocked)c.result+=' · поставки восстановлены';
     if(won && this.assisted && near){
       const gold=c.rare?125:45;
       addGold(gold);
       c.result+=' · +'+gold+' зол.';
-      this.save();
     }
     if(near)this.tell(c.result);
     if(this.target?.raid)this.target=null;
     this.mobs=this.mobs.filter(m=>!m.raid);
     this.bandits=[];
+    if(!won){
+      const village=sites[14];
+      this.invader=spawn(village.x+980,village.y+620,26,false,undefined,false,-1,3);
+      this.mobs.push(this.invader);
+      this.siegeTime=75;
+      if(near)this.tell('Князь дорог идёт на Белую слободу · открой карту');
+    }
+    if(!won || restocked || this.assisted && near)this.save();
   }
   private elapsed=0;
   private waiting=new Map<string,number>();
@@ -421,6 +457,11 @@ export class Field {
 
   private reward(m:Mob) {
     m.respawn = m.raid?Infinity:m.group?(m.elite?55:22):m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
+    if(m===this.invader){
+      this.state.shortage=false;
+      this.convoy.result='Груз возвращён';
+      this.tell('Белая слобода спасена · поставки восстановлены');
+    }
     if(m.raider && this.state.caravan==='fight'){
       this.state.caravan='deliver';this.destination=landId+3;
       this.tell('Груз отбит · остановись у обелиска Волчьей заставы');
@@ -515,7 +556,7 @@ export class Field {
   mounted=false;
   timers={low:0,first:0,second:0};
   ride(){
-    if(!this.hp || this.evade>0 || this.mobs.some(m=>m.hp>0 && m.aggro)){
+    if(!this.hp || this.evade>0 || !this.mounted && this.mobs.some(m=>m.hp>0 && m.aggro)){
       this.tell('В седло можно сесть вне боя');return;
     }
     this.mounted=!this.mounted;
@@ -527,9 +568,9 @@ export class Field {
       this.tell('Доступно с ур. '+unlocks[move]+(unlocks[move]>=20?' · нужна профессия':''));
       return;
     }
-    this.mounted=false;
     if (move==='dash') {
       if (this.dash>0) return;
+      this.mounted=false;
       this.dodge={...this.facing};
       if(this.state.equipped?.a==='tide_shell' && this.mobs.some(m=>m.aggro && m.hp>0))
         this.shield=Math.max(this.shield,Math.round(this.stats.hp*.06));
@@ -558,6 +599,7 @@ export class Field {
       enemy.aggro=true;
       return;
     }
+    this.mounted=false;
     const weapon=activeWeapon(this.state);
     const gems=weapon.gems;
     const perks=bonuses(weapon);
@@ -633,6 +675,7 @@ export class Field {
     const raw=Math.round(danger*m.def.atk*(boss?1.6:1)*100/(100+this.stats.def)*(this.state.cls==='warrior'?.9:1)*(this.build.has('guard')?.9:1));
     const blocked=Math.min(this.shield,raw);
     this.shield-=blocked;
+    if(raw>blocked)this.mounted=false;
     this.hp=Math.max(0,this.hp-raw+blocked);
     this.rage=clamp(this.rage+this.build.hitRage,100);
     this.fx(m,this.hero,'#ff8065','−'+(raw-blocked));
@@ -741,9 +784,9 @@ export class Field {
         m.cleave=true;m.aim={...h};m.warning=rootStrike.delay;
         this.tell('Страж Пепла · уйди с линии удара');
         this.notice=m.warning;
-      } else if((m.guardian>=0 || m.kind>=firstWarden) && m.attack<=0 && d<=235){
+      } else if((m.raid===3 || m.guardian>=0 || m.kind>=firstWarden) && m.attack<=0 && d<=235){
         m.aim={...h};m.ring=false;m.cleave=false;
-        const sequence=guardians[m.guardian]?.pattern??[[0,1,0,2],[0,2,0,0],[1,2,1,3],[2,1,3,0]][m.kind-firstWarden];
+        const sequence=m.raid===3?[0,1,0,3]:guardians[m.guardian]?.pattern??[[0,1,0,2],[0,2,0,0],[1,2,1,3],[2,1,3,0]][m.kind-firstWarden];
         const turn=sequence[m.turn++%sequence.length];
         if(turn===0){
           m.cleave=true;m.warning=rootStrike.delay;this.tell('Разлом · шагни в сторону');
@@ -781,7 +824,6 @@ export class Field {
       }
     }
     this.expeditionStep(dt,len>0 || this.evade>0);
-    if(fighting)this.mounted=false;
     this.safe=fighting?0:this.safe+dt;
     if (this.safe>3) {
       this.hp=Math.min(this.stats.hp,this.hp+dt*this.stats.hp*.09);

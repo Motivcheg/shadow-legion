@@ -10,7 +10,7 @@ import { areas, area, places, trails, inTown } from '../domain/atlas';
 import type { Field } from '../domain/field';
 import { perkText, stones, type Weapon } from '../domain/forge';
 import { openSales, openStorage } from './trade';
-import { wares, buy } from '../domain/town';
+import { stock, buy } from '../domain/town';
 import { persist } from '../services/save';
 import { openForge, forgeAction } from './hunt';
 import { openBounties } from './bounties';
@@ -126,7 +126,8 @@ export function visit(field:Field,id:string,arg=''){
     panel('Купец · '+s.gold+' зол.',`<p role="status">${bought?'В сумке · '+findItem(arg)!.name:'Снаряжение за золото с охоты'}</p>
       <button class="btn" data-action="town" data-arg1="pearls">Обмен жемчуга · ${s.voyage?.pearls??0}</button>
       <button class="btn gold" data-action="town" data-arg1="sell">Выбрать вещи на продажу</button>`+
-      wares.map(o=>`<div class="card">${detail(o.id)}
+      (s.shortage?'<p>Обоз разграблен. Клык зимнего волка вернётся после победы над Князем дорог или успешной защиты следующего обоза.</p>':'')+
+      stock().map(o=>`<div class="card">${detail(o.id)}
         <button class="btn gold" data-action="town" data-arg1="buy" data-arg2="${o.id}" ${s.gold<o.price?'disabled':''}>Купить · ${o.price} зол.</button></div>`).join(''));
     return;
   }

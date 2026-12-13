@@ -1,6 +1,6 @@
 import {sites,wreckId} from './continent';
 
-export const convoyId=wreckId+1;
+export const convoyId=wreckId+1, siegeId=convoyId+1;
 const a=sites[3],b=sites[14],dx=b.x-a.x,dy=b.y-a.y;
 export const roadAngle=Math.atan2(-dx,dy);
 function along(p:{x:number,y:number},t:number,side=0){

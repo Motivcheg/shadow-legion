@@ -8,6 +8,7 @@ export const areas=['Златоград','Пепельный тракт','Лит
 sites.forEach((s,i)=>areas[landId+i]=s.name);
 areas[wreckId]='Разбитый обоз';
 areas[wreckId+1]='Торговый караван';
+areas[wreckId+2]='Князь дорог';
 export const area=(y:number,x=450)=>outer(x,y)?landId+district(x,y):y>gate.y?frontierStart+terrain(x,y).zone:x<0?(y<pass?7:5):x>width?(y<pass?harborId:6):y>1350?0:y>910?1:y>475?2:y>0?3:4;
 export const inTown=(p:Point)=>area(p.y,p.x)===0;
 export const inHarbor=(p:Point)=>area(p.y,p.x)===harborId;

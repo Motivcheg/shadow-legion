@@ -108,8 +108,31 @@ it('eastern road connects both ways, mounted speed and combat dismount',()=>{
   for(let i=0;i<80;i++)move(f.hero,-20,0);
   expect(inTown(f.hero)).toBe(true);
   f.hero={x:488,y:1075};f.step(.05,0,0,false);
+  expect(f.mounted).toBe(true);
+  const hp=f.hp;
+  for(let n=0;n<16;n++)f.step(.05,0,0,false);
+  expect(f.hp).toBeLessThan(hp);
   expect(f.mounted).toBe(false);
   f.ride();expect(f.mounted).toBe(false);
+});
+it('misses, fully absorbed hits and failed actions leave riders mounted',()=>{
+  const f=new Field(()=>{});
+  f.ride();
+  f.act('attack');
+  expect(f.mounted).toBe(true);
+  const m=f.mobs[0],hp=f.hp;
+  m.aim={x:f.hero.x+100,y:f.hero.y};
+  f['hit'](m);
+  expect(f.mounted).toBe(true);
+  m.aim={...f.hero};
+  f.shield=5000;
+  f['hit'](m);
+  expect(f.hp).toBe(hp);
+  expect(f.mounted).toBe(true);
+  f.shield=1;
+  f['hit'](m);
+  expect(f.hp).toBeLessThan(hp);
+  expect(f.mounted).toBe(false);
 });
 it('all elite archetypes appear and active squads remain bounded',()=>{
   const kinds=new Set<number>(),f=new Field(()=>{});

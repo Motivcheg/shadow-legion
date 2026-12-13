@@ -9,8 +9,12 @@ export const wares=[
   {id:'wolf_fang',price:520},
 ];
 
+export function stock(){
+  return getGame().shortage?wares.filter(o=>o.id!=='wolf_fang'):wares;
+}
+
 export function buy(id:string){
-  const offer=wares.find(o=>o.id===id),s=getGame();
+  const offer=stock().find(o=>o.id===id),s=getGame();
   if(!offer || s.gold<offer.price) return false;
   s.gold-=offer.price;
   addItem(id);
