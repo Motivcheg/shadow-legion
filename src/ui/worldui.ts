@@ -22,6 +22,16 @@ let world:Field | undefined;
 
 export function town(id:string,arg=''){
   if(!world) return;
+  if(id==='caravan'){
+    if(world.caravan(arg)){
+      if(arg==='supply'){
+        atlas(world);
+        el('town-body').querySelector('details')?.setAttribute('open','');
+      }else openWorld();
+    }
+    else el('town-title').textContent='Рейс недоступен · выйди из боя';
+    return;
+  }
   if(id==='overview')return panel('Златоград · континент',continentMap(world));
   if(id==='mainland'){
     if(world.voyageTo(Number(arg)))openWorld();
@@ -204,7 +214,7 @@ function mount(field:Field) {
       }));
     }
     const focused=field.target;
-    text(el('notice'),field.charging?field.portHint:field.notice>0?field.message:
+    text(el('notice'),field.searchTime?'Передача · '+Math.floor(100*field.searchTime/1.5)+'%':field.charging?field.portHint:field.notice>0?field.message:
       focused?focused.def.name+' · ур. '+focused.level+' · '+focused.hp+' ОЗ':
       field.portHint || (field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'↑ Тракт · ↓ Южный предел':''));
     const npc=nearby();

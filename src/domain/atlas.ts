@@ -1,4 +1,4 @@
-import { mainland,bearing,march,sites,district,landId,outer,exitLane } from './continent';
+import { mainland,bearing,march,sites,district,landId,outer,exitLane,wreckId } from './continent';
 import { frontierStart,gate,passWalls,pathAcross,regions,southern,terrain,travel } from './frontier';
 import { coast,harborId,pierX } from './harbor';
 import { hunts } from './seals';
@@ -6,6 +6,7 @@ export type Point={x:number;y:number};
 export const width=900, height=1610, north=820, wing=720, pass=255;
 export const areas=['Златоград','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name),'Грозовая гавань',...regions.map(r=>r.name)];
 sites.forEach((s,i)=>areas[landId+i]=s.name);
+areas[wreckId]='Разбитый обоз';
 export const area=(y:number,x=450)=>outer(x,y)?landId+district(x,y):y>gate.y?frontierStart+terrain(x,y).zone:x<0?(y<pass?7:5):x>width?(y<pass?harborId:6):y>1350?0:y>910?1:y>475?2:y>0?3:4;
 export const inTown=(p:Point)=>area(p.y,p.x)===0;
 export const inHarbor=(p:Point)=>area(p.y,p.x)===harborId;

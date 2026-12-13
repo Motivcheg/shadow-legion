@@ -8,6 +8,11 @@ export function harvest(s:GameState,kind:number,elite:boolean,boss:boolean){
   bag[name]=(bag[name]??0)+1;
   return name;
 }
+export function supplyOrder(s:GameState){
+  const n=s.orders??0;
+  const item=resources[n%3],quantity=4+n%3;
+  return {item,quantity,gold:quantity*10,ready:(s.materials?.[item]??0)>=quantity};
+}
 export function designs(s:GameState){
   const list=Array.from({length:s.level>=25?5:3},(_,i)=>({
     id:weaponId(s.cls,s.level,i),cost:[3+i*2,1+i,2*i,Math.max(0,i-1),[0,0,1,3,7][i]]

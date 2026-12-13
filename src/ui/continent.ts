@@ -1,6 +1,27 @@
-import { mainland,bridge,landId,northEdge,river,roads,shore,sites } from '../domain/continent';
+import { supplyOrder } from '../domain/workshop';
+import { campLevel,coaches,mainland,bridge,landId,northEdge,river,roads,shore,sites } from '../domain/continent';
 import type { Field } from '../domain/field';
 
+export function caravanCard(f:Field){
+  const stage=f.state.caravan,home=!mainland(f.hero);
+  const button=(action:string,label:string,disabled=false)=>
+    `<button class="btn gold" data-action="town" data-arg1="caravan" data-arg2="${action}" ${disabled?'disabled':''}>${label}</button>`;
+  const order=supplyOrder(f.state);
+  if(stage==='done')return home?`<details class="card"><summary>Почтовый двор · 8 рейсов</summary>
+    <p>Заказ двора · ${order.item} ${f.state.materials?.[order.item]??0}/${order.quantity}</p>
+    ${button('supply','Сдать за '+order.gold+' зол.',!order.ready)}
+    <p>Плата за один рейс. Высадка в 600 м от обелиска. Дальние земли опасны. У тебя ${f.state.gold} зол.</p>
+    ${coaches.map(c=>button('ride'+c.index,sites[c.index].name+' · лагеря ~'+campLevel(c.x,c.y)+' ур. · '+c.fare+' зол.',f.state.gold<c.fare)).join('')}</details>`:'';
+  const hints={mill:'Остановись на 1,5 с у обелиска Старой мельницы.',
+    fight:'За мельницей у разбитой повозки прячется Ворон. Победи его и забери груз.',
+    deliver:'Вези груз к Волчьей заставе верхом или пешком. Остановись на 1,5 с у её обелиска.',
+    claim:'Груз доставлен. Забери 180 золота и выбери материалы на рынке Златограда.'};
+  if(!stage && !home)return '';
+  return `<section class="card"><b>Сорванный обоз · ур. 3</b>
+    <p>${stage?hints[stage]:'Мельник не дождался повозки. Верни груз, чтобы открыть 8 рейсов из Златограда. Награда — 180 золота и материалы.'}</p>
+    ${stage==='claim' && home?button('iron','Взять железо ×8')+button('amber','Взять янтарь ×5'):
+    button(stage?'resume':'start',!stage?'Взять заказ и отправиться к воротам':stage==='claim'?'Вернуться за наградой':'Продолжить путь')}</section>`;
+}
 export function continentMap(f:Field){
   const found=f.state.landmarks??[],hero=f.hero;
   const point=(x:number,y:number)=>[250+(x-bridge)/1000,(y-northEdge)/1000].join(',');
@@ -10,6 +31,7 @@ export function continentMap(f:Field){
   const active=f.destination;
   return `<div class="row"><b>Открыто · ${found.length} / ${sites.length}</b>
     ${mainland(hero)?'<button class="btn small" data-action="town" data-arg1="mainland" data-arg2="-1">На рынок Златограда</button>':'<button class="btn small" data-action="town" data-arg1="north">Окрестности</button>'}</div>
+    ${caravanCard(f)}
     <svg viewBox="0 0 500 500" width="100%" role="img" aria-label="Дороги континента" style="background:#243e45;border:1px solid #977f56">
     <defs><linearGradient id="plains" x2="0.7" y2="1"><stop stop-color="#98a7ab"/><stop offset=".45" stop-color="#394d36"/><stop offset=".7" stop-color="#796c43"/><stop offset="1" stop-color="#414837"/></linearGradient></defs>
     <polygon points="0,0 500,0 500,430 ${beach.split(' ').reverse().join(' ')}" fill="url(#plains)"/>
@@ -28,6 +50,6 @@ export function continentMap(f:Field){
       return `<section class="card"><div class="row"><b>${found.includes(i)?'◆':'◇'} ${s.name}</b>
         <small>${d<1000?Math.round(d)+' м':(d/1000).toFixed(1)+' км'}</small></div>
         <div class="row"><button class="btn" data-action="route" data-arg1="${landId+i}">${active===landId+i?'В пути':'Показать путь'}</button>
-        ${found.includes(i)?`<button class="btn gold" data-action="town" data-arg1="mainland" data-arg2="${i}">Перейти</button>`:''}</div></section>`;
+        ${found.includes(i) && !(i===3 && f.state.caravan==='deliver')?`<button class="btn gold" data-action="town" data-arg1="mainland" data-arg2="${i}">Перейти</button>`:''}</div></section>`;
     }).join('')}`;
 }

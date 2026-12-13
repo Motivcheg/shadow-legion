@@ -1,5 +1,5 @@
 import { mainland } from '../domain/continent';
-import { continentMap } from './continent';
+import { caravanCard,continentMap } from './continent';
 import { southPage } from './frontier';
 import { southern } from '../domain/frontier';
 import { harborId, offers } from '../domain/harbor';
@@ -33,6 +33,7 @@ export function atlas(field:Field,south=southern(field.hero)){
   const voyage=field.state.voyage;
   const port=here===harborId;
   panel('Златоград · окрестности',`${inTown(field.hero)?'<button class="btn gold" data-action="town" data-arg1="mainland" data-arg2="0">К восточным воротам</button><button class="btn" data-action="town" data-arg1="overview">Континент · 50 × 50 км</button>':''}<button class="btn gold" data-action="town" data-arg1="south">Южный предел ↓ · 11 областей</button>
+  ${inTown(field.hero)?caravanCard(field):''}
   <svg class="atlas" viewBox="-930 -870 2760 3020" role="img" aria-label="Схема дорог. Белая точка — герой">
     <path d="M0 -820H900V255H1620V1610H-720V255H0Z" fill="#253b38"/>
     <path d="M135 1610H765V1920H135Z" fill="#435056"/>

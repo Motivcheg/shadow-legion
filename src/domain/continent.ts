@@ -20,6 +20,12 @@ export const sites=[
   site('Древняя Чаща',-154000,1000,1),site('Пепельная чаша',-195000,162000,7),
   site('Тихая Гавань',-94000,204000,0),site('Солёные топи',100000,167000,2)
 ];
+export const wreck={x:Math.round((sites[2].x+sites[3].x)/2),y:centre+465};
+export const wreckId=landId+sites.length;
+export const campLevel=(x:number,y:number)=>Math.min(50,1+Math.floor(Math.hypot(x-450,y-centre)/5000));
+export const coaches=sites.slice(4).map((s,i)=>({
+  x:s.x-Math.sign(s.x)*6000,y:s.y,index:i+4,fare:35+5*Math.ceil(Math.hypot(s.x,s.y-centre)/10000)
+}));
 export const links=[[0,1],[1,2],[2,3],[3,4],[1,5],[5,4],[0,7],[7,6],[7,8],[0,8],[8,9],[9,10],[0,10],[4,11],[1,11]];
 export const roads=links.map(([a,b])=>{
   const p=sites[a],q=sites[b],n=Math.ceil(Math.hypot(p.u-q.u,p.y-q.y)/4000);
@@ -108,10 +114,10 @@ export function camp(a:number,b:number){
   // Leave intermittent clear stretches between occupied valleys.
   if((seed>>>12)%7===0 || !outer(x,y) || edge(x,y)<320 || sites.some(p=>Math.hypot(p.x-x,p.y-y)<655))return;
   if(Math.abs(y-centre)<180 && x> -1700 && x<bridge)return;
+  if(Math.hypot(x-wreck.x,y-wreck.y)<720 || coaches.some(p=>Math.hypot(x-p.x,y-p.y)<640))return;
   if(!outer(x-170,y-170) || !outer(x+170,y+170))return;
-  const km=Math.hypot(x-450,y-centre)/10000;
   const terrain=countryside(x,y);
-  const level=Math.min(50,1+Math.floor(km*2));
+  const level=campLevel(x,y);
   const champion=seed%4===0;
   const kind=champion?[4,18,19][(seed>>>4)%3]:17+terrain.zone;
   return {x,y,level,champion,kind,seed};

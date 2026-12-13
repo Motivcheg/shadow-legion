@@ -1,8 +1,8 @@
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
 import { learned,unlocks,type Action } from './mastery';
-import { harvest } from './workshop';
+import { harvest,supplyOrder } from './workshop';
 import { weaponId } from '../data/items';
-import { mainland,landId,sites,patrols,camp,cellSize } from './continent';
+import { mainland,landId,sites,patrols,camp,cellSize,wreck,wreckId,coaches } from './continent';
 import { frontierStart,regions,southern } from './frontier';
 import { beacons, chargeRadius, chargeTime, harborId, landing, arena, leviathan, offers, struck, surge, type Beacon, type Surge } from './harbor';
 import { training } from './talents';
@@ -38,17 +38,18 @@ const species = [
 ];
 
 type Group={key:string;level:number;champion:boolean};
-function spawn(x:number,y:number,kind:number,storm=false,group?:Group) {
+function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=false) {
   let def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
+  if(raider)def={...def,name:'Ворон · главарь налётчиков',hp:1440,atk:89,xp:95,chance:.12};
   if(group){
     const l=group.level;
     const title=kind===4?'Ратник изгнанников':kind===18?'Стрелок изгнанников':'Заклинатель изгнанников';
     def={...def,name:group.champion?title:def.name,hp:Math.round((250+l*145+l*l*2)*(group.champion?2.5:1)),
       atk:Math.round((40+l*14)*(group.champion?1.27:1)),xp:(15+l*10)*(group.champion?3:1)};
   }
-  return {x,y,kind,def,group,level:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
+  return {x,y,kind,def,group,raider,level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
     storm,landed:false,surge:undefined as Surge|undefined,turn:0,cleave:false,ring:false,
-    elite:!!group?.champion || kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
+    elite:raider || !!group?.champion || kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
     shield:kind===14?130:kind===12?350:kind===3?200:kind===7?420:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
@@ -82,6 +83,7 @@ export class Field {
   charge=0;
   clearedPort=false;
   get goal(){
+    if(this.destination===wreckId)return wreck;
     if(this.destination===harborId && this.beacon)return this.clearedPort?landing:arena;
     if(this.destination!==undefined && this.destination>=landId)return sites[this.destination-landId];
     return this.destination===undefined?undefined:places[this.destination];
@@ -152,12 +154,72 @@ export class Field {
     this.save();
     return true;
   }
+  private get freeToTravel(){
+    return this.hp>0 && !this.mobs.some(m=>m.hp>0 && m.aggro);
+  }
+  private restoreAmbush(){
+    if(this.state.caravan==='fight' && !this.mobs.some(m=>m.raider))
+      this.mobs.push(spawn(wreck.x+55,wreck.y,4,false,undefined,true));
+  }
+  caravan(action:string){
+    const s=this.state;
+    if(!this.freeToTravel || (!mainland(this.hero) && !inTown(this.hero)))return false;
+    if(action==='start' && !s.caravan && inTown(this.hero)){
+      if(!this.voyageTo(0))return false;
+      s.caravan='mill';this.destination=landId+2;
+      this.tell('Найди мельника · остановись у обелиска');
+    }else if(action==='resume' && s.caravan && s.caravan!=='done'){
+      if(s.caravan==='claim')return this.voyageTo(-1);
+      if(inTown(this.hero) && !this.voyageTo(0))return false;
+      this.destination=s.caravan==='mill'?landId+2:s.caravan==='fight'?wreckId:landId+3;
+    }else if((action==='iron' || action==='amber') && s.caravan==='claim' && inTown(this.hero)){
+      const bag=s.materials??={},key=action==='iron'?'Железо':'Янтарь';
+      bag[key]=(bag[key]??0)+(key==='Железо'?8:5);
+      s.gold+=180;s.caravan='done';
+      this.tell('Обоз спасён · +180 золота · '+key+' · открыты рейсы');
+    }else{
+      if(action==='supply' && inTown(this.hero) && s.caravan==='done'){
+        const order=supplyOrder(s);
+        if(!s.materials || !order.ready)return false;
+        s.materials[order.item]-=order.quantity;
+        s.orders=(s.orders??0)+1;
+        s.gold+=order.gold;
+        this.save();return true;
+      }
+      const stop=coaches.find(c=>'ride'+c.index===action);
+      if(!stop || !inTown(this.hero) || s.caravan!=='done' || s.gold<stop.fare)return false;
+      this.hero={x:stop.x,y:stop.y};s.gold-=stop.fare;
+      this.mounted=true;this.evade=0;this.effects=[];this.target=null;
+      this.destination=landId+stop.index;
+      this.tell('Почтовый двор · до обелиска 600 м');
+    }
+    this.save();return true;
+  }
+  searchTime=0;
+  private expeditionStep(dt:number,moving:boolean){
+    const stage=this.state.caravan;
+    if(stage!=='mill' && stage!=='deliver'){this.searchTime=0;return;}
+    const source=stage==='mill'?2:3;
+    if(distance(this.hero,sites[source])>105 || moving || !this.freeToTravel){
+      this.searchTime=0;return;
+    }
+    this.searchTime+=dt;
+    if(this.searchTime<1.5)return;
+    this.searchTime=0;
+    this.state.caravan=source===2?'fight':'claim';
+    this.destination=source===2?wreckId:undefined;
+    this.restoreAmbush();
+    this.tell(source===2?'Следы колёс на востоке · победи Ворона':'Груз доставлен · на карте вернись за наградой');
+    this.save();
+  }
   voyageTo(index:number){
     const away=mainland(this.hero);
-    if(!this.hp || this.mobs.some(m=>m.aggro && m.hp>0) || (!away && !inTown(this.hero)))return false;
+    if(this.state.caravan==='deliver' && index===3)return false;
+    if(!this.freeToTravel || (!away && !inTown(this.hero)))return false;
     if(index===-1 && !away)return false;
     if(index!==-1 && (!sites[index] || (index!==0 && !this.state.landmarks?.includes(index))))return false;
     this.mounted=false;
+    this.searchTime=0;
     const site=index===-1?places[0]:sites[index];
     this.hero={x:site.x,y:site.y+60};
     this.effects=[];this.evade=0;this.target=null;
@@ -222,12 +284,12 @@ export class Field {
 
   private finishHall(){
     if(!closeHall(this.state)) return;
-    this.mobs=this.mobs.filter(m=>m.kind!==13 && (!m.elite || !!m.group));
+    this.mobs=this.mobs.filter(m=>m.kind!==13 && (!m.elite || !!m.group || m.raider));
     if(this.destination!==undefined && this.destination>=7 && this.destination<harborId) this.destination=undefined;
     this.tell('Зал закрыт · собери печати заново');
     this.save();
   }
-  constructor(private save:()=>void, private random = Math.random) { this.finishHall(); this.syncHunts(); }
+  constructor(private save:()=>void, private random = Math.random) { this.finishHall(); this.syncHunts(); this.restoreAmbush(); }
 
   private syncHunts(){
     for(const h of hunts){
@@ -242,6 +304,7 @@ export class Field {
   }
 
   canVisit(index:number) {
+    if(index===wreckId)return this.state.caravan==='fight';
     if(index>=landId)return !!sites[index-landId];
     if(mainland(this.hero))return false;
     return !!places[index] && (index>=harborId || index<7 || (index===7 ? unlocked(this.state) : ready(this.state,hunts[index-8].elite)));
@@ -307,6 +370,10 @@ export class Field {
 
   private reward(m:Mob) {
     m.respawn = m.group?(m.elite?55:22):m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
+    if(m.raider && this.state.caravan==='fight'){
+      this.state.caravan='deliver';this.destination=landId+3;
+      this.tell('Груз отбит · остановись у обелиска Волчьей заставы');
+    }
     if(m.group)this.waiting.set(m.group.key,this.elapsed+m.respawn);
     this.target = null;
     const f = forge(this.state);
@@ -565,7 +632,7 @@ export class Field {
       if(this.destination!==harborId)this.tell(areas[this.destination]+' · цель достигнута');
       else if(!this.beacon)this.notice=0;
       const next=this.destination+1;
-      this.destination=(next===landId+2 || next===landId+3) && !this.state.landmarks?.includes(next-landId)?next:undefined;
+      this.destination=this.state.caravan==='mill'?undefined:(next===landId+2 || next===landId+3) && !this.state.landmarks?.includes(next-landId)?next:undefined;
     }
     this.evade=Math.max(0,this.evade-dt);
     if (this.target && distance(h,this.target)>285) this.target=null;
@@ -573,7 +640,7 @@ export class Field {
     let fighting=false;
     for (const m of this.mobs) {
       if (m.hp<=0) {
-        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group));
+        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider));
         continue;
       }
       if(!m.aggro && (Math.abs(m.x-h.x)>850 || Math.abs(m.y-h.y)>1050))continue;
@@ -589,7 +656,7 @@ export class Field {
         continue;
       }
       if (distance(h,m.home)>leash(m.kind) || inTown(h)) {
-        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group));
+        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider));
         if (this.target===m) this.target=null;
         continue;
       }
@@ -655,6 +722,7 @@ export class Field {
         m.warning=m.boss?1.2:.62;
       }
     }
+    this.expeditionStep(dt,len>0 || this.evade>0);
     if(fighting)this.mounted=false;
     this.safe=fighting?0:this.safe+dt;
     if (this.safe>3) {

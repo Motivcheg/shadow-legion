@@ -1,4 +1,4 @@
-import { outer,sites,centre,river,bridge,camp,cellSize } from '../../domain/continent';
+import { outer,sites,centre,river,bridge,camp,cellSize,wreck,coaches } from '../../domain/continent';
 import { elevation,gate,regions,terrain } from '../../domain/frontier';
 import { wardens } from '../../domain/threat';
 import { Mesh,seed,tau,type V } from './mesh';
@@ -195,6 +195,32 @@ export function ridgeTile(x0:number,y0:number){
       if(i%4===0){
         m.box(0,0,16,15,15,24,0x776a57);
         m.drum(0,0,40,6,2,13,0x1ffa641,6);
+      }
+    }
+    for(const stop of [wreck,...coaches]){
+      const x=stop.x,y=stop.y-78;
+      if(!contains(x,y))continue;
+      const m=place(x,y),broken=stop===wreck;
+      m.box(0,0,13,72,37,6,0x684832);
+      for(const d of [-1,1]){
+        m.box(0,17*d,22,72,4,10,0x906540);
+        for(const k of [-1,1]){
+          const cx=k*25,cy=d*22;
+          if(broken && k===1 && d===1)continue;
+          for(let j=0;j<10;j++){
+            const angle=tau*j/10;
+            m.beam([cx+15*Math.cos(angle),cy,14+15*Math.sin(angle)],
+              [cx+15*Math.cos(angle+tau/10),cy,14+15*Math.sin(angle+tau/10)],2,0x372924);
+            if(j%2===0)m.beam([cx,cy,14],[cx+15*Math.cos(angle),cy,14+15*Math.sin(angle)],1,0x966742);
+          }
+        }
+      }
+      if(broken){
+        for(let j=0;j<4;j++)m.box(32+j*19,28-j*11,-5,15,14,18,0x995831);
+      }else{
+        m.box(0,0,30,67,34,26,0xc0ad8a,.78);
+        m.box(-60,0,-12,6,6,98,0x483020);
+        m.box(-60,0,66,50,6,15,0x254655);
       }
     }
     sites.forEach((s,i)=>{
