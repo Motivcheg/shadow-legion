@@ -5,7 +5,7 @@ import { forge } from '../src/domain/forge';
 
 beforeEach(()=>initNewGame('warrior'));
 
-it('одиночный удар не повторяется, удержание убивает и сохраняет добычу один раз',()=>{
+it('после первого удара автоатака добивает цель и сохраняет добычу один раз',()=>{
   const save=vi.fn();
   const field=new Field(save,()=>0);
   field.hero.y=1060;
@@ -13,8 +13,9 @@ it('одиночный удар не повторяется, удержание 
   const hp=field.mobs[0].hp;
   expect(hp).toBeLessThan(360);
   for(let i=0;i<30;i++) field.step(.05,0,0,false);
-  expect(field.mobs[0].hp).toBe(hp);
-  for(let i=0;i<60;i++) field.step(.05,0,0,true);
+  expect(field.mobs[0].hp).toBe(hp-(360-hp));
+  for(let i=0;i<60;i++) field.step(.05,0,0,false);
+  expect(field.target).toBeNull();
   expect(save).toHaveBeenCalledTimes(1);
   expect(getGame().inventory?.rust_blade).toBe(1);
   expect(getGame().xp).toBe(16);

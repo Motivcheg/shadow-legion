@@ -175,6 +175,7 @@ function mount(field:Field) {
     keys.add(e.code);
     if(e.repeat) return;
     if(e.code==='Space') field.act('attack');
+    if(e.code==='Escape') field.target=null;
     if(e.code==='KeyR') field.ride();
     if(e.code==='KeyF') field.act('low');
     if(e.code==='Digit1') field.act('first');
@@ -214,6 +215,7 @@ function mount(field:Field) {
       }));
     }
     const focused=field.target;
+    text(el('attack-name'),field.autoTarget?'Авто':'Атака');
     text(el('notice'),field.searchTime?'Передача · '+Math.floor(100*field.searchTime/1.5)+'%':field.charging?field.portHint:field.notice>0?field.message:
       focused?focused.def.name+' · ур. '+focused.level+' · '+focused.hp+' ОЗ':
       field.portHint || (field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'↑ Тракт · ↓ Южный предел':''));

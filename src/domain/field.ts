@@ -297,6 +297,7 @@ export class Field {
   private finishHall(){
     if(!closeHall(this.state)) return;
     this.mobs=this.mobs.filter(m=>m.kind!==13 && (!m.elite || !!m.group || m.raider));
+    if(this.target && !this.mobs.includes(this.target))this.target=null;
     if(this.destination!==undefined && this.destination>=7 && this.destination<harborId) this.destination=undefined;
     this.tell('Зал закрыт · собери печати заново');
     this.save();
@@ -467,7 +468,7 @@ export class Field {
       this.tell('Груз отбит · остановись у обелиска Волчьей заставы');
     }
     if(m.group)this.waiting.set(m.group.key,this.elapsed+m.respawn);
-    this.target = null;
+    if(this.target===m)this.target=null;
     const f = forge(this.state);
     const gold = Math.round(m.def.xp*.75);
     addGold(gold);
@@ -562,6 +563,19 @@ export class Field {
     this.mounted=!this.mounted;
     this.target=null;
   }
+  private get basicRange(){
+    return this.state.cls==='warrior'?76:this.build.has('reach')?219:184;
+  }
+  get autoTarget(){
+    const m=this.target;
+    return this.hp>0 && m && m.hp>0 && (!m.boss || this.state.level>=m.level) ? m : null;
+  }
+  private repeatAttack(){
+    const m=this.autoTarget;
+    if(!m || this.attack>0 || this.evade>0 || inTown(this.hero))return;
+    if(distance(m,this.hero)<=this.basicRange && distance(m.home,this.hero)<=leash(m.kind))
+      this.act('attack');
+  }
   act(move:Action) {
     if (this.hp<=0 || this.evade>0) return;
     if(!learned(this.state,move)){
@@ -587,7 +601,7 @@ export class Field {
     const strike=move==='low'||move==='first'||move==='second'?move:undefined;
     if(strike && this.timers[strike]>0)return;
     const cls=this.state.cls, warrior=cls==='warrior';
-    const range=warrior ? (ultimate?144:special?115:76) : this.build.has('reach')?219:184;
+    const range=warrior && (ultimate || special)?(ultimate?144:115):this.basicRange;
     const enemy=this.target ?? this.nearest(this.hero,range);
     if (!enemy || distance(enemy,this.hero)>range || distance(enemy.home,this.hero)>leash(enemy.kind)) {
       if (this.notice<=0) this.tell('Подойди ближе к цели');
@@ -736,8 +750,9 @@ export class Field {
       this.destination=this.state.caravan==='mill'?undefined:(next===landId+2 || next===landId+3) && !this.state.landmarks?.includes(next-landId)?next:undefined;
     }
     this.evade=Math.max(0,this.evade-dt);
-    if (this.target && distance(h,this.target)>285) this.target=null;
-    if (held) this.act('attack');
+    if(this.target && (!this.target.hp || distance(h,this.target)>285 || inTown(h)))this.target=null;
+    if(held)this.act('attack');
+    else this.repeatAttack();
     let fighting=false;
     for (const m of this.mobs) {
       if (m.hp<=0) {

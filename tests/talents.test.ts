@@ -43,6 +43,7 @@ it('защитник получает щит и ярость от попадан
   const f=setup('warrior',1);
   f.act('skill');
   expect(f.shield).toBe(Math.round(.08*f.stats.hp));
+  f.target=null; // Измеряем ярость только от входящего удара.
   for(let i=0;i<15;i++) f.step(.05,0,0,false);
   expect(f.hp).toBe(f.stats.hp);
   expect(f.rage).toBe(14);
