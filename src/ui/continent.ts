@@ -2,7 +2,7 @@ import { supplyOrder } from '../domain/workshop';
 import { hollows,hollowId } from '../domain/landscape';
 import { convoyId,siegeId } from '../domain/convoy';
 import { findItem } from '../data/items';
-import { guardians,campLevel,coaches,mainland,bridge,landId,northEdge,river,narrows,roads,widths,shore,sites } from '../domain/continent';
+import { guardians,campLevel,coaches,mainland,bridge,landId,northEdge,river,vistas,vistaId,narrows,roads,widths,shore,sites } from '../domain/continent';
 import type { Field } from '../domain/field';
 
 export function caravanCard(f:Field){
@@ -57,6 +57,9 @@ export function continentMap(f:Field){
     <section class="card"><b>Караван · ${f.convoy.status}</b>
       <p>Волчья застава — Белая слобода. Помоги дозору победить и оставайся рядом с обозом. Награда за рейс — ${f.convoy.rare?125:45} зол.</p>
       <button class="btn" data-action="route" data-arg1="${convoyId}">${active===convoyId?'В пути':'Найти караван'}</button></section>
+    <details class="card"><summary>Старые земли · 5 ориентиров</summary>
+      ${vistas.map((p,i)=>`<button class="btn" data-action="route" data-arg1="${vistaId+i}">${p.name} · ${Math.round(Math.hypot(hero.x-p.x,hero.y-p.y)/10)} м</button>`).join('')}
+    </details>
     <details class="card"><summary>Опасные тропы · красные знамёна</summary>
       <p>За парой знамён охотится одиночная элита. Стрелка указывает направление к логову.</p>
       ${hollows.map((p,i)=>`<button class="btn" data-action="route" data-arg1="${hollowId+i}">${p.name} · ур. ${p.level}</button>`).join('')}

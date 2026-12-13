@@ -148,6 +148,18 @@ export function buildLandmarks(site:Site,lights:Light[]){
     tower(site(450+d*112,1300,0,.92),0x792e39);
     // The same stone plinths and amber beacons continue along the toll road.
     const post=site(450+d*376,1450);
+    for(const y of [1366,1539]){
+      const tree=site(450+d*326,y);
+      tree.drum(0,0,-2,20,23,16,stone,8);
+      tree.drum(0,0,14,18,17,2,0x4c4135,8);
+      tree.beam([0,0,14],[d*4,0,68],5,timber,3);
+      for(let n=0;n<4;n++){
+        const a=n*1.57+.43,x=17*Math.cos(a),b=17*Math.sin(a),z=57+n*5;
+        tree.beam([0,0,38],[x,b,z],3,timber,2);
+        tree.drum(x,b,z,12,18,15,0x364337,7);
+        tree.drum(x,b,z+15,18,6,13,n%2?0x56603a:0x47583d,7);
+      }
+    }
     for(const side of [-1,1]){
       post.box(0,side*74,0,26,24,49,stone);
       post.box(0,side*74,49,31,29,6,light);
@@ -155,8 +167,27 @@ export function buildLandmarks(site:Site,lights:Light[]){
       post.drum(0,side*74,71,12,0,13,slate,6);
     }
     for(const y of [1340,1520,1180])lamp(site(450+d*(y===1520?184:69),y),lights);
+    // Foundry and bonded warehouse occupy the old market footprints.
     for(const y of [1375,1559,1680]){
-      house(site(450+d*(y===1559?261:238),y,d*Math.PI/2),y===1375?0x664239:slate);
+      const m=site(450+d*(y===1559?261:238),y,d*Math.PI/2,y===1375?.86:.94);
+      if(y===1559){
+        m.box(0,0,0,105,94,19,stone);
+        m.box(0,0,18,98,86,61,0x827563);
+        for(const j of [-44,-22,22,44])m.box(j,0,18,6,92,62,timber);
+        m.box(0,0,78,117,106,36,slate,.48);
+        m.box(0,45,19,36,6,42,dark);
+        if(d<0){
+          m.box(-19,-18,75,25,25,81,stone,.81);
+          m.box(-19,-18,149,26,26,9,dark);
+          m.drum(0,49,25,14,7,21,0x1f28942,7);
+          for(const k of [-1,1])m.box(k*16,48,16,7,9,47,stone);
+        }else{
+          m.beam([0,0,106],[0,76,92],4,timber);
+          m.beam([0,68,95],[0,68,55],1,dark);
+          m.box(0,68,35,24,24,20,0x76593b);
+          for(const k of [-8,8])m.box(k,68,35,2,26,22,dark);
+        }
+      }else house(m,y===1375?0x604638:slate);
     }
     tower(site(450+d*125,1860,0,.91),0x642839);
     for(let i=0;i<3;i++){
@@ -193,9 +224,9 @@ export function buildLandmarks(site:Site,lights:Light[]){
       m.drum(0,0,100,14,22,30,0x353544);
       lights.push([x,y,97]);
     }
-    tower(site(450+d*168,250,0,1.13),0x65218c,0x48254c);
-    tower(site(450+d*122,30,0,.77),0x218ba2);
-    for(let j=0;j<7;j++){
+    tower(site(450+d*168,250,0,1.13),0x61354c,0x443848);
+    tower(site(450+d*122,30,0,.77),0x355f6b);
+    for(let j=0;j<6;j++){
       const y=380+j*147;
       const m=site(1330+d*126,y);
       m.box(0,0,0,7,7,68,timber);

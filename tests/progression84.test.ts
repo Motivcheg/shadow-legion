@@ -136,11 +136,18 @@ it('misses, fully absorbed hits and failed actions leave riders mounted',()=>{
 });
 it('all elite archetypes appear and active squads remain bounded',()=>{
   const kinds=new Set<number>(),f=new Field(()=>{});
-  for(let i=20;i<120;i++)for(let j=40;j<50;j++){
+  const wildlife=new Set<number>();
+  for(let i=-135;i<135;i++)for(let j=-140;j<150;j++){
     const c=camp(i,j);
-    if(c?.champion)kinds.add(c.kind);
+    if(!c?.champion || c.lair)continue;
+    if(c.settlement)kinds.add(c.kind);
+    else {
+      expect(c.kind).toBe(17+c.zone);
+      wildlife.add(c.kind);
+    }
   }
   expect([...kinds].sort()).toEqual([18,19,4]);
+  expect(wildlife.size).toBeGreaterThanOrEqual(7);
   for(const p of sites){
     f.hero={x:p.x,y:p.y};f.step(.05,0,0,false);
     expect(f.mobs.filter(m=>m.group).length).toBeLessThanOrEqual(27);

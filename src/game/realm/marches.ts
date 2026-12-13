@@ -75,17 +75,35 @@ export function reserve(x:number,y:number){
   return sites.some(p=>Math.abs(x-p.x)<515 && y>p.y-770 && y<p.y+260);
 }
 export function scenery(mesh:Mesh,contains:(x:number,y:number)=>boolean){
-  for(const p of farms){
+  for(const [index,p] of farms.entries()){
     if(contains(p.x,p.y)){
       const m=mesh.place(p.x,p.y,p.angle,.76,elevation(p.x,p.y)-4);
       m.box(0,0,-16,106,90,18,limestone);
-      house(m,p.y<1400?0x504740:0x604238);
+      if(index===1){
+        // Open drying shed with a steep slate roof.
+        for(const d of [-1,1]){
+          for(const j of [-1,0,1])m.box(j*47,d*39,0,7,7,81,oak);
+          m.box(0,d*39,76,111,9,8,oak);
+          m.face([-62,d*52,71],[62,d*52,71],[62,0,114],0x534538,[-62,0,114]);
+        }
+        for(let j=-1;j<=1;j++)m.drum(29*j,0,0,17,15,42,0x9f814b,7);
+      }else house(m,p.y<1400?0x504740:0x604238);
     }
     for(const side of [-1,1]){
       const x=p.x+side*124,y=p.y-6;
       if(!contains(x,y))continue;
       const m=mesh.place(x,y,p.angle,1,elevation(x,y));
-      if(side===(p.y<1400?1:-1)){
+      if(index===3 && side===1){
+        m.drum(0,0,-12,36,31,104,0x83725c,10);
+        for(const h of [19,58,89])m.drum(0,0,h,36,36,4,oak,10);
+        m.drum(0,0,92,43,0,46,0x52423d,10);
+        m.box(0,32,12,20,6,38,oak);
+      }else if(index===2 && side===-1){
+        for(const n of [-1,0,1]){
+          m.box(29*n,0,-6,24,20,27,oak);
+          m.box(29*n,0,20,25,23,3,0x8c7042);
+        }
+      }else if(side===(p.y<1400?1:-1)){
         m.drum(0,0,-8,24,21,40,0xa38a52,9);
         m.drum(0,0,32,26,3,25,0x8c7445,9);
         m.drum(0,0,17,24,24,3,oak,9);
@@ -109,7 +127,15 @@ export function scenery(mesh:Mesh,contains:(x:number,y:number)=>boolean){
     const s=sites[i],x=s.x+(i%2?385:-385),y=s.y-455;
     if(!contains(x,y) || countryside(x,y).road<135)continue;
     const m=mesh.place(x,y,0,1,elevation(x,y));
-    if(i===8)ancient(m);
+    if(i===5){
+      for(const d of [-1,1]){
+        m.box(d*29,0,-25,23,30,146,limestone,.7);
+        m.beam([d*29,0,106],[0,0,153],11,limestone,9,5);
+      }
+      m.drum(0,0,-14,31,22,39,iron,8);
+      m.drum(0,0,25,11,3,41,0x1c57439,6);
+    }
+    else if(i===8)ancient(m);
     else if(i===11)lair(m,2);
     else ruin(m,i===6 || i===10);
   }

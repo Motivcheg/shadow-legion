@@ -8,6 +8,12 @@ export const woodland=(x:number,y:number)=>
   .52*Math.sin(x/508+1.2*Math.cos(y/720))+.33*Math.cos(y/315-x/690)+.15*Math.sin(x/123+y/152);
 export const riverWidth=(y:number)=>165+band(y+37200,4900)*(1090+95*Math.cos(y/443))
   +band(y-163000,18000)*(470+95*Math.sin(y/730));
+// The tributary descends westward through a shallow channel below the falls.
+export function streamDistance(x:number,y:number){
+  if(x<6620 || x>7950 || y< -1510 || y> -930)return 9999;
+  const bend=-1200+69*Math.sin((x-7720)/135);
+  return Math.hypot(Math.max(0,x-7720),y-bend);
+}
 export function relief(x:number,y:number,bank:number){
   const rim=Math.max(0,x-1920,-960-x,-960-y,y-1920);
   const fade=ramp(rim/720);
@@ -29,7 +35,17 @@ export function relief(x:number,y:number,bank:number){
   const bed=-24-(y-1450)*.00026;
   const seaDistance=216450+10000*Math.sin(x/26000)-y;
   const waterline=-24-(216450-1450)*.00026;
-  const inland=bed+(ground+55-bed)*ramp(bank/1120);
+  let inland=bed+(ground+55-bed)*ramp(bank/1120);
+  if(Math.abs(x-7720)<1650 && Math.abs(y+1200)<1700){
+    const rim=band(x-7720,1450)*band(y+1600,1240);
+    inland+=rim*(72*ramp((-y-1210)/430)+46*ramp((-y-1410)/180))*ramp(bank/460);
+    const stream=band(streamDistance(x,y),196)*ramp(bank/100);
+    inland+=stream*(bed+Math.max(0,x-6920)*.047-inland);
+  }
+  if(Math.abs(x+150037)<6200 && Math.abs(y-163450)<6200){
+    const radius=Math.hypot(x+150037,y-163450)+103*Math.sin(x/560+y/670);
+    inland+=153*band(radius-2810,1680)-58*band(radius,2200);
+  }
   return fade*(waterline+(inland-waterline)*ramp(seaDistance/1600));
 }
 export function mixLand(a:number,b:number,t:number){

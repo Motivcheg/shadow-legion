@@ -1,5 +1,5 @@
 import { ridgeTile,section } from './highlands';
-import { gate } from '../../domain/frontier';
+import { gate,terrain } from '../../domain/frontier';
 import { waterfront } from './port';
 import { Camera,sin,cos } from './camera';
 import { Mesh } from './mesh';
@@ -34,6 +34,17 @@ float altitude(vec2 p){
   float plain=(1.-.86*fen)*(1.-.72*smoothstep(185000.,214500.,y));
   float ground=plain*(hills+ridge+104.*scar+41.*sin(x/3450.+y/2710.))+4.*cos(y/118.);
   float inland=mix(-24.-(y-1450.)*.00026,ground+55.,smoothstep(0.,1120.,bank));
+  if(abs(x-7720.)<1650. && abs(y+1200.)<1700.){
+    float rim=band(x-7720.,1450.)*band(y+1600.,1240.);
+    inland+=rim*(72.*smoothstep(1210.,1640.,-y)+46.*smoothstep(1410.,1590.,-y))*smoothstep(0.,460.,bank);
+    float channel=length(vec2(max(0.,x-7720.),y+1200.-69.*sin((x-7720.)/135.)));
+    if(x>=6620. && x<=7950. && y>=-1510. && y<=-930.)
+      inland=mix(inland,-24.-(y-1450.)*.00026+max(0.,x-6920.)*.047,band(channel,196.)*smoothstep(0.,100.,bank));
+  }
+  if(abs(x+150037.)<6200. && abs(y-163450.)<6200.){
+    float radius=length(p-vec2(-150037.,163450.))+103.*sin(x/560.+y/670.);
+    inland+=153.*band(radius-2810.,1680.)-58.*band(radius,2200.);
+  }
   return fade*mix(-79.9,inland,smoothstep(0.,1600.,216450.+10000.*sin(x/26000.)-y));
 }
 uniform float wind;
@@ -66,6 +77,7 @@ void main(){
 }`;
 const fragment=`
 precision highp float;
+uniform vec4 climate;
 varying vec3 worldPos;
 varying vec3 tint;
 varying vec2 uv;
@@ -103,6 +115,10 @@ void main(){
   vec2 q=gl_FragCoord.xy/viewport-.5;
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
   if(cut>.15 && grain<cut*.92)discard;
+  if(mode==2. && abs(worldPos.x-7720.)<77. && abs(worldPos.y+1248.)<48. && c.b>c.r*1.12){
+    float spray=sin(worldPos.z*.25+worldPos.x*.32+wind*6.);
+    c=mix(c,vec3(.71,.81,.79),.21+.15*spray);
+  }
   if(mode==2.){
     vec2 grid=worldPos.xy*.31+worldPos.z*vec2(.21,.56);
     float pat=fract(52.982*fract(dot(floor(grid),vec2(.06711,.005837))));
@@ -114,7 +130,17 @@ void main(){
   float ash=smoothstep(90000.,170000.,worldPos.y)*(1.-smoothstep(-144000.,-62000.,worldPos.x));
   vec3 mist=mix(vec3(.43,.47,.48),vec3(.55,.61,.67),north);
   mist=mix(mist,vec3(.51,.39,.34),ash);
-  c=mix(c*vec3(.99-.08*north,.97-.07*ash,.94+.06*north-.1*ash),mist,fog*.96);
+  mist=mix(mist,vec3(.35,.43,.42),climate.y*.55);
+  float veil=climate.y*.16+climate.x*.07+climate.w*.06;
+  float haze=clamp(fog*.96+veil*smoothstep(.0,.52,fog)*(1.-fog),0.,.98);
+  if(mode!=3.){
+    c*=vec3(1.035,1.01,.99)-climate.z*vec3(.105,.064,.015)-climate.x*vec3(.12,.08,.045)-climate.w*.044;
+    if(mode==4. && c.b>c.r*1.19 && c.g>c.r*1.24){
+      float ripple=sin(worldPos.x*.13+sin(worldPos.y*.055+wind)+worldPos.y*.18-wind*1.52);
+      c+=vec3(.036,.06,.063)*smoothstep(.77,1.,ripple);
+    }
+  }
+  c=mix(c*vec3(.99-.08*north,.97-.07*ash,.94+.06*north-.1*ash),mist,haze);
   c*=1.04-dot(q,q)*.48;
   c+=vec3(.06,.029,.008)*max(.0,q.y-q.x);
   c+=(grain-.5)*.021;
@@ -165,6 +191,8 @@ export class Renderer {
   private mode:WebGLUniformLocation;
   private eye:WebGLUniformLocation;
   private screen:WebGLUniformLocation;
+  private air={forest:0,damp:0,time:0};
+  private climate:WebGLUniformLocation;
   private wind:WebGLUniformLocation;
   private viewport:WebGLUniformLocation;
   constructor(private gl:WebGLRenderingContext){
@@ -181,6 +209,7 @@ export class Renderer {
     gl.useProgram(program);
     this.pos=gl.getAttribLocation(program,'pos');
     this.col=gl.getAttribLocation(program,'col');
+    this.climate=gl.getUniformLocation(program,'climate')!;
     this.wind=gl.getUniformLocation(program,'wind')!;
     this.mode=gl.getUniformLocation(program,'mode')!;
     this.heightAtEye=gl.getUniformLocation(program,'heightAtEye')!;
@@ -219,7 +248,19 @@ export class Renderer {
     const g=this.gl;
     g.viewport(0,0,g.drawingBufferWidth,g.drawingBufferHeight);
     g.useProgram(this.program);
-    g.uniform1f(this.wind,(performance.now()*.001)%4096);
+    const seconds=performance.now()*.001;
+    g.uniform1f(this.wind,seconds%4096);
+    const meadow=terrain(cam.x,cam.y);
+    const cover='cover' in meadow?meadow.cover:0;
+    const forest=[1,6].includes(meadow.zone)?.68+.32*cover:Math.max(0,cover*.48);
+    const damp=meadow.zone===2?1:Math.max(0,Math.min(1,(24-cam.z)/52));
+    const dusk=.5-.5*Math.cos(seconds*.005);
+    const cloud=.5+.5*Math.sin(seconds*.039+cam.x/870+cam.y/1600);
+    const blend=1-Math.exp(-1.6*(seconds-this.air.time));
+    this.air.forest+=(forest-this.air.forest)*blend;
+    this.air.damp+=(damp-this.air.damp)*blend;
+    this.air.time=seconds;
+    g.uniform4f(this.climate,this.air.forest,this.air.damp,dusk,cloud);
     g.uniform2f(this.viewport,g.drawingBufferWidth,g.drawingBufferHeight);
     g.uniform1f(this.heightAtEye,cam.z);
     g.uniform4f(this.eye,cam.x,cam.y,cam.depth,cam.scale);

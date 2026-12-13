@@ -1,6 +1,6 @@
 import { hollows,hollowId } from './landscape';
 import { Convoy,convoyId,siegeId } from './convoy';
-import { guardians } from './continent';
+import { guardians,vistas,vistaId } from './continent';
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
 import { learned,unlocks,type Action } from './mastery';
 import { harvest,supplyOrder } from './workshop';
@@ -53,7 +53,7 @@ function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=fal
   if(raider)def={...def,name:'Ворон · главарь налётчиков',hp:1440,atk:89,xp:95,chance:.12};
   if(group){
     const l=group.level;
-    const title=kind===4?'Ратник изгнанников':kind===18?'Стрелок изгнанников':'Заклинатель изгнанников';
+    const title=kind===4?'Ратник изгнанников':kind===18?'Стрелок изгнанников':kind===19?'Заклинатель изгнанников':'Матёрый · '+def.name;
     def={...def,name:group.title??(group.champion?title:def.name),hp:Math.round((250+l*145+l*l*2)*(group.champion?2.5:1)),
       atk:Math.round((40+l*14)*(group.champion?1.27:1)),xp:(15+l*10)*(group.champion?3:1)};
   }
@@ -93,6 +93,7 @@ export class Field {
   charge=0;
   clearedPort=false;
   get goal(){
+    if(this.destination!==undefined && this.destination>=vistaId)return vistas[this.destination-vistaId];
     if(this.destination!==undefined && this.destination>=hollowId)return hollows[this.destination-hollowId];
     if(this.destination===siegeId)return this.invader;
     if(this.destination===convoyId)return this.convoy.cart;
@@ -319,6 +320,7 @@ export class Field {
   }
 
   canVisit(index:number) {
+    if(index>=vistaId)return !!vistas[index-vistaId];
     if(index>=hollowId)return !!hollows[index-hollowId];
     if(index===siegeId)return !!this.invader?.hp;
     if(index===convoyId)return true;

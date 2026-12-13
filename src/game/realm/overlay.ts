@@ -1,4 +1,4 @@
-import { sites,mainland } from '../../domain/continent';
+import { sites,vistas,mainland } from '../../domain/continent';
 import { regions,frontierStart } from '../../domain/frontier';
 import { markings } from './port';
 import { harborId } from '../../domain/harbor';
@@ -126,7 +126,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
     const p=at(caravan.cart,86);
     if(on(p.x,p.y))text(caravan.status,p.x,p.y,caravan.battle?'#ff986d':'#ffd78b',13);
   }
-  if(mainland(f.hero))for(const p of sites){
+  if(mainland(f.hero))for(const p of [...sites,...vistas]){
     if(distance(f.hero,p)>620)continue;
     const loc=at(p,98);
     if(on(loc.x,loc.y))text(p.name,loc.x,loc.y,'#ffe5ae',14);

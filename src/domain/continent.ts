@@ -11,7 +11,20 @@ export const narrows=-31200;
 export const crossings=[centre,narrows];
 export const crossingGap=(y:number)=>Math.min(Math.abs(y-centre),Math.abs(y-narrows));
 export const shore=(x:number)=>northEdge+435000+10000*Math.sin(x/26000);
-export const landId=100;
+export const landId=100, vistaId=140;
+export const fishingBank=river(-37200)+riverWidth(-37200);
+export const brokenSpan=river(4400);
+export const vistas=[
+  {name:'Водовод королей',x:3500,y:1450},
+  {name:'Слёзы утёса',x:7720,y:-1050},
+  {name:'Сгоревшая переправа',x:brokenSpan+345,y:4400},
+  {name:'Рыбацкий затон',x:fishingBank+220,y:-37200},
+  {name:'Сад безымянных',x:60976+720,y:-140550+1070},
+];
+export function refuge(x:number,y:number){
+  return vistas.some((p,i)=>Math.abs(p.x-x+(i===0?(1450-y)*.55:0))<[125,890,855,645,410][i] &&
+    Math.abs(p.y-y)<(i===0?1060:540));
+}
 function site(name:string,u:number,v:number,zone:number){
   const y=centre+v;
   return {name,x:river(y)+u,y,zone,u};
@@ -87,6 +100,14 @@ add(trace([sites[7],{x:-51800,y:-68600},{x:-25600,y:-39100},{x:ford-480,y:narrow
 add([{x:ford-480,y:narrows},{x:ford+480,y:narrows}],65);
 add(trail([ford+480,narrows],[ford+2190,-32700],[river(-37200)+2100,-37200]),40);
 add(trail([1500,-7200],[-5100,-16500],[-3940,-26800],[ford-480,narrows]),45);
+// Both stubs of the old salt road stop at the burnt abutments.
+add(trail([7320,3000],[8180,3790],[9100,3900],[brokenSpan-460,4400],[brokenSpan-225,4400]),37);
+add(trail([brokenSpan+225,4400],[brokenSpan+560,4400],[11380,4120],[11540,3000],[11102,2080]),42);
+add(trail([9020,1450],[8880,380],[8400,-360],[8040,-980],[7720,-1050]),32);
+add(trail([7720,-1050],[7920,-720],[8340,190],[8770,850],[9020,1450]),22);
+add(trail([river(-37200)+2100,-37200],[fishingBank+430,-37320],[fishingBank+220,-37200]),46);
+add(trace([sites[5],{x:61540,y:-140280},vistas[4],{x:60850,y:-139120},sites[5]]),30);
+add(trail([3500,1450],[3700,1130],[3600,760]),32);
 for(const c of coaches)add(trace([c,sites[c.index]]),49);
 const sectors=new Map<number,[Point,Point,number][]>();
 const cell=(x:number)=>Math.floor(x/800);
@@ -127,7 +148,8 @@ export function countryside(x:number,y:number){
   let zone=sites[id].zone;
   const cover=woodland(x,y);
   const settled=Math.abs(y-centre)<1350 && x>0 && x<5200;
-  if(settled)zone=5;
+  if(bank<580 && y< -32000 && y> -43000)zone=2;
+  else if(settled)zone=5;
   else if(bank<740 && y>4200)zone=2;
   else if(x>4000 && x<6900 && y<1150 && y> -2000)zone=1;
   else if((zone===5 || zone===0) && cover>.48)zone=6;
@@ -196,7 +218,7 @@ export function camp(a:number,b:number){
   if(Math.hypot(x-wreck.x,y-wreck.y)<720 || coaches.some(p=>Math.hypot(x-p.x,y-p.y)<640))return;
   if(!outer(x-170,y-170) || !outer(x+170,y+170))return;
   const terrain=countryside(x,y);
-  if(terrain.road<200 || nearFarm(x,y) || hollows.some(h=>Math.hypot(h.x-x,h.y-y)<830))return;
+  if(refuge(x,y) || terrain.road<200 || nearFarm(x,y) || hollows.some(h=>Math.hypot(h.x-x,h.y-y)<830))return;
   if((x>0 && x<5400 && Math.abs(y-centre)<1300) || (terrain.cover<-.28 && seed%3!==0))return;
   // Pack territories follow broad bands of cover. Unoccupied basins stay quiet
   // across several streamed cells; human camps favour approaches to a road.
@@ -208,7 +230,7 @@ export function camp(a:number,b:number){
   if(roadside && habitat<-.15 && (seed>>>10)%3!==0)return;
   const level=campLevel(x,y);
   const champion=(seed>>>12)%(roadside?4:9)===0 && terrain.road>215;
-  const kind=champion?[4,18,19][(seed>>>4)%3]:17+terrain.zone;
-  const settlement=champion || roadside && [3,4,5,7].includes(terrain.zone);
+  const settlement=roadside && (champion || [3,4,5,7].includes(terrain.zone));
+  const kind=champion && settlement?[4,18,19][(seed>>>4)%3]:17+terrain.zone;
   return {x,y,level,champion,kind,seed,lair:false,zone:terrain.zone,settlement};
 }

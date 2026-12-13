@@ -88,8 +88,16 @@ export function landscape(){
     for(let i=0;i<11;i++)for(let j=-2;j<=2;j++)
       pave(450+side*(326+i*22),1450+j*19,22,18);
   }
+  // Worn tracks fan out from the market into the eastbound toll road.
+  for(const sign of [-1,1]){
+    for(const offset of [-14,14]){
+      path([450+sign*85,1450+offset,450+sign*234,1455+offset,450+sign*424,1450+offset,450+sign*741,1453+offset],4,'#463a3252');
+    }
+    for(let j=0;j<16;j++)pave(450+sign*(76+j*17),1590,17,9);
+  }
+  arc(450,1693,88,5,'#594e43');
   seal(450,1693,75,'#bfac80');
-  seal(450,1395,78,'#efca82');
+  seal(450,1395,57,'#c5a56e');
   seal(450,165,129,'#ea9966');seal(450,-658,128,'#75e7fb');seal(-480,-335,133,'#a5e8ae');
   pier(c);
   return tile;

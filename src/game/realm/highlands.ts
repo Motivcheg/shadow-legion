@@ -1,3 +1,5 @@
+import {heritage,footprint} from './heritage';
+import {streamDistance} from '../../domain/landscape';
 import {soil,scenery,reserve} from './marches';
 import {canopy,nearFarm,woodland,ramp,mixLand} from '../../domain/landscape';
 import { outer,sites,crossingGap,crossings,river,camp,cellSize,wreck,coaches } from '../../domain/continent';
@@ -124,10 +126,20 @@ export function ridgeTile(x0:number,y0:number){
     const margin='margin' in t?t.margin:t.road-50;
     const road=t.edge<0?0:ramp((19-margin+variation)/36);
     const crossing=continental && crossingGap(y)<=83 && Math.abs(x-river(y))<195;
-    const raw='cover' in t?soil(x,y,z,t.cover):mixLand(ground.land,0x686849,.17);
+    let raw='cover' in t?soil(x,y,z,t.cover):mixLand(ground.land,0x686849,.17);
+    if(outside){
+      const stream=streamDistance(x,y);
+      if(stream<90)raw=mixLand(raw,0x426f74,ramp((87-stream)/54));
+      if(t.zone===2 && t.road>130){
+        const pool=ramp((woodland(x+67,y-62)+.75*Math.sin(x/98+y/134)-.82)*2);
+        raw=mixLand(raw,0x365555,pool);
+      }
+    }
     const color=t.edge<0?(water?mixLand(0x446360,0x263f4c,ramp(-t.edge/121)):
       mixLand(raw,0x48494a,cliff)):crossing?0x887567:raw;
-    const dirt='width' in t && t.width<44?0x817257:0x9a8567;
+    const ancient='width' in t && (t.width===37 || t.width===30);
+    const dirt=ancient?mixLand(0x666356,raw,.32+.28*Math.sin(x/70+y/59)):
+      'width' in t && t.width<44?0x817257:0x9a8567;
     const k=(.92+.05*Math.sin(x*.19+y*.37)+.03*Math.cos(x*.35-y*.23))*(1-.24*cliff);
     const channel=(shift:number)=>Math.floor(k*((color>>shift&255)*(1-road)+(dirt>>shift&255)*road))/255;
     return {p:[x,y,z] as V,c:[channel(16),channel(8),channel(0)] as V};
@@ -150,6 +162,14 @@ export function ridgeTile(x0:number,y0:number){
     if(i<30 && !tree)continue;
     const x=tree?.x??x0+r()*section,y=tree?.y??y0+r()*section,t=terrain(x,y);
     const z=elevation(x,y);
+    if(streamDistance(x,y)<75 || tree && footprint(x,y))continue;
+    if(tree && outer(x,y) && 'width' in t && (t.width===37 || t.width===30) && t.road<35){
+      if(t.edge>40 && tree.priority%4!==0){
+        const p=plants.place(x,y,.15*Math.sin(x/81),1,z);
+        for(let n=-1;n<=1;n++)p.box(n*14,0,-6,13,19,8,0x857e6e);
+      }
+      continue;
+    }
     if(tree && outer(x,y)){
       const encampment=camp(Math.floor(x/cellSize),Math.floor(y/cellSize));
       if(encampment && Math.hypot(encampment.x-x,encampment.y-y)<168)continue;
@@ -189,6 +209,20 @@ export function ridgeTile(x0:number,y0:number){
         }
         continue;
       }
+    }
+    if(tree && t.road>107 && t.edge>55 && [1,6,0,5].includes(t.zone) && cover>-.23 && tree.priority%5<2){
+      if(tree.priority%11===0)snag(m,r);
+      else{
+        const h=55+21*r();
+        m.beam([0,0,-9],[9,-5,h],8,0x473830,5,6);
+        for(let j=0;j<4;j++){
+          const a=j*1.57+r()*.5,x=21*Math.cos(a),y=21*Math.sin(a),z=h+16*r()+9;
+          m.beam([5,-3,h*.58],[x,y,z],4,0x48392e,2);
+          m.drum(x,y,z-12,15,21,18,0x35483a,6);
+          m.drum(x,y,z+6,21,7,15,t.zone===1?0x495b42:0x626b3d,6);
+        }
+      }
+      continue;
     }
     if(t.edge<6 && i<30 && y>2220 && t.edge>=0){
       const a=21+r()*46;
@@ -238,12 +272,19 @@ export function ridgeTile(x0:number,y0:number){
   }
   if(continental){
     scenery(plants,contains);
+    heritage(plants,contains,x0,y0);
     const place=(x:number,y:number)=>plants.place(x,y,0,1,elevation(x,y));
     for(let a=Math.floor(x0/cellSize);a<=Math.floor((x0+section)/cellSize);a++)
       for(let b=Math.floor(y0/cellSize);b<=Math.floor((y0+section)/cellSize);b++){
         const c=camp(a,b);
         if(!c || c.lair || !contains(c.x,c.y))continue;
         const m=place(c.x,c.y);
+        if(c.champion && !c.settlement){
+          for(const d of [-1,1]){
+            m.drum(54*d,-22,-16,13,7,63,0x403c38,5);
+            m.drum(54*d,-22,47,6,1,22,0x1bc502f,5);
+          }
+        }
         if(!c.settlement){
           if(c.zone===2)for(let n=-2;n<=2;n++)
             m.drum(n*14,-15,4+3*Math.sin(n),3,0,9,0x192bd9d,4);
