@@ -1,3 +1,4 @@
+import { hollows,hollowId } from './landscape';
 import { mainland,bearing,march,sites,district,landId,outer,exitLane,wreckId } from './continent';
 import { frontierStart,gate,passWalls,pathAcross,regions,southern,terrain,travel } from './frontier';
 import { coast,harborId,pierX } from './harbor';
@@ -6,6 +7,7 @@ export type Point={x:number;y:number};
 export const width=900, height=1610, north=820, wing=720, pass=255;
 export const areas=['Златоград','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name),'Грозовая гавань',...regions.map(r=>r.name)];
 sites.forEach((s,i)=>areas[landId+i]=s.name);
+hollows.forEach((p,i)=>areas[hollowId+i]=p.name);
 areas[wreckId]='Разбитый обоз';
 areas[wreckId+1]='Торговый караван';
 areas[wreckId+2]='Князь дорог';

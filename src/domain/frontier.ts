@@ -1,4 +1,5 @@
-import { countryside,outer } from './continent';
+import { relief,riverWidth } from './landscape';
+import { countryside,outer,river } from './continent';
 import type { Point } from './atlas';
 
 export const frontierStart=11;
@@ -62,6 +63,8 @@ road(5,9,180,[2980,6950],[2840,7480],[3640,7900]);
 road(6,9,113,[5360,6750],[4740,7240],[4930,7750]);
 road(7,8,250,[-2360,8330],[-1890,8780],[-1100,8550]);
 road(8,10,170,[220,9610],[950,10100],[900,10600]);
+road(1,0,86,[-2100,2690],[-1560,2370],[-840,2430],[-500,2680]);
+road(3,4,96,[-3770,5460],[-3140,5640],[-2280,5380],[-1940,5570]);
 road(9,10,118,[3480,9590],[3600,10200],[3080,10460]);
 
 // Each sample covers its own radius and the adjacent cliff band.
@@ -104,12 +107,7 @@ export function terrain(x:number,y:number){
   return {edge,zone,road,closest};
 }
 export function elevation(x:number,y:number){
-  if(y<=gate.y){
-    const blend=Math.min(1,Math.max(0,(Math.abs(x)-1800)/600,(-y-960)/600));
-    return blend*(44*Math.sin(x*.0035+y*.0018)+32*Math.cos(y*.0053)+13*Math.cos(x*.009-y*.004));
-  }
-  const blend=Math.min(1,(y-gate.y)/590);
-  return blend*(44*Math.sin(x*.0035+y*.0018)+32*Math.cos(y*.0053)+13*Math.cos(x*.009-y*.004));
+  return relief(x,y,Math.abs(x-river(y))-riverWidth(y));
 }
 export function travel(p:Point,dx:number,dy:number){
   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/14));

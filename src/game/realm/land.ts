@@ -20,10 +20,10 @@ export function landscape(){
     c.beginPath();c.arc(x,y,r,0,tau);c.lineWidth=w;c.strokeStyle=color;c.stroke();
   };
   const gradient=c.createLinearGradient(0,-920,0,1680);
-  ['#82a7bd','#96b6c4','#62779a','#403b4f','#644940','#707951','#688456','#3c5a49'].forEach((col,i)=>gradient.addColorStop(i/7,col));
+  ['#788d99','#909da3','#586879','#494453','#645048','#707351','#68724e','#495943'].forEach((col,i)=>gradient.addColorStop(i/7,col));
   c.fillStyle=gradient;c.fillRect(left,top,span,span);
-  fill(-1086,240,1086,1660,'#386545');
-  fill(900,245,1090,1670,'#985f43');
+  fill(-1086,240,1086,1660,'#425845');
+  fill(900,245,1090,1670,'#765849');
   fill(-720,-530,460,790,'#403956');
   for(let i=0;i<6500;i++){
     const x=left+rand()*span,y=top+rand()*span,r=10+rand()*86;
@@ -79,6 +79,14 @@ export function landscape(){
   for(let row=0;row<20;row++)for(let i=-13;i<13;i++){
     const y=1599+row*16;
     if(y<1800 || Math.abs(i)<4)pave(450+i*24+row%2*10,y,24,16);
+  }
+  for(const side of [-1,1]){
+    const track=[450+side*330,1450,450+side*620,1450,450+side*980,1450,450+side*1490,1450];
+    path(track,134,'#72604c');
+    path(track,113,'#927f65');
+    for(const offset of [-24,24])path(track.map((v,i)=>i%2?v+offset:v),7,'#73624f');
+    for(let i=0;i<11;i++)for(let j=-2;j<=2;j++)
+      pave(450+side*(326+i*22),1450+j*19,22,18);
   }
   seal(450,1693,75,'#bfac80');
   seal(450,1395,78,'#efca82');

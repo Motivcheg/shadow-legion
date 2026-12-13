@@ -1,3 +1,4 @@
+import { hollows,hollowId } from './landscape';
 import { Convoy,convoyId,siegeId } from './convoy';
 import { guardians } from './continent';
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
@@ -39,7 +40,7 @@ const species = [
   ...southernSpecies,
 ];
 
-type Group={key:string;level:number;champion:boolean};
+type Group={key:string;level:number;champion:boolean;title?:string};
 function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=false,guardian=-1,raid=0) {
   let def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
   if(raid===3)def={...def,name:'Князь дорог',hp:4700,atk:161,xp:240,item:'tribute',chance:.18};
@@ -53,7 +54,7 @@ function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=fal
   if(group){
     const l=group.level;
     const title=kind===4?'Ратник изгнанников':kind===18?'Стрелок изгнанников':'Заклинатель изгнанников';
-    def={...def,name:group.champion?title:def.name,hp:Math.round((250+l*145+l*l*2)*(group.champion?2.5:1)),
+    def={...def,name:group.title??(group.champion?title:def.name),hp:Math.round((250+l*145+l*l*2)*(group.champion?2.5:1)),
       atk:Math.round((40+l*14)*(group.champion?1.27:1)),xp:(15+l*10)*(group.champion?3:1)};
   }
   return {x,y,kind,def,group,raider,guardian,raid,level:raid===3?5:raid?raid===2?5:3:lord?lord.level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
@@ -92,6 +93,7 @@ export class Field {
   charge=0;
   clearedPort=false;
   get goal(){
+    if(this.destination!==undefined && this.destination>=hollowId)return hollows[this.destination-hollowId];
     if(this.destination===siegeId)return this.invader;
     if(this.destination===convoyId)return this.convoy.cart;
     if(this.destination===wreckId)return wreck;
@@ -317,6 +319,7 @@ export class Field {
   }
 
   canVisit(index:number) {
+    if(index>=hollowId)return !!hollows[index-hollowId];
     if(index===siegeId)return !!this.invader?.hp;
     if(index===convoyId)return true;
     if(index===wreckId)return this.state.caravan==='fight';
@@ -445,10 +448,12 @@ export class Field {
       const c=camp(i,j);
       if(!c)continue;
       for(let n=0;n<3;n++){
+        if(c.lair && n!==1)continue;
         const key=i+','+j+','+n;
         if(keep.has(key))continue;
-        const mob=spawn(c.x+(n-1)*108,c.y+(n===1?-82:36),n===1?c.kind:17+c.seed%11,false,
-          {key,level:c.level,champion:n===1 && c.champion});
+        const offset=c.lair?0:n===1?64:n===0?26:-19;
+        const mob=spawn(c.x+(n-1)*108,c.y+offset,n===1?c.kind:17+c.zone,false,
+          {key,level:c.level,title:c.lair?({23:'Вдовий древень',21:'Кремневый исполин',27:'Пожиратель отмелей'} as Record<number,string>)[c.kind]:undefined,champion:n===1 && c.champion});
         const until=this.waiting.get(key);
         if(until){mob.hp=0;mob.respawn=until-this.elapsed;}
         this.mobs.push(mob);

@@ -12,9 +12,29 @@ attribute vec3 pos;
 attribute vec3 col;
 uniform vec4 eye;
 uniform float heightAtEye;
+// Shadow projection mirrors landscape.relief. Lite mode skips this pass.
+float band(float d,float r){return 1.-smoothstep(0.,r,abs(d));}
 float altitude(vec2 p){
-  if(p.y<=${gate.y}.)return clamp(max(abs(p.x)-1800.,-p.y-960.)/600.,0.,1.)*(44.*sin(p.x*.0035+p.y*.0018)+32.*cos(p.y*.0053)+13.*cos(p.x*.009-p.y*.004));
-  return min(1.,(p.y-${gate.y}.)/590.)*(44.*sin(p.x*.0035+p.y*.0018)+32.*cos(p.y*.0053)+13.*cos(p.x*.009-p.y*.004));
+  float x=p.x,y=p.y;
+  float fade=smoothstep(0.,720.,max(max(x-1920.,-960.-x),max(-960.-y,y-1920.)));
+  if(fade==0.)return 0.;
+  float bank=abs(x-8400.-.22*(y-1450.)-4900.*sin((y-1450.)/12700.))-165.
+    -band(y+37200.,4900.)*(1090.+95.*cos(y/443.))
+    -band(y-163000.,18000.)*(470.+95.*sin(y/730.));
+  float divide=y+132000.+.28*x+8000.*sin(x/22000.);
+  float ridge=0.;
+  if(abs(divide)<31500.){
+    float saddle=1.-.83*band(x+139000.,6200.)-.72*band(x-68000.,5100.);
+    float fold=divide+840.*sin(x/1550.);
+    ridge=band(divide,31500.)*saddle*(240.+166.*cos(fold/1200.)+53.*cos(fold/490.+x/700.));
+  }
+  float hills=29.*sin(x/394.+y/650.)+20.*cos(y/285.)+8.*cos(x/130.-y/250.);
+  float scar=band(x-16900.+430.*sin(y/530.),850.)*band(x-16900.,3900.)*band(y-3650.,4900.);
+  float fen=smoothstep(119000.,162500.,y)*smoothstep(-31000.,37000.,x);
+  float plain=(1.-.86*fen)*(1.-.72*smoothstep(185000.,214500.,y));
+  float ground=plain*(hills+ridge+104.*scar+41.*sin(x/3450.+y/2710.))+4.*cos(y/118.);
+  float inland=mix(-24.-(y-1450.)*.00026,ground+55.,smoothstep(0.,1120.,bank));
+  return fade*mix(-79.9,inland,smoothstep(0.,1600.,216450.+10000.*sin(x/26000.)-y));
 }
 uniform float wind;
 uniform vec4 screen;
@@ -26,8 +46,8 @@ varying float cut;
 varying vec3 worldPos;
 void main(){
   vec3 p=pos-vec3(eye.xy,heightAtEye);
-  if(mode<2.5 && pos.z>12. && col.g>col.r*1.16 && col.g>col.b*1.06){
-    p.x+=sin(wind*1.7+pos.x*.016+pos.y*.025)*pos.z*.021;
+  if(mode<2.5 && pos.z-heightAtEye>12. && col.g>col.r*1.16 && col.g>col.b*1.06){
+    p.x+=sin(wind*1.7+pos.x*.016+pos.y*.025)*clamp(pos.z-heightAtEye,0.,145.)*.021;
   }
   if(mode==1.){
     float above=pos.z-altitude(pos.xy);
@@ -87,10 +107,14 @@ void main(){
     vec2 grid=worldPos.xy*.31+worldPos.z*vec2(.21,.56);
     float pat=fract(52.982*fract(dot(floor(grid),vec2(.06711,.005837))));
     c*=.93+pat*.13;
-    c*=.68+.32*smoothstep(0.,19.,worldPos.z);
+    c*=.8+.2*smoothstep(-10.,30.,worldPos.z);
   }
   c=mix(c,vec3(dot(c,vec3(.3,.58,.12))),.19);
-  c=mix(c*vec3(.99,.97,.94),vec3(.44,.49,.53),fog*.96);
+  float north=1.-smoothstep(-158000.,-66000.,worldPos.y);
+  float ash=smoothstep(90000.,170000.,worldPos.y)*(1.-smoothstep(-144000.,-62000.,worldPos.x));
+  vec3 mist=mix(vec3(.43,.47,.48),vec3(.55,.61,.67),north);
+  mist=mix(mist,vec3(.51,.39,.34),ash);
+  c=mix(c*vec3(.99-.08*north,.97-.07*ash,.94+.06*north-.1*ash),mist,fog*.96);
   c*=1.04-dot(q,q)*.48;
   c+=vec3(.06,.029,.008)*max(.0,q.y-q.x);
   c+=(grain-.5)*.021;

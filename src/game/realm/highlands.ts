@@ -1,6 +1,9 @@
-import { outer,sites,centre,river,bridge,camp,cellSize,wreck,coaches } from '../../domain/continent';
+import {soil,scenery,reserve} from './marches';
+import {canopy,nearFarm,woodland,ramp,mixLand} from '../../domain/landscape';
+import { outer,sites,crossingGap,crossings,river,camp,cellSize,wreck,coaches } from '../../domain/continent';
 import { elevation,gate,regions,terrain } from '../../domain/frontier';
 import { wardens } from '../../domain/threat';
+import { house,tower } from './architecture';
 import { Mesh,seed,tau,type V } from './mesh';
 
 export const section=480;
@@ -113,15 +116,20 @@ export function ridgeTile(x0:number,y0:number){
   const size=24;
   function vertex(x:number,y:number){
     const t=terrain(x,y);
-    const water=outer(x,y) && t.edge<0;
-    const cliff=water?0:Math.max(0,Math.min(1,-t.edge/130));
-    const z=elevation(x,y)+cliff*(100+45*Math.cos(x*.023+y*.014)+17*Math.sin(x*11+y*7));
+    const outside=outer(x,y),water=outside && t.edge<0;
+    const cliff=water?0:ramp(-t.edge/170)*ramp(Math.min(y-1920,13440-y,6240-Math.abs(x))/(420+125*Math.sin(x/225+y/187)));
+    const z=elevation(x,y)+cliff*(85+29*Math.cos(x/160+y/94)+9*Math.sin(x/40-y/65));
     const ground=regions[t.zone];
-    const road=t.edge<0?0:Math.max(0,Math.min(1,(69-t.road+r()*17)/40));
-    const crossing=continental && Math.abs(y-centre)<=83 && Math.abs(x-river(y))<195;
-    const color=t.edge<0?(water?0x315e70:0x48494a):crossing?0x887567:ground.land;
-    const k=(.86+r()*.19)*(1-.24*cliff);
-    const channel=(shift:number)=>Math.floor(k*((color>>shift&255)*(1-road)+(0xa08c6b>>shift&255)*road))/255;
+    const variation=Math.sin(x/34+y/43)*4+Math.sin(y/73-x/67)*5;
+    const margin='margin' in t?t.margin:t.road-50;
+    const road=t.edge<0?0:ramp((19-margin+variation)/36);
+    const crossing=continental && crossingGap(y)<=83 && Math.abs(x-river(y))<195;
+    const raw='cover' in t?soil(x,y,z,t.cover):mixLand(ground.land,0x686849,.17);
+    const color=t.edge<0?(water?mixLand(0x446360,0x263f4c,ramp(-t.edge/121)):
+      mixLand(raw,0x48494a,cliff)):crossing?0x887567:raw;
+    const dirt='width' in t && t.width<44?0x817257:0x9a8567;
+    const k=(.92+.05*Math.sin(x*.19+y*.37)+.03*Math.cos(x*.35-y*.23))*(1-.24*cliff);
+    const channel=(shift:number)=>Math.floor(k*((color>>shift&255)*(1-road)+(dirt>>shift&255)*road))/255;
     return {p:[x,y,z] as V,c:[channel(16),channel(8),channel(0)] as V};
   }
   // Shared border positions on a fixed grid keep adjacent hill meshes watertight.
@@ -138,14 +146,30 @@ export function ridgeTile(x0:number,y0:number){
   }
   for(let i=0;i<164;i++){
     // One canopy per lattice cell, including across chunk seams.
-    const x=x0+(i<30?(i%5+.5)*96+(r()-.5)*14:r()*section);
-    const y=y0+(i<30?(Math.floor(i/5)+.5)*80+(r()-.5)*10:r()*section),t=terrain(x,y);
+    const tree=i<30?canopy(x0/96+i%5,y0/80+Math.floor(i/5)):undefined;
+    if(i<30 && !tree)continue;
+    const x=tree?.x??x0+r()*section,y=tree?.y??y0+r()*section,t=terrain(x,y);
     const z=elevation(x,y);
-    if(i<30 && sites.some((p,j)=>j>=12 && Math.abs(x-p.x)<405 && y>p.y-770 && y<p.y+240))continue;
+    if(tree && outer(x,y)){
+      const encampment=camp(Math.floor(x/cellSize),Math.floor(y/cellSize));
+      if(encampment && Math.hypot(encampment.x-x,encampment.y-y)<168)continue;
+      if([wreck,...coaches].some(p=>Math.hypot(x-p.x,y-p.y+78)<122))continue;
+    }
+    if(i<30 && (reserve(x,y) || nearFarm(x,y) || (outer(x,y) && t.edge<55)))continue;
     if(y<=gate.y && !outer(x,y))continue;
-    if((outer(x,y) && (t.edge<0 || (Math.abs(y-centre)<100 && Math.abs(x-bridge)<230))) || t.edge< -63 || t.road<44 || (t.edge<0 && i>=48))continue;
+    if((outer(x,y) && (t.edge<0 || (crossingGap(y)<100 && Math.abs(x-river(y))<265))) || t.edge< -63 || t.road<44 || (t.edge<0 && i>=48))continue;
     const m=plants.place(x,y,r()*tau,.7+r()*.29,z);
+    const cover='cover' in t?t.cover:woodland(x,y);
     if(i<30 && t.road>105 && t.edge>35 && outer(x,y)){
+      if(t.zone===2){
+        for(let n=-2;n<=2;n++)m.beam([n*5,0,-3],[n*7,4,18+8*r()],1.5,0x89825a,1,3);
+        continue;
+      }
+      if((t.zone===4 || t.zone===8) && cover>.18 && i%3===0){
+        m.drum(0,0,-19,36,18,65,stone,6);
+        m.drum(0,0,46,18,2,32,t.zone===8?0xb1bdbe:0x767574,6);
+        continue;
+      }
       const a=.5+.5*Math.sin(x*.0014+y*.0009)*Math.cos(y*.0018);
       if(t.zone===5 && i%4===0){
         for(let j=0;j<7;j++){
@@ -166,12 +190,12 @@ export function ridgeTile(x0:number,y0:number){
         continue;
       }
     }
-    if(t.edge<6){
+    if(t.edge<6 && i<30 && y>2220 && t.edge>=0){
       const a=21+r()*46;
       m.drum(0,0,-15,a,a*.55,a*1.4,0x555459,6,.68);
       m.drum(a*.42,0,-12,a*.76,a*.23,a*1.15,0x6a6561,5);
     }else if(i<30 && t.road>105 && t.edge>35){
-      if([1,6].includes(t.zone) || (t.zone===8 && r()<.5))fir(m,r,t.zone===8);
+      if(([1,6].includes(t.zone) && cover>-.39) || (t.zone===8 && cover>-.07) || (t.zone===0 && cover>.32))fir(m,r,t.zone===8);
       else if([2,7,10].includes(t.zone)){
         if(i%6===0)snag(m,r);
         else if(i%4===0)fir(m,r,false);
@@ -181,11 +205,12 @@ export function ridgeTile(x0:number,y0:number){
         m.box(0,0,-6,14,7,39,stone,.81);
         m.box(0,0,23,26,8,7,stone);
       }else if([9,4].includes(t.zone) && i<7)dolmen(m);
-      else if(t.zone!==5 && i<13){
+      else if(t.zone!==5 && i<8 && cover>-.28){
         m.drum(0,0,-7,18,10,15+r()*19,0x685f53,5,.67);
         if(t.zone===0 && i%5===0)fir(m,r,false);
       }
     }else{
+      if(t.edge<0 || 'margin' in t && t.margin<4)continue;
       const col=regions[t.zone].accent;
       for(let j=0;j<4;j++){
         const d=r()*17-9;
@@ -212,12 +237,22 @@ export function ridgeTile(x0:number,y0:number){
     }
   }
   if(continental){
+    scenery(plants,contains);
     const place=(x:number,y:number)=>plants.place(x,y,0,1,elevation(x,y));
     for(let a=Math.floor(x0/cellSize);a<=Math.floor((x0+section)/cellSize);a++)
       for(let b=Math.floor(y0/cellSize);b<=Math.floor((y0+section)/cellSize);b++){
         const c=camp(a,b);
-        if(!c || !contains(c.x,c.y))continue;
+        if(!c || c.lair || !contains(c.x,c.y))continue;
         const m=place(c.x,c.y);
+        if(!c.settlement){
+          if(c.zone===2)for(let n=-2;n<=2;n++)
+            m.drum(n*14,-15,4+3*Math.sin(n),3,0,9,0x192bd9d,4);
+          else if(c.zone===4 || c.zone===8){
+            m.drum(0,-32,-20,34,11,88,stone,6);
+            m.drum(-24,-25,-17,23,4,56,0x726e63,5);
+          }else if(c.zone===7 || c.zone===1)snag(m,r);
+          continue;
+        }
         for(let i=0;i<8;i++)m.drum(15*Math.cos(i*tau/8),15*Math.sin(i*tau/8),-3,6,4,8,stone,5);
         m.drum(0,0,2,11,0,25,0x1e8732d,6);
         m.drum(0,0,3,7,0,17,0x1ffca56,5);
@@ -225,7 +260,7 @@ export function ridgeTile(x0:number,y0:number){
           m.beam([43,0,-12],[43,0,102],3,0x50342b);
           m.face([43,0,100],[43,0,59],[82,0,82],0x932e23);
         }
-        const style=(c.seed>>>5)%4;
+        const style=c.zone===1 || c.zone===3?1:c.zone===7 || c.zone===4?2:c.zone===5?3:0;
         if(style===1){
           dolmen(m.place(c.x,c.y-65,0,1,elevation(c.x,c.y-65)));
           continue;
@@ -249,8 +284,8 @@ export function ridgeTile(x0:number,y0:number){
         m.face([-44,-30,-12],[0,-30,42],[0,-91,42],0x785736,[-44,-91,-12]);
         m.face([0,-30,42],[44,-30,-12],[44,-91,-12],0x5d4935,[0,-91,42]);
       }
-    for(let i=-8;i<=8;i++)for(const side of [-1,1]){
-      const x=bridge+i*24,y=centre+side*80;
+    for(const span of crossings)for(let i=-8;i<=8;i++)for(const side of [-1,1]){
+      const x=river(span)+i*24,y=span+side*80;
       if(!contains(x,y))continue;
       const m=place(x,y);
       m.box(0,0,-6,25,11,25,stone);
@@ -294,11 +329,19 @@ export function ridgeTile(x0:number,y0:number){
         m.drum(0,0,57,9,0,21,0x179e0cb,5);
       }
       if(i>=12 && Math.abs(x-x0)<950 && Math.abs(y-y0)<1300)
-        outpost(i,(a,b)=>contains(x+a,y+b)?place(x+a,y+b):undefined);
-      if(![0,2,3,4,7,10].includes(i))return;
+        outpost(i,(a,b)=>{
+          if(!contains(x+a,y+b))return;
+          const t=terrain(x+a,y+b);
+          if(t.edge<95 || (Math.abs(a)>1 && t.road<132))return;
+          return place(x+a,y+b);
+        });
+      if(![0,2,3,4,6,7,10].includes(i))return;
       for(const side of [-1,1])for(let j=-2;j<=2;j++){
-        const a=x+j*120,b=y+side*(135+Math.abs(j)*17);
+        const a=x+j*154+side*13,b=y+side*(166+Math.abs(j)*18+56*Math.sin(i+j*4));
+        if(i===6 && (j===-1 && side===-1 || j===2 && side===1))continue;
         if(!contains(a,b))continue;
+        const ground=terrain(a,b);
+        if(ground.edge<80 || ground.road<112 || crossings.some(y=>Math.abs(a-river(y))<330 && Math.abs(b-y)<270))continue;
         const m=place(a,b);
         if(i===2 && j===0 && side===-1){
           m.drum(0,0,-12,42,26,125,0x97866e,10);
@@ -307,7 +350,15 @@ export function ridgeTile(x0:number,y0:number){
             const angle=k*tau/4+.48;
             m.beam([0,44,86],[72*Math.cos(angle),44,86+72*Math.sin(angle)],3,0xcbbb98,10,4);
           }
-        }else if(j===0 || i===3){
+        }else if(i===7 || i===3 && j===0){
+          m.drum(0,0,-32,46,46,34,stone,10);
+          tower(m,i===7?0x3b515b:0x702f35);
+        }else if(i===10 || i===6 || i===4 || i===2){
+          const scale=i===6?.83:i===10?.76:.9;
+          m.place(a,b,(side<0?0:Math.PI)+.22*Math.sin(i+j*3),scale,elevation(a,b)-5);
+          m.box(0,0,-27,105,87,28,stone);
+          house(m,i===6?0x849094:i===10?0x394c52:0x614137);
+        }else if(j===0){
           m.drum(0,0,-15,37,32,104,stone,8);
           m.drum(0,0,89,41,2,62,0x364351,8);
           m.beam([0,0,147],[0,0,181],2,0x634533);
@@ -335,7 +386,8 @@ export function flatHills(c:CanvasRenderingContext2D,x:number,y:number,w:number,
         const g=tile.getContext('2d')!;
         for(let v=0;v<section;v+=10)for(let u=0;u<section;u+=10){
           const t=terrain(a+u,b+v);
-          g.fillStyle=t.edge<0?(outer(a,b)?'#315e70':'#222532'):t.road<51?'#978461':'#'+regions[t.zone].land.toString(16);
+          const land='cover' in t?soil(a+u,b+v,elevation(a+u,b+v),t.cover):regions[t.zone].land;
+          g.fillStyle=t.edge<0?(outer(a+u,b+v)?'#315463':'#222532'):('margin' in t?t.margin<0:t.road<51)?'#978461':'#'+land.toString(16).padStart(6,'0');
           g.fillRect(u,v,10,10);
         }
         if(tiles.size>=32)tiles.delete(tiles.keys().next().value!);

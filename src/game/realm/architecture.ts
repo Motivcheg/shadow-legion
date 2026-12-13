@@ -1,7 +1,7 @@
 import { Mesh,tau,type V } from './mesh';
 import { residents } from '../../domain/atlas';
 
-const brass=0xb09563,timber=0x49322a,dark=0x2d2627,stone=0x787777,light=0xaaa493,slate=0x35404b;
+const brass=0xb09563,timber=0x49322a,dark=0x2d2627,stone=0x696866,light=0x968d7d,slate=0x35404b;
 export type Light=V;
 export type Site=(x:number,y:number,angle?:number,scale?:number)=>Mesh;
 
@@ -48,7 +48,7 @@ export function tower(m:Mesh,cloth:number,roof=slate){
   pennant(m,0,39,104,26,52,cloth);
 }
 
-function house(m:Mesh,roof:number){
+export function house(m:Mesh,roof:number){
   m.box(0,0,0,104,88,18,stone);
   m.box(0,0,18,98,84,86,0x9e8e75);
   for(const x of [-47,-23,23,47])m.box(x,0,12,6,89,92,timber);
@@ -58,7 +58,7 @@ function house(m:Mesh,roof:number){
     m.beam([d*49,43,59],[d*49,-43,94],3,timber);
     for(const z of [24,66]){
       m.box(d*34,44,z,15,3,22,dark);
-      m.box(d*34,46,z+2,11,2,17,0x1ffbb55);
+      m.box(d*34,46,z+2,11,2,17,0x1e8ab63);
       m.box(d*34,47,z+2,2,2,18,timber);
       m.box(d*34,47,z+11,14,2,2,timber);
     }
@@ -145,10 +145,18 @@ export function buildLandmarks(site:Site,lights:Light[]){
       m.box(0,14,0,11,14,70,0xaca59d,.82);
       if(i%2===0)pennant(m,0,22,64,18,35,0x87243d);
     }
-    tower(site(450+d*112,1300,0,.92),0xa12542);
+    tower(site(450+d*112,1300,0,.92),0x792e39);
+    // The same stone plinths and amber beacons continue along the toll road.
+    const post=site(450+d*376,1450);
+    for(const side of [-1,1]){
+      post.box(0,side*74,0,26,24,49,stone);
+      post.box(0,side*74,49,31,29,6,light);
+      post.drum(0,side*74,55,8,6,16,0x1e8ab63,6);
+      post.drum(0,side*74,71,12,0,13,slate,6);
+    }
     for(const y of [1340,1520,1180])lamp(site(450+d*(y===1520?184:69),y),lights);
     for(const y of [1375,1559,1680]){
-      house(site(450+d*(y===1559?261:238),y,d*Math.PI/2),y===1375?0x844239:slate);
+      house(site(450+d*(y===1559?261:238),y,d*Math.PI/2),y===1375?0x664239:slate);
     }
     tower(site(450+d*125,1860,0,.91),0x642839);
     for(let i=0;i<3;i++){

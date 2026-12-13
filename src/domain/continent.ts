@@ -1,3 +1,4 @@
+import {hollows,nearFarm,riverWidth,woodland,ramp} from './landscape';
 import type { Point } from './atlas';
 
 // Ten units per metre. The market, northern districts and southern valleys share this plane.
@@ -6,6 +7,9 @@ export const outer=(x:number,y:number)=>y>1920?y>13440 || Math.abs(x)>6240:y< -9
 export const mainland=(p:Point)=>outer(p.x,p.y);
 export const exitLane=(y:number)=>Math.abs(y-centre)<86;
 export const river=(y:number)=>bridge+.22*(y-centre)+4900*Math.sin((y-centre)/12700);
+export const narrows=-31200;
+export const crossings=[centre,narrows];
+export const crossingGap=(y:number)=>Math.min(Math.abs(y-centre),Math.abs(y-narrows));
 export const shore=(x:number)=>northEdge+435000+10000*Math.sin(x/26000);
 export const landId=100;
 function site(name:string,u:number,v:number,zone:number){
@@ -28,28 +32,75 @@ export const guardians=[
 ].map((g,i)=>({...g,x:sites[12+i].x,y:sites[12+i].y-350}));
 export const wreck={x:Math.round((sites[2].x+sites[3].x)/2),y:centre+465};
 export const wreckId=landId+sites.length;
-export const campLevel=(x:number,y:number)=>Math.min(50,1+Math.floor(Math.hypot(x-450,y-centre)/5000));
+// A district has a safe hinterland, wild country and occasional pockets of danger.
+const ranks=[2,2,3,4,15,28,39,24,12,34,9,21,5,7,6];
+export function campLevel(x:number,y:number){
+  const region=district(x,y),s=sites[region],distance=Math.hypot(x-s.x,y-s.y);
+  const deep=ramp((distance-4500)/18000);
+  const rough=woodland(x,y);
+  return Math.min(50,Math.max(1,Math.round(ranks[region]+deep*(6+rough*9)+rough*2)));
+}
 export const coaches=sites.slice(4,12).map((s,i)=>({
   x:s.x-Math.sign(s.x)*6000,y:s.y,index:i+4,fare:35+5*Math.ceil(Math.hypot(s.x,s.y-centre)/10000)
 }));
 export const links=[[0,1],[1,2],[2,3],[3,4],[1,5],[5,4],[0,7],[7,6],[7,8],[0,8],[8,9],[9,10],[0,10],[4,11],[1,11],[3,12],[12,13],[13,14],[14,3]];
-export const roads=links.map(([a,b])=>{
-  const p=sites[a],q=sites[b],n=Math.ceil(Math.hypot(p.u-q.u,p.y-q.y)/4000);
-  return Array.from({length:n+1},(_,i)=>{
-    const t=i/n,y=p.y+(q.y-p.y)*t;
-    return {x:river(y)+p.u+(q.u-p.u)*t,y};
-  });
-});
-const sectors=new Map<number,[Point,Point][]>();
-const key=(x:number,y:number)=>Math.floor(x/4000)+1000*Math.floor(y/4000);
-for(const line of roads)for(let i=1;i<line.length;i++){
-  const a=line[i-1],b=line[i];
-  for(let x=Math.floor((Math.min(a.x,b.x)-160)/4000);x<=Math.floor((Math.max(a.x,b.x)+160)/4000);x++)
-    for(let y=Math.floor((Math.min(a.y,b.y)-160)/4000);y<=Math.floor((Math.max(a.y,b.y)+160)/4000);y++){
-      const id=x+1000*y,segments=sectors.get(id)??[];
-      segments.push([a,b]);sectors.set(id,segments);
+// Hand-shaped approaches avoid the sealed western hall and southern valley walls.
+const bends:Record<string,number[][]>={
+  '0-7':[[6630,870],[4890,-1750],[1500,-7200]],'0-8':[[6670,240],[3800,-3510],[-4200,-3880]],
+  '0-10':[[7320,3000],[7020,8700],[7310,14600],[-850,18800]],
+  '1-2':[[9730,1840],[10210,1810]],'3-12':[[13190,860],[13750,420]],
+  '12-13':[[15540,-680],[17530,330],[17400,2240]],
+  '13-14':[[17600,4520],[16550,4640]],
+};
+function trace(points:Point[]){
+  const line=[points[0]];
+  for(let i=1;i<points.length;i++){
+    const p=points[i-1],q=points[i],dx=q.x-p.x,dy=q.y-p.y;
+    const length=Math.hypot(dx,dy),n=Math.ceil(length/780);
+    for(let k=1;k<n;k++){
+      const f=k/n;
+      const offset=Math.min(720,length*.047)*Math.sin(Math.PI*f)**2*
+        (Math.sin(length*f/2430)+.38*Math.sin(length*f/710))/length;
+      line.push({x:p.x+dx*f-dy*offset,y:p.y+dy*f+dx*offset});
     }
+    line.push(q);
+  }
+  return line;
 }
+const trail=(...points:number[][])=>trace(points.map(([x,y])=>({x,y})));
+export const roads=links.map(([a,b])=>{
+  const via=(bends[a+'-'+b]??[]).map(([x,y])=>({x,y}));
+  return a===14 && b===3?[sites[a],sites[b]]:trace([sites[a],...via,sites[b]]);
+});
+export const widths:number[]=links.map(([a,b])=>a===7 && b===6?34:a===8 || a===12?39:a===0 || a===3 || b===4?72:53);
+function add(line:Point[],width:number){roads.push(line);widths.push(width);}
+add(trail([1621,1450],[3500,1450],[4870,1400],[6100,1510],[8000,1450]),74);
+add(trail([-721,1450],[-2150,1450],[-2850,330],[-4200,-3880]),45);
+add(trail([2650,1450],[2860,1010],[3290,810],[3890,710],[4500,910],[5240,1418]),38);
+add(trail([4500,910],[4710,210],[4960,-160],[4680,-464]),26);
+add(trail([17400,2240],[17940,1980],[18480,2050],[18940,2580]),33);
+add(trace([sites[10],{x:-81800,y:200900},{x:-72270,y:198400}]),31);
+add(trace([sites[8],{x:-118000,y:-34750},sites[7]]),30);
+add(trace([sites[5],{x:33000,y:-82900},{x:river(-37200)+2100,y:-37200},sites[1]]),40);
+const ford=river(narrows);
+add(trace([sites[7],{x:-51800,y:-68600},{x:-25600,y:-39100},{x:ford-480,y:narrows}]),39);
+add([{x:ford-480,y:narrows},{x:ford+480,y:narrows}],65);
+add(trail([ford+480,narrows],[ford+2190,-32700],[river(-37200)+2100,-37200]),40);
+add(trail([1500,-7200],[-5100,-16500],[-3940,-26800],[ford-480,narrows]),45);
+for(const c of coaches)add(trace([c,sites[c.index]]),49);
+const sectors=new Map<number,[Point,Point,number][]>();
+const cell=(x:number)=>Math.floor(x/800);
+const key=(x:number,y:number)=>cell(x)+1000*cell(y);
+roads.forEach((line,index)=>{
+  for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i];
+    for(let x=cell(Math.min(a.x,b.x)-220);x<=cell(Math.max(a.x,b.x)+220);x++)
+      for(let y=cell(Math.min(a.y,b.y)-220);y<=cell(Math.max(a.y,b.y)+220);y++){
+        const id=x+1000*y,segments=sectors.get(id)??[];
+        segments.push([a,b,widths[index]]);sectors.set(id,segments);
+      }
+  }
+});
 export function district(x:number,y:number){
   let best=Infinity,index=0;
   sites.forEach((s,i)=>{
@@ -60,24 +111,42 @@ export function district(x:number,y:number){
 }
 export function edge(x:number,y:number){
   return Math.min(span/2-Math.abs(x-bridge),y-northEdge,shore(x)-y,
-    Math.max(Math.abs(x-river(y))-165,83-Math.abs(y-centre)));
+    Math.max(Math.abs(x-river(y))-riverWidth(y),83-crossingGap(y)));
 }
 export function countryside(x:number,y:number){
-  let road=x<bridge && x> -18000?Math.abs(y-centre):9999;
-  for(const [a,b] of sectors.get(key(x,y))??[]){
+  let road=9999,width=51,margin=9999;
+  for(const [a,b,w] of sectors.get(key(x,y))??[]){
     const dx=b.x-a.x,dy=b.y-a.y;
     const t=Math.max(0,Math.min(1,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy)));
-    road=Math.min(road,Math.hypot(x-a.x-t*dx,y-a.y-t*dy));
+    const d=Math.hypot(x-a.x-t*dx,y-a.y-t*dy);
+    road=Math.min(road,d);
+    if(d-w<margin){margin=d-w;width=w;}
   }
-  return {edge:edge(x,y),zone:sites[district(x,y)].zone,road,closest:-1};
+  const bank=Math.abs(x-river(y))-riverWidth(y);
+  const id=district(x,y);
+  let zone=sites[id].zone;
+  const cover=woodland(x,y);
+  const settled=Math.abs(y-centre)<1350 && x>0 && x<5200;
+  if(settled)zone=5;
+  else if(bank<740 && y>4200)zone=2;
+  else if(x>4000 && x<6900 && y<1150 && y> -2000)zone=1;
+  else if((zone===5 || zone===0) && cover>.48)zone=6;
+  else if(zone===1 && cover<-.55)zone=0;
+  else if(zone===8 && y> -126000+8500*cover)zone=4;
+  else if(zone===2 && cover>.48 && bank>740)zone=0;
+  return {edge:edge(x,y),zone,road,margin,width,cover,closest:-1};
 }
 // Route in river-relative coordinates to avoid leading the player into the water.
 export function bearing(p:Point,q:Point){
   const u=p.x-river(p.y),v=q.x-river(q.y);
-  if(Math.abs(u)<190 && Math.abs(p.y-centre)<=83)return {x:bridge+Math.sign(v)*350,y:centre};
+  const pass=p.y< -15000 && q.y< -15000?narrows:centre;
+  if(Math.abs(u)<190 && crossingGap(p.y)<=83){
+    const y=p.y< -15000?narrows:centre;
+    return {x:river(y)+Math.sign(v)*350,y};
+  }
   const across=u*v<0;
   if(!across && Math.abs(u)<250 && Math.abs(v)>350)return {x:river(p.y)+Math.sign(v)*350,y:p.y};
-  let goalU=across?Math.sign(u)*300:v,goalY=across?centre:q.y;
+  let goalU=across?Math.sign(u)*300:v,goalY=across?pass:q.y;
   // Skirt the northern wall instead of cutting through the market or the sealed hall.
   if(u<0 && (u< -8000)!==(goalU< -8000)){
     const west=u< -8000;
@@ -93,8 +162,9 @@ export function bearing(p:Point,q:Point){
     }
   }
   const du=goalU-u,dy=goalY-p.y;
-  if(across && Math.abs(dy)<40 && Math.abs(u)<440)return {x:bridge+350*Math.sign(v),y:centre};
+  if(across && Math.abs(dy)<40 && Math.abs(u)<440)return {x:river(pass)+350*Math.sign(v),y:pass};
   const k=Math.min(1,150/Math.hypot(du,dy)),y=p.y+dy*k;
+  if(Math.abs(y-centre)>85 && riverWidth(y)>165)return {x:river(y)+Math.sign(u)*Math.max(Math.abs(u+du*k),riverWidth(y)+90),y};
   return {x:river(y)+u+du*k,y};
 }
 export function march(p:Point,dx:number,dy:number){
@@ -115,16 +185,30 @@ export const patrols=sites.slice(2,12).flatMap((p,i)=>[-1,1].map(side=>({
 // Camps are regenerated by location. Only a small neighbourhood is active.
 export const cellSize=1200;
 export function camp(a:number,b:number){
+  const den=hollows.find(p=>Math.floor(p.x/cellSize)===a && Math.floor(p.y/cellSize)===b);
+  if(den)return {...den,seed:1,champion:true,lair:true,settlement:false};
   const seed=Math.abs(Math.imul(a,73856093)^Math.imul(b,19349663)^78421);
   const x=a*cellSize+240+seed%700,y=b*cellSize+240+(seed>>>9)%700;
   // Leave intermittent clear stretches between occupied valleys.
   if((seed>>>12)%7===0 || !outer(x,y) || edge(x,y)<320 || sites.some((p,i)=>Math.hypot(p.x-x,p.y-y)<(i>=12?920:655)))return;
   if(Math.abs(y-centre)<180 && x> -1700 && x<bridge)return;
+  if(sites.some(p=>Math.abs(x-p.x)<655 && Math.abs(y-p.y)<755))return;
   if(Math.hypot(x-wreck.x,y-wreck.y)<720 || coaches.some(p=>Math.hypot(x-p.x,y-p.y)<640))return;
   if(!outer(x-170,y-170) || !outer(x+170,y+170))return;
   const terrain=countryside(x,y);
+  if(terrain.road<200 || nearFarm(x,y) || hollows.some(h=>Math.hypot(h.x-x,h.y-y)<830))return;
+  if((x>0 && x<5400 && Math.abs(y-centre)<1300) || (terrain.cover<-.28 && seed%3!==0))return;
+  // Pack territories follow broad bands of cover. Unoccupied basins stay quiet
+  // across several streamed cells; human camps favour approaches to a road.
+  const habitat=woodland(x/7,y/7)+.42*terrain.cover;
+  const roadside=terrain.road<540;
+  const wet=terrain.zone===2;
+  if(!roadside && habitat<(wet?-.18:.19))return;
+  if(!roadside && habitat<.54 && (seed>>>8)%3!==0)return;
+  if(roadside && habitat<-.15 && (seed>>>10)%3!==0)return;
   const level=campLevel(x,y);
-  const champion=seed%4===0;
+  const champion=(seed>>>12)%(roadside?4:9)===0 && terrain.road>215;
   const kind=champion?[4,18,19][(seed>>>4)%3]:17+terrain.zone;
-  return {x,y,level,champion,kind,seed};
+  const settlement=champion || roadside && [3,4,5,7].includes(terrain.zone);
+  return {x,y,level,champion,kind,seed,lair:false,zone:terrain.zone,settlement};
 }
