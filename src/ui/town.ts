@@ -5,7 +5,7 @@ import { southern } from '../domain/frontier';
 import { harborId, offers } from '../domain/harbor';
 import { hunts, ready, unlocked } from '../domain/seals';
 import { getGame } from '../app/state';
-import { findItem, itemStatLine } from '../data/items';
+import { findItem, itemStatLine,rewardId,classLabel } from '../data/items';
 import { areas, area, places, trails, inTown } from '../domain/atlas';
 import type { Field } from '../domain/field';
 import { perkText, stones, type Weapon } from '../domain/forge';
@@ -92,7 +92,7 @@ const services=`<nav class="quick-menu">
 function detail(id:string,w?:Weapon){
   const d=findItem(id)!;
   return `<b style="color:${d.color}">${d.name} ${w?'+'+w.level:''}</b>
-    <p class="statline">${itemStatLine(d)} ${w?[perkText(w),...w.gems.map(k=>stones[k][0])].filter(Boolean).join(' · '):''}</p>`;
+    <p class="statline">${classLabel(d)} ${itemStatLine(d)} ${w?[perkText(w),...w.gems.map(k=>stones[k][0])].filter(Boolean).join(' · '):''}</p>`;
 }
 
 export function visit(field:Field,id:string,arg=''){
@@ -109,9 +109,9 @@ export function visit(field:Field,id:string,arg=''){
   if(id==='pearls' || id==='tradePearls'){
     const bought=id==='tradePearls' && field.tradePearls(arg);
     const balance=field.state.voyage?.pearls??0;
-    panel('Купец · Жемчуг '+balance,`<p role="status">${bought?'В сумке · '+findItem(arg)!.name:'За победы над Левиафаном'}</p>
+    panel('Купец · Жемчуг '+balance,`<p role="status">${bought?'В сумке · '+findItem(rewardId(arg,getGame().cls))!.name:'За победы над Левиафаном'}</p>
       <p class="statline">Волнолом также выпадает с босса. Шанс в штиль 3,5%, в шторм 7%.</p>`+
-      offers.map(o=>`<div class="card">${detail(o.id)}
+      offers.map(o=>`<div class="card">${detail(rewardId(o.id,getGame().cls))}
         <button class="btn gold" data-action="town" data-arg1="tradePearls" data-arg2="${o.id}" ${balance<o.price?'disabled':''}>Обменять · ${o.price} жемч.</button></div>`).join('')+
       '<button class="btn" data-action="town" data-arg1="shop">К товарам купца</button>');
     return;
@@ -123,11 +123,11 @@ export function visit(field:Field,id:string,arg=''){
   if(id==='shop' || id==='buy'){
     const bought=id==='buy' && buy(arg);
     if(bought) persist(s);
-    panel('Купец · '+s.gold+' зол.',`<p role="status">${bought?'В сумке · '+findItem(arg)!.name:'Снаряжение за золото с охоты'}</p>
+    panel('Купец · '+s.gold+' зол.',`<p role="status">${bought?'В сумке · '+findItem(rewardId(arg,getGame().cls))!.name:'Снаряжение за золото с охоты'}</p>
       <button class="btn" data-action="town" data-arg1="pearls">Обмен жемчуга · ${s.voyage?.pearls??0}</button>
       <button class="btn gold" data-action="town" data-arg1="sell">Выбрать вещи на продажу</button>`+
       (s.shortage?'<p>Обоз разграблен. Клык зимнего волка вернётся после победы над Князем дорог или успешной защиты следующего обоза.</p>':'')+
-      stock().map(o=>`<div class="card">${detail(o.id)}
+      stock().map(o=>`<div class="card">${detail(rewardId(o.id,getGame().cls))}
         <button class="btn gold" data-action="town" data-arg1="buy" data-arg2="${o.id}" ${s.gold<o.price?'disabled':''}>Купить · ${o.price} зол.</button></div>`).join(''));
     return;
   }

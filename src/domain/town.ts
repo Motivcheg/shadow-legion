@@ -1,5 +1,5 @@
 import { addItem, getGame, sellItem, sellPriceOf } from '../app/state';
-import { findItem } from '../data/items';
+import { findItem,rewardId } from '../data/items';
 import { forge } from './forge';
 
 export const wares=[
@@ -17,7 +17,7 @@ export function buy(id:string){
   const offer=stock().find(o=>o.id===id),s=getGame();
   if(!offer || s.gold<offer.price) return false;
   s.gold-=offer.price;
-  addItem(id);
+  addItem(rewardId(id,s.cls));
   return true;
 }
 

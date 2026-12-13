@@ -50,7 +50,7 @@ export function openHero(): void {
   parts.push(`<div class="paperdoll"><canvas id="doll" width="300" height="360" aria-label="Герой"></canvas><div>
     ${(['w','a','t'] as const).map((slot,i)=>{
       const item=findItem(worn[slot]??'');
-      return `<button data-action="openInventory" style="color:${item?.color??'#dfc99e'}">${icon(item?.id??['rust_blade','worn_mail','wooden_charm'][i])}<span>${['Оружие','Броня','Амулет'][i]}<br>${item?.name??(i?'Пусто':'Стартовое')}${i===0?' +'+w.level:''}</span></button>`;
+      return `<button data-action="openInventory" style="color:${item?.color??'#dfc99e'}">${icon(item?.id??[s.cls,'worn_mail','wooden_charm'][i])}<span>${['Оружие','Броня','Амулет'][i]}<br>${item?.name??(i?'Пусто':s.cls==='mage'?'Посох ученика':s.cls==='ranger'?'Учебный лук':'Учебный клинок')}${i===0?' +'+w.level:''}</span></button>`;
     }).join('')}</div></div>
     <p class="statline">Ур. 5 · Выпад ×1,28　 Ур. 10 · Сектор 90°　 Ур. 15 · Ульта</p>
     <p>${s.profession?careers[s.cls][s.profession-1]:'Ученик'} · профессии на 20 и 30 ур.</p>`);

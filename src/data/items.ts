@@ -1,5 +1,24 @@
 // Предметы: статы, редкость, цена продажи и вес в лут-таблице.
-// Экипировка в слоты — следующий шаг (M4b); сейчас предметы падают в сумку и продаются.
+import { HEROES } from './heroes';
+
+export function weaponClass(d:ItemDef){
+  if(d.slot!=='w')return;
+  switch(d.family){
+    case 'Клинок':case 'Кинжал':case 'Копьё':return 'warrior';
+    case 'Лук':return 'ranger';
+    case 'Посох':return 'mage';
+  }
+}
+export function equipmentLock(d:ItemDef,hero:{cls:string;level:number}){
+  const cls=weaponClass(d);
+  if(d.slot==='w' && !cls)return 'Неизвестный тип оружия';
+  if(cls && cls!==hero.cls)return 'Нужный класс · '+HEROES[cls].name;
+  return (d.required??1)>hero.level?'Нужен ур. '+d.required:'';
+}
+export function classLabel(d:ItemDef){
+  const cls=weaponClass(d);
+  return cls?HEROES[cls].name:'';
+}
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legend' | 'crimson';
 
@@ -87,7 +106,25 @@ function crafted(id:string){
   return {...item(id,family+' '+['дозора','туманов','затмения','древних','алой луны'][tier]+' · ур. '+required,
     'w',grades[tier],{atk:Math.round((6+required*2.7)*(1+tier*.26))},25+required*6+tier*40,0),family,required};
 }
+// Resolve only newly issued rewards. Owned weapons keep their original identity.
+const variants=new Map<string,ItemDef>();
+const titles:Record<string,string>={
+  rust_blade:'новобранца',bone_dagger:'из кости',moon_lance:'лунного света',
+  void_reaver:'пустоты',ash_blade:'клятвы пепла',ember_tooth:'пепельной гончей',wave_breaker:'волнолома'
+};
+for(const base of [...ITEM_DEFS,...marineItems,...relics,ashBlade]){
+  if(base.slot!=='w' || !titles[base.id])continue;
+  for(const [cls,family] of [['ranger','Лук'],['mage','Посох']]){
+    const id=cls+'_'+base.id;
+    variants.set(id,{...base,id,family,name:family+' '+titles[base.id]});
+  }
+}
+export function rewardId(id:string,cls:string){
+  const variant=cls+'_'+id;
+  return variants.has(variant)?variant:id;
+}
 export function findItem(id: string): ItemDef | undefined {
+  if(variants.has(id))return variants.get(id);
   if(id.startsWith('arm_'))return crafted(id);
   if (id===crown.id) return crown;
   if (id===frostHeart.id) return frostHeart;

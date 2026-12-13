@@ -3,7 +3,7 @@ import { guardians } from './continent';
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
 import { learned,unlocks,type Action } from './mastery';
 import { harvest,supplyOrder } from './workshop';
-import { weaponId } from '../data/items';
+import { weaponId,rewardId } from '../data/items';
 import { mainland,landId,sites,patrols,camp,cellSize,wreck,wreckId,coaches } from './continent';
 import { frontierStart,regions,southern } from './frontier';
 import { beacons, chargeRadius, chargeTime, harborId, landing, arena, leviathan, offers, struck, surge, type Beacon, type Surge } from './harbor';
@@ -161,7 +161,7 @@ export class Field {
     const offer=offers.find(o=>o.id===id);
     if(!inTown(this.hero) || !this.hp || !offer || !voyage || voyage.pearls<offer.price)return false;
     voyage.pearls-=offer.price;
-    addItem(id,1,this.random);
+    addItem(rewardId(id,this.state.cls),1,this.random);
     this.save();
     return true;
   }
@@ -539,8 +539,8 @@ export class Field {
       guaranteed=journal.victories%4===0;
     }
     if (guaranteed || this.random()<m.def.chance) {
-      addItem(m.def.item,1,this.random);
-      const drop=findItem(m.def.item)!;
+      const drop=findItem(rewardId(m.def.item,this.state.cls))!;
+      addItem(drop.id,1,this.random);
       this.recordLoot(drop.name,1,drop.color);
     }
     this.refresh();

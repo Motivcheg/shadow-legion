@@ -1,6 +1,6 @@
 import { designs,resources,craftMaterials } from '../domain/workshop';
 import { getGame, previewEquipment, salvage, salvageValue } from '../app/state';
-import { findItem, itemStatLine, RARITY_LABEL, SLOT_LABEL } from '../data/items';
+import { findItem, equipmentLock,classLabel,rewardId,itemStatLine, RARITY_LABEL, SLOT_LABEL } from '../data/items';
 import { bonuses, perkText, perkLabels, activeWeapon, enhance, forge, keys, offer, sockets, stones, supplies, toggleStone, type Stone } from '../domain/forge';
 import { exchange, recipes, patterns } from '../domain/hunt';
 import { persist } from '../services/save';
@@ -33,6 +33,7 @@ const shapes:Record<string,string>={
   twilight_aegis:'M4 9 20 4 36 9 Q35 30 20 36 Q5 29 4 9Z M20 9 27 19 20 30 13 19Z',
 };
 export function icon(id:string) {
+  if(id.startsWith('mage_') || id.startsWith('ranger_'))id=id.split('_')[0];
   return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="${shapes[id.startsWith('arm_')?id.split('_')[1]:id] ?? shapes.rust_blade}"/></svg>`;
 }
 
@@ -111,16 +112,17 @@ export function inspect(id:string,uid:number) {
   const w=f.weapons.find(item=>item.uid===uid && item.id===id);
   if(!d || (d.slot==='w' && !w)) return;
   const args=`data-arg1="${id}" data-arg2="${uid || ''}"`;
+  const lock=equipmentLock(d,getGame());
   const box=el<HTMLDialogElement>('item-sheet');
   box.innerHTML=`<div class="row"><b style="color:${d.color}">${d.name} ${w?'+'+w.level:''}</b>
     <button class="btn small" data-action="closeItem">Закрыть</button></div>
-    <p>${d.family?d.family+' · ур. '+d.required:SLOT_LABEL[d.slot]} · ${RARITY_LABEL[d.rarity]}</p>
+    <p>${d.family?d.family+' · '+classLabel(d)+' · ур. '+d.required:SLOT_LABEL[d.slot]} · ${RARITY_LABEL[d.rarity]}</p>
     <p>${itemStatLine(d)}</p>
     ${w && perkText(w)?'<p class="perk">'+perkText(w)+'</p>':''}
     ${comparison(id,uid)}
     ${w?`<p>Атака от заточки +${w.level*6}% · Гнёзда ${w.gems.length}/${sockets(w)}</p>
       <p>${w.gems.map(k=>stones[k][0]).join(' · ')}</p>`:''}
-    <button class="btn gold" data-action="equipItem" ${args} ${(d.required??1)>getGame().level?'disabled':''}>${(d.required??1)>getGame().level?'Нужен ур. '+d.required:'Надеть'}</button>
+    <button class="btn gold" data-action="equipItem" ${args} ${lock?'disabled':''}>${lock||'Надеть'}</button>
     <p class="statline">У купца · ${d.sell} золота</p>
     ${salvageValue(id)?`<button class="btn" data-action="salvage" ${args}>Разобрать · Осколки +${salvageValue(id)}</button>`:''}`;
   if (!box.open) box.showModal();
@@ -157,7 +159,7 @@ export function openForge(uid=forge(getGame()).active,notice='') {
       ).join('') || '<p>В сумке нет оружия</p>'}
     </details>
     <div class="card sel"><b style="color:${w?findItem(w.id)?.color??'white':'inherit'}">${title} +${level}</b> ${w && uid!==f.active?'· из сумки':''}
-    ${w && w.id!=='starter'?'<p>'+RARITY_LABEL[findItem(w.id)!.rarity]+' · ур. '+findItem(w.id)!.required+'</p>':''}
+    ${w && w.id!=='starter'?'<p>'+classLabel(findItem(w.id)!)+' · '+RARITY_LABEL[findItem(w.id)!.rarity]+' · ур. '+findItem(w.id)!.required+'</p>':''}
     <p>${w?'Атака':'Здоровье'} +${level*6}%${w?'':' · Защита +'+2*level}</p>
     ${w && perkText(w)?'<p class="perk">'+perkText(w)+'</p>':''}
     <p>Рун заточки · ${stock.runes}</p>
@@ -185,12 +187,12 @@ export function openForge(uid=forge(getGame()).active,notice='') {
     <h2>Создание за осколки</h2>
     <p class="statline">Осколки · ${f.shards} · Золото · ${s.gold}. Разбирай вещи в сумке. У нового оружия одно случайное свойство, у эпического — два.</p>
     ${patterns.map(p=>{
-      const item=findItem(p.id)!;
+      const item=findItem(rewardId(p.id,s.cls))!;
       return `<div class="card"><b style="color:${item.color}">${item.name}</b>
         <p class="statline">${itemStatLine(item)}</p>
         <button class="btn" data-action="craft" data-arg1="${p.id}" ${f.shards<p.shards || s.gold<p.gold?'disabled':''}>Создать · Осколки ${p.shards} · Золото ${p.gold}</button></div>`;
     }).join('')}
-    <div class="card"><b>Клятва пепла</b> · ${itemStatLine(findItem('ash_blade')!)}
+    <div class="card"><b>${findItem(rewardId('ash_blade',s.cls))!.name}</b> · ${itemStatLine(findItem('ash_blade')!)}
     <button class="btn" data-action="craft" data-arg1="ash_blade" ${f.marks<recipes.marks?'disabled':''}>Заказать · ${f.marks}/${recipes.marks} знаков</button></div>`;
   show('screen-forge');
   if(!notice || notice==='Предмет создан') el('screen-forge').scrollTop=0;

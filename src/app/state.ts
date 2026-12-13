@@ -3,7 +3,7 @@ import { forge, activeWeapon, createWeapon, rollPerks, type newForge } from '../
 import { emptyGear, unitPower, unitStats, xpNeed, type Gear } from '../domain/character/stats';
 import { HEROES } from '../data/heroes';
 import { MERCS, RECRUIT_COST, findMerc } from '../data/mercenaries';
-import { findItem } from '../data/items';
+import { findItem, equipmentLock, weaponClass } from '../data/items';
 
 export interface GameState {
   v: number;
@@ -73,6 +73,14 @@ export function hasSave(): boolean { return state !== null; }
 export function setGame(s: GameState): void {
   state = s;
   const f = forge(s);
+  const active=f.weapons.find(w=>w.uid===f.active);
+  const item=active && findItem(active.id);
+  s.equipped??={};
+  if(!active || !item || item.slot!=='w' || equipmentLock(item,s)){
+    const starter=f.weapons.find(w=>w.id==='starter')??createWeapon(f,'starter');
+    f.active=starter.uid;
+    delete s.equipped.w;
+  }else s.equipped.w=active.id;
   const bag = s.inventory ??= {};
   for (const id of Object.keys(bag)) if (findItem(id)?.slot === 'w') delete bag[id];
   for (const w of f.weapons) {
@@ -124,7 +132,7 @@ export function previewEquipment(itemId:string, uid?:number) {
   const gear={...gearOf(hero)};
   if(item.slot==='w') {
     const weapon=forge(s).weapons.find(w=>w.uid===uid && w.id===itemId);
-    if(!weapon) return;
+    if(!weapon || weaponClass(item)!==s.cls) return;
     gear.w=weapon.level;
   }
   const before=statsOf(hero);
@@ -235,7 +243,7 @@ export function equipItem(id: string, uid?: number): boolean {
   const prev = s.equipped[d.slot];
   if (d.slot === 'w') {
     const w = takeWeapon(s, id, uid);
-    if (!w || (d.required??1)>s.level || (id.startsWith('arm_') && !id.startsWith('arm_'+s.cls+'_'))) return false;
+    if (!w || equipmentLock(d,s)) return false;
     forge(s).active = w.uid;
   }
   if (prev !== id) {

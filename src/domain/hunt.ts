@@ -1,3 +1,4 @@
+import { rewardId } from '../data/items';
 import { playTime } from '../services/lifecycle';
 import { getGame, addItem, addGold, addXp, type GameState } from '../app/state';
 import { enemyDef, bossSkill } from '../data/enemies';
@@ -36,12 +37,12 @@ export function exchange(id: string) {
     if(f.shards<pattern.shards || s.gold<pattern.gold) return false;
     f.shards-=pattern.shards;
     s.gold-=pattern.gold;
-    addItem(id);
+    addItem(rewardId(id,getGame().cls));
     return true;
   }
   if (id === 'ash_blade' && f.marks >= recipes.marks) {
     f.marks -= recipes.marks;
-    addItem(id);
+    addItem(rewardId(id,getGame().cls));
   } else if (keys.includes(id as Stone) && f.shards >= recipes.shards) {
     f.shards -= recipes.shards;
     f.gems[id as Stone]++;
@@ -93,8 +94,9 @@ export function encounter(index: number, rng = Math.random) {
     const items: string[] = [];
     for (const [, , id, chance] of route.mobs) {
       if (rng() * 100 < chance) {
-        addItem(id);
-        items.push(id);
+        const drop=rewardId(id,getGame().cls);
+        addItem(drop);
+        items.push(drop);
       }
     }
     let gem: Stone | undefined;
