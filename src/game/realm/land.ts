@@ -106,6 +106,12 @@ export function landscape(){
     }
     for(let j=0;j<16;j++)pave(450+sign*(76+j*17),1590,17,9);
   }
+  // Weather stains and contact shade along foundations.
+  for(const d of [-1,1])for(const [u,y,r] of [[238,1375,106],[112,1300,83],[261,1559,91],[199,848,112],[178,563,67],[125,1860,87]]){
+    const x=450+d*u,g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,'#151513cd');g.addColorStop(.5,'#24231e70');g.addColorStop(1,'#24231e00');
+    c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+  }
   arc(450,1693,88,5,'#594e43');
   seal(450,1693,75,'#bfac80');
   seal(450,1395,57,'#c5a56e');

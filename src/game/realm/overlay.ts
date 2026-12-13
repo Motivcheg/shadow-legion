@@ -153,7 +153,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
     c.fillStyle='#301f18';c.fillRect(-13,-9,26,17);
     c.strokeStyle='#d7a45d';c.lineWidth=2;c.strokeRect(-13,-9,26,17);
     c.fillStyle='#eabb72';c.fillRect(-13,-4,26,2);c.fillRect(-3,-5,6,6);c.restore();
-    text('Тайник',p.x,p.y-16,'#ffdc88',11);
+    text(f.watchTrail.indexOf(chest)>0?'След дозора':'Тайник',p.x,p.y-16,'#ffdc88',11);
   }
   for(const n of residents){
     const p=at(n,57);

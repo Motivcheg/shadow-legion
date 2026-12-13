@@ -487,7 +487,7 @@ export class Field {
       this.recordLoot(name,count);
     }
     this.tell('Жила под контролем · припасы отправлены в сумку');
-    this.save();
+    this.showLoot();
   }
   private reward(m:Mob) {
     if(m.kind===10 && !this.veinCooldown && distance(this.hero,places[6])<=360 && distance(m.home,places[6])<=360)
@@ -596,8 +596,13 @@ export class Field {
   timers={low:0,first:0,second:0};
   readonly guards=[{x:392,y:1210},{x:508,y:1210},{x:395,y:1860},{x:505,y:1860},
     {x:-356,y:1408},{x:-356,y:1492},{x:1256,y:1408},{x:1256,y:1492}];
-  readonly caches=[{x:626,y:1125},{x:3550,y:1400},{x:470,y:2700},
+  readonly watchTrail=[{x:626,y:1125},{x:251,y:862},{x:673,y:587}];
+  private readonly fixedCaches=[this.watchTrail[0],{x:3550,y:1400},{x:470,y:2700},
     ...sites.slice(1).map(p=>({x:p.x+72,y:p.y+105})),...vistas.slice(1).map(p=>({x:p.x+30,y:p.y}))];
+  get caches(){
+    const next=this.watchTrail.find(p=>!this.state.opened?.includes(p.x+','+p.y));
+    return next && next!==this.watchTrail[0]?[...this.fixedCaches,next]:this.fixedCaches;
+  }
   get chest(){return this.caches.find(p=>!this.state.opened?.includes(p.x+','+p.y) && distance(p,this.hero)<94);}
   lootChest(){
     const p=this.chest;
@@ -606,7 +611,15 @@ export class Field {
     const material=harvest(this.state,this.state.opened.length-1,false,false);
     addGold(32);supplies(this.state).runes+=2;
     this.recordLoot('Золото',32);this.recordLoot(material);this.recordLoot('Руны',2);
-    this.tell('Тайник дозора · '+material+' и 2 руны');this.showLoot();
+    const n=this.watchTrail.indexOf(p);
+    if(n===2){
+      forge(this.state).shards+=4;
+      this.recordLoot('Осколки',4);
+    }
+    const clues=['Записка дозора · Ищи под западной аркой','След дозора · К восточной жаровне на севере','Найден запас пропавшей смены'];
+    this.tell(clues[n]??'Тайник дозора · '+material+' и 2 руны');
+    if(n>=0)this.notice=6;
+    this.showLoot();
   }
   private lastSector="";
   private watch=0;

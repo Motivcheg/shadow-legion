@@ -139,6 +139,10 @@ void main(){
   float veil=climate.y*.16+climate.x*.07+climate.w*.06;
   float haze=clamp(fog*.96+veil*smoothstep(.0,.52,fog)*(1.-fog),0.,.98);
   if(mode!=3.){
+    // World-space cloud shadows move continuously across tile boundaries.
+    vec2 sky=worldPos.xy*.004+vec2(wind*.027,-wind*.016);
+    float shade=smoothstep(-.7,1.1,sin(sky.x+sin(sky.y))+cos(sky.y*.81));
+    c*=mix(vec3(1.09,1.035,.94),vec3(.76,.83,.93),shade);
     c*=vec3(1.035,1.01,.99)-climate.z*vec3(.105,.064,.015)-climate.x*vec3(.12,.08,.045)-climate.w*.044;
     if(mode==4. && c.b>c.r*1.19 && c.g>c.r*1.24){
       float ripple=sin(worldPos.x*.13+sin(worldPos.y*.055+wind)+worldPos.y*.18-wind*1.52);
@@ -149,7 +153,8 @@ void main(){
   c*=1.04-dot(q,q)*.48;
   c+=vec3(.06,.029,.008)*max(.0,q.y-q.x);
   float luma=dot(c,vec3(.2126,.7152,.0722));
-  c=mix(vec3(luma),c,.80);
+  c=mix(vec3(luma),c,.85);
+  c=max(vec3(0.),(c-.24)*1.09+.225);
   c=mix(c*vec3(.85,.94,1.04),c*vec3(1.06,1.015,.94),smoothstep(.12,.72,luma));
   c+=(grain-.5)*.018;
   gl_FragColor=mode==1.?vec4(.055,.078,.15,.4):vec4(c,1.);

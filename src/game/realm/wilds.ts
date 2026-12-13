@@ -1,3 +1,4 @@
+import {pine} from './approach';
 import { seed,tau } from './mesh';
 import type { Site } from './architecture';
 
@@ -14,7 +15,7 @@ export function wilds(site:Site){
     if((b>1600 && Math.abs(a-450)<433) || town || (a>1015 && b<255)) continue;
     const road=Math.abs(a-450-44*Math.sin(b/105))<96 || b>290 && (Math.abs(b-385)<70 || Math.abs(b-1450)<76 || Math.abs(Math.abs(a-450)-895)<70);
     const dist=Math.min(Math.hypot(a-450,b+658),Math.hypot(a-450,b-165),Math.hypot(a+480,b+335));
-    if(road || dist<171 || rand()>(outer?.38:.32)) continue;
+    if(Math.abs(b-848)<75 && Math.abs(a-450)<320 || Math.abs(b-563)<63 && Math.abs(a-450)<225 || road || dist<171 || rand()>(outer?.38:.32)) continue;
     const m=site(a,b,rand()*tau,.71+rand()*.36);
     const rock=mine || cave || rand()<.19;
     if(rock){
@@ -27,21 +28,17 @@ export function wilds(site:Site){
       }
     }else{
       const k=outer?1.32:.88;
-      m.drum(0,0,0,6*k,3*k,62*k,0x593a2c,5);
       if(!snow && rand()<.29){
+        m.drum(0,0,0,6*k,3*k,62*k,0x593a2c,5);
         const gold=rand()<.48;
         for(let i=0;i<4;i++){
           const dx=Math.cos(i*2)*22,dy=Math.sin(i*2)*22,h=k*(48+i*10);
           m.beam([0,0,28*k],[dx,dy,h],3,0x603829,1);
-          m.drum(dx,dy,h-14,10,26,19,gold?0xa35025:0x365735,6);
-          m.drum(dx,dy,h+5,26,5,21,gold?0xef9732:0x83a341,6);
+          m.drum(dx,dy,h-14,10,26,19,gold?0x6a482b:0x36462e,6);
+          m.drum(dx,dy,h+5,26,5,21,gold?0xa16c32:0x647045,6);
         }
       }else{
-        for(let i=0;i<4;i++){
-          const r=(34-i*6)*k,z=(22+i*21)*k;
-          m.drum(0,0,z,r,1,45*k,[0x123934,0x185042,0x337350,0x518664][i],7);
-          if(snow)m.drum(0,0,z+8,r*.88,0,42*k,0xe5f5ff,7);
-        }
+        pine(m,k,snow,rand);
       }
     }
   }
@@ -51,8 +48,8 @@ export function wilds(site:Site){
       Math.abs(Math.abs(x-450)-895)<63 && y>300 || y>1260 && Math.abs(x-450)<815)continue;
     if((x>1015 && y<255) || (x<0 && y<255)) continue;
     const m=site(x,y,rand()*tau);
-    if(y<360 || x>900 || rand()<.16){
-      m.drum(0,0,0,rand()*5+2,1,rand()*6+2,y<0?0xc0e1ec:0x8c7971,4);
+    if(y<360 || x>900 || rand()<.09){
+      m.drum(0,0,0,rand()*4+2,1,rand()*2+1,y<0?0xc0e1ec:0x8c7971,4);
     }else{
       const col=pick([0x63833c,0x9fa953,0x476634,0xb1b759]);
       for(let j=-1;j<2;j++)m.face([j*2,0,0],[j*2+2,0,0],[j*4+1,2,4+rand()*8],col);

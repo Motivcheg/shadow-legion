@@ -119,7 +119,8 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
       }
       m.beam([x-2,y-2,h-5],hand,1.8,leather);
       m.beam([x-6,y+3,h+4],[x+6,y+3,h+2],1.2,edge);
-      if(job==='smith')m.box(x-5,y+5,h+5,12,8,7,iron);
+      if(kind===4){m.beam([x,y-6,h-23],[x,y+11,h+37],1.5,leather);m.beam([x,y+11,h+37],[x,y+15,h+52],3,steel,0);}
+      else if(job==='smith')m.box(x-5,y+5,h+5,12,8,7,iron);
       else {
         m.beam(hand,tip,guard?3.5:2.5,guard?0x1b5edff:steel,.2,4);
         m.beam([x+1,y+2,h],tip,1,iron,.1);
@@ -208,7 +209,34 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
     m.drum(0,1,35+z,7.8,6.7,3.3,0x295a40,9);
   }
   if(guard)m.beam([0,2,49+z],[0,-10,58+z],2,cloth,.8);
-  if(foe) for(const d of [-1,1]){
+  if(foe && kind>=0 && kind<=4){
+    const cloths=[0x682d25,0x354939,0x765437,0x354456,0x513039];
+    const fabric=cloths[kind];
+    if(kind<=1){
+      m.drum(0,-1,38+z,9,8,10,fabric,9);
+      m.beam([0,-1,47+z],[0,-8,54+z],8,fabric,.6,7);
+      m.box(0,7,36+z,13,4,4,fabric);
+      m.drum(0,0,32+z,12,9,5,fabric,8,.8);
+      for(const d of [-1,1])m.beam([d*7,5,43+z],[d*4,7,46+z],2.5,fabric);
+      if(kind===1){
+        m.beam([-6,-6,18+z],[4,-9,41+z],4,leather,5);
+        for(let i=0;i<3;i++)m.beam([3+i,-9,40+z],[5+i*2,-9,51+z],.8,0xada48c);
+      }
+    }else{
+      m.drum(0,0,43+z,10,8,4,iron,9);
+      for(const d of [-1,1]){
+        m.drum(d*10,0,30+z,6,4,7,kind===2?0x966137:steel,6);
+        m.box(d*5,6,36+z,3,4,8,iron);
+      }
+      if(kind===2)m.box(0,7,12+z,15,3,18,leather,.8);
+      if(kind===3){
+        m.box(-13,9,9+z,18,4,31,steel);
+        m.box(-13,12,11+z,15,3,27,fabric);
+        m.box(-13,14,11+z,2,1,27,gold);
+      }
+      if(kind===4)m.beam([0,0,45+z],[0,-12,59+z],4,fabric,.4);
+    }
+  }else if(foe) for(const d of [-1,1]){
     const k=rank?1.5:1;
     m.beam([5*d,0,43+z],[10*d*k,1,48+z],2.7,edge,2);
     m.beam([10*d*k,1,48+z],[11*d*k,-2,48+9*k+z],2,edge,0);

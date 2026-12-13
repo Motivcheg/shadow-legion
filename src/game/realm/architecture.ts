@@ -1,3 +1,4 @@
+import {approach} from './approach';
 import { Mesh,tau,type V } from './mesh';
 import { guilds,residents } from '../../domain/atlas';
 
@@ -107,7 +108,7 @@ function market(m:Mesh,cloth:number,kind:number){
   for(let i=0;i<9;i++){
     const x=i*8-32;
     m.box(x,0,16,7.6,32,3,0xba8455);
-    const col=i%2?0xb0a18a:cloth;
+    const col=i===0 || i===8?0x947348:cloth;
     m.face([x-4,-3,54],[x+4,-3,54],[x+4,17,43],col,[x-4,17,43]);
     m.face([x-4,-3,54],[x+4,-3,54],[x+4,-17,40],col,[x-4,-17,40]);
     m.box(x,17,37,8,2,7,col,.96);
@@ -213,6 +214,7 @@ function boroughs(site:Site,lights:Light[]){
 
 export function buildLandmarks(site:Site,lights:Light[]){
   boroughs(site,lights);
+  approach(site,lights);
   const hoist=site(1345,894);
   for(const d of [-1,1]){
     hoist.beam([d*39,0,0],[d*28,0,75],4,timber);
@@ -306,15 +308,6 @@ export function buildLandmarks(site:Site,lights:Light[]){
       m.drum(0,0,55,12,13,7,stone);
       m.drum(0,0,62,9,1,29,slate);
       pennant(m,0,9,54,18,26,0x6e2831);
-    }
-    for(const y of [850,560]){
-      const x=450+235*d;
-      const m=site(x,y);
-      m.drum(0,0,0,53,40,23,0x523e40);
-      m.drum(0,0,23,37,16,71,0x794437);
-      m.drum(0,0,94,18,17,6,0xff8844);
-      m.drum(0,0,100,14,22,30,0x353544);
-      lights.push([x,y,97]);
     }
     tower(site(2910+d*158,-2410,0,.86),0x61354c,0x443848);
     tower(site(-3890+d*175,-5350,0,.73),0x355f6b);
