@@ -85,10 +85,12 @@ it.each(['warrior','ranger','mage'])('герой %s не убивает босс
     for(const move of ['skill','attack','ultimate'] as const)f.act(move);
     expect(boss.hp).toBe(boss.def.hp);
     expect(f.rage).toBe(100);
+    f.state.level=15;boss.level=16;
     const add=f.mobs[0];
     add.hp=5000;add.x=boss.x+20;add.y=boss.y;add.home={x:add.x,y:add.y};
     f.target=add;f.act('ultimate');
     expect(add.hp).toBeLessThan(5000);
+    f.state.level=1;
     expect(boss.hp).toBe(boss.def.hp);
   }
 });
@@ -135,6 +137,6 @@ it.each([[0,6],[1,12]])('оба режима Левиафана защищены
   f.act('ultimate');
   expect(m.hp).toBe(m.def.hp);
   f.state.level=level;
-  f.act('ultimate');
+  f.act('attack');
   expect(m.hp).toBeLessThan(m.def.hp);
 });

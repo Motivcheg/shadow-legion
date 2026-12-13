@@ -16,7 +16,7 @@ import { openForge, forgeAction } from './hunt';
 import { openBounties } from './bounties';
 import { el, show } from './router';
 
-function panel(title:string,html:string){
+export function panel(title:string,html:string){
   el('town-title').textContent=title;
   el('town-body').innerHTML=html;
   show('screen-town');
@@ -32,7 +32,7 @@ export function atlas(field:Field,south=southern(field.hero)){
   const open=unlocked(field.state);
   const voyage=field.state.voyage;
   const port=here===harborId;
-  panel('Карта земель',`${inTown(field.hero)?'<button class="btn gold" data-action="town" data-arg1="mainland" data-arg2="0">В Златоград · новый континент</button>':''}<button class="btn gold" data-action="town" data-arg1="south">Южный предел ↓ · 11 областей</button>
+  panel('Златоград · окрестности',`${inTown(field.hero)?'<button class="btn gold" data-action="town" data-arg1="mainland" data-arg2="0">К восточным воротам</button><button class="btn" data-action="town" data-arg1="overview">Континент · 50 × 50 км</button>':''}<button class="btn gold" data-action="town" data-arg1="south">Южный предел ↓ · 11 областей</button>
   <svg class="atlas" viewBox="-930 -870 2760 3020" role="img" aria-label="Схема дорог. Белая точка — герой">
     <path d="M0 -820H900V255H1620V1610H-720V255H0Z" fill="#253b38"/>
     <path d="M135 1610H765V1920H135Z" fill="#435056"/>
@@ -61,7 +61,7 @@ export function atlas(field:Field,south=southern(field.hero)){
     <div class="row"><b>Грозовая гавань</b><span>Жемчуг · ${voyage?.pearls??0}</span></div>
     ${!field.beacon?'<p>Зажги один из двух маяков. Стой в круге 1,6 с, затем иди на север к Левиафану.</p>':''}
     <div class="tides"><div>← Штиль <small>1 жемчужина · ур. 6+</small></div><div>Шторм → <small>2 жемчужины · ур. 12+</small></div></div>
-    ${field.canSail?`<button class="btn gold" data-action="town" data-arg1="ferry">${port?'Вернуться в Камнеград':'На корабле в гавань'}</button>`:''}
+    ${field.canSail?`<button class="btn gold" data-action="town" data-arg1="ferry">${port?'Вернуться в Златоград':'На корабле в гавань'}</button>`:''}
     ${field.beacon && !field.clearedPort?'<p>Уходи по диагонали из прямого креста. В шторм следи за поворотом креста и кольцом водоворотов.</p>':''}
     ${port?`<p class="statline">${field.clearedPort?'Маяк погас.':field.beacon?'Горит маяк «'+field.beacon.name+'».':'Выбери маяк.'} Вне боя можно уплыть от южного причала. При выходе из гавани выбор сбросится.</p>`:''}
     <button class="btn" data-action="route" data-arg1="${harborId}">${port?field.clearedPort?'К причалу':field.beacon?'К Левиафану':'К маякам':'Пешком через Медные копи'}</button>
@@ -96,7 +96,7 @@ function detail(id:string,w?:Weapon){
 
 export function visit(field:Field,id:string,arg=''){
   if(!field.hp || !inTown(field.hero)) {
-    field.tell('Жители ждут в Камнеграде');
+    field.tell('Жители ждут в Златограде');
     return;
   }
   if(id==='smith') return openForge();

@@ -150,7 +150,7 @@ it('повторные рейсы, спутник, сохранение, обм�
 
 it('панцирь даёт щит за боевой рывок, око даёт ярость только за успешный навык',()=>{
   const f=new Field(()=>{},()=>.99);
-  f.state.voyage={pearls:5,calm:1,storm:2};
+  f.state.level=10;f.state.voyage={pearls:5,calm:1,storm:2};
   for(const id of ['tide_shell','storm_eye']){
     expect(f.tradePearls(id)).toBe(true);
     expect(equipItem(id)).toBe(true);
@@ -159,6 +159,7 @@ it('панцирь даёт щит за боевой рывок, око даёт
   f.act('skill');
   expect(f.rage).toBe(0);
   f.hero={x:488,y:1065};
+  f.mobs[0].hp=3000;
   f.act('skill');f.act('skill');
   expect(f.rage).toBe(12);
   f.act('dash');
@@ -192,6 +193,7 @@ for(const difficulty of [0,1]){
         expect(safe).toBeDefined();
         goal=safe!;
       }
+      f.act('low');
       f.act('skill');
       f.act('ultimate');
       const scale=Math.max(7.75,distance(goal,f.hero));

@@ -56,7 +56,7 @@ it('награда за охоту выдаётся единожды даже п
 it('перевал доступен пешком через северную границу',()=>{
   const f=new Field(()=>{});
   f.hero={x:45,y:10};
-  for(let i=0;i<120;i++) f.step(.05,0,-1,false);
+  for(let i=0;i<145;i++) f.step(.05,0,-1,false);
   expect(area(f.hero.y)).toBe(4);
   expect(f.hero.y).toBe(-north);
 });

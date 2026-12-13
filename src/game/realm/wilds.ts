@@ -3,18 +3,19 @@ import type { Site } from './architecture';
 
 export function wilds(site:Site){
   const rand=seed(4979),pick=(list:number[])=>list[Math.floor(rand()*list.length)];
-  for(let y=-1050;y<1850;y+=68)for(let x=-900;x<1890;x+=68){
-    const a=x+rand()*50,b=y+rand()*50;
+  for(let y=-1050;y<1850;y+=96)for(let x=-900;x<1890;x+=96){
+    const a=x+rand()*18,b=y+rand()*18;
     const cave=a<-240 && a>-730 && b<255 && b>-540;
     const mine=a>900 && b>=255;
     const snow=b<0 && !cave;
     const outer=a< -720 || a>1620 || b< -820 || b>1610 || (b<255 && (a<0 || a>900) && !cave);
     const town=Math.abs(a-450)<440 && b>1265 && b<1740;
+    if(Math.abs(b-1450)<76 && (a>1560 || a< -670))continue;
     if((b>1600 && Math.abs(a-450)<433) || town || (a>1015 && b<255)) continue;
     const road=Math.abs(a-450-44*Math.sin(b/105))<96 || b>290 && (Math.abs(b-385)<70 || Math.abs(b-1450)<76 || Math.abs(Math.abs(a-450)-895)<70);
     const dist=Math.min(Math.hypot(a-450,b+658),Math.hypot(a-450,b-165),Math.hypot(a+480,b+335));
     if(!outer && (road || dist<171 || rand()>.32)) continue;
-    const m=site(a,b,rand()*tau,.7+rand()*.65);
+    const m=site(a,b,rand()*tau,.71+rand()*.36);
     const rock=mine || cave || rand()<.19;
     if(rock){
       const size=outer?74:25;

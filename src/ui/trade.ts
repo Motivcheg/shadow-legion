@@ -78,7 +78,7 @@ export function openStorage(field:Field){
       pages[i]=Math.min(pages[i],Math.max(0,Math.ceil(list.length/size)-1));
       return list.slice(pages[i]*size,pages[i]*size+size);
     });
-    tradePanel('Склад Камнеграда',`<div class="storage">${chunks.map((chunk,i)=>`
+    tradePanel('Склад Златограда',`<div class="storage">${chunks.map((chunk,i)=>`
       <section class="storage-zone">
         <div class="row"><b>${names[i]} · ${groups[i].length}</b>
           ${groups[i].length>size?`<div><button class="page" aria-label="Назад" ${pages[i]?'':'disabled'}>‹</button>

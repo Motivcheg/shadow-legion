@@ -1,4 +1,4 @@
-import { northEdge,sites,centre,river } from '../../domain/continent';
+import { outer,sites,centre,river,bridge,camp,cellSize } from '../../domain/continent';
 import { elevation,gate,regions,terrain } from '../../domain/frontier';
 import { wardens } from '../../domain/threat';
 import { Mesh,seed,tau,type V } from './mesh';
@@ -48,16 +48,17 @@ function dolmen(m:Mesh){
 export function ridgeTile(x0:number,y0:number){
   const floor=new Mesh(),plants=new Mesh();
   const r=seed(412999+Math.abs(x0*137+y0*991));
-  const continental=y0>=northEdge-4000;
+  const continental=outer(x0,y0) || outer(x0+section,y0+section);
   const size=24;
   function vertex(x:number,y:number){
     const t=terrain(x,y);
-    const cliff=continental?0:Math.max(0,Math.min(1,-t.edge/130));
+    const water=outer(x,y) && t.edge<0;
+    const cliff=water?0:Math.max(0,Math.min(1,-t.edge/130));
     const z=elevation(x,y)+cliff*(100+45*Math.cos(x*.023+y*.014)+17*Math.sin(x*11+y*7));
     const ground=regions[t.zone];
-    const road=continental && t.edge<0?0:Math.max(0,Math.min(1,(69-t.road+r()*17)/40));
-    const bridge=continental && Math.abs(y-centre)<=83 && Math.abs(x-river(y))<195;
-    const color=t.edge<0?(continental?0x315e70:0x48494a):bridge?0x887567:ground.land;
+    const road=t.edge<0?0:Math.max(0,Math.min(1,(69-t.road+r()*17)/40));
+    const crossing=continental && Math.abs(y-centre)<=83 && Math.abs(x-river(y))<195;
+    const color=t.edge<0?(water?0x315e70:0x48494a):crossing?0x887567:ground.land;
     const k=(.86+r()*.19)*(1-.24*cliff);
     const channel=(shift:number)=>Math.floor(k*((color>>shift&255)*(1-road)+(0xa08c6b>>shift&255)*road))/255;
     return {p:[x,y,z] as V,c:[channel(16),channel(8),channel(0)] as V};
@@ -75,17 +76,45 @@ export function ridgeTile(x0:number,y0:number){
     prev=points;
   }
   for(let i=0;i<164;i++){
-    const x=x0+r()*section,y=y0+r()*section,t=terrain(x,y);
+    // One canopy per lattice cell, including across chunk seams.
+    const x=x0+(i<30?(i%5+.5)*96+(r()-.5)*14:r()*section);
+    const y=y0+(i<30?(Math.floor(i/5)+.5)*80+(r()-.5)*10:r()*section),t=terrain(x,y);
     const z=elevation(x,y);
-    if((continental && (t.edge<0 || (Math.abs(y-centre)<100 && Math.abs(x)<230))) || t.edge< -63 || t.road<44 || (t.edge<0 && i>=48))continue;
-    const m=plants.place(x,y,r()*tau,.69+r()*.64,z);
+    if(y<=gate.y && !outer(x,y))continue;
+    if((outer(x,y) && (t.edge<0 || (Math.abs(y-centre)<100 && Math.abs(x-bridge)<230))) || t.edge< -63 || t.road<44 || (t.edge<0 && i>=48))continue;
+    const m=plants.place(x,y,r()*tau,.7+r()*.29,z);
+    if(i<30 && t.road>105 && t.edge>35 && outer(x,y)){
+      const a=.5+.5*Math.sin(x*.0014+y*.0009)*Math.cos(y*.0018);
+      if(t.zone===5 && i%4===0){
+        for(let j=0;j<7;j++){
+          const u=j*6-18;
+          m.beam([u,0,-3],[u+4,0,16+6*a],1.2,0xbb9651,.8,4);
+          m.drum(u+4,0,15+6*a,2,1,7,0xdec17c,4);
+        }
+        continue;
+      }
+      if((t.zone===0 || t.zone===5) && a>.64 && i%3===0){
+        m.drum(0,0,-6,5,3,46,0x51412e,6);
+        for(let j=0;j<3;j++){
+          const u=j*12-12;
+          m.beam([0,0,22],[u,0,40],3,0x57432f,2);
+          m.drum(u,0,28,9,19,17,0x344c31,7);
+          m.drum(u,0,45,19,5,14+r()*13,j===1?0x687537:0x516331,7);
+        }
+        continue;
+      }
+    }
     if(t.edge<6){
       const a=21+r()*46;
       m.drum(0,0,-15,a,a*.55,a*1.4,0x555459,6,.68);
       m.drum(a*.42,0,-12,a*.76,a*.23,a*1.15,0x6a6561,5);
     }else if(i<30 && t.road>105 && t.edge>35){
       if([1,6].includes(t.zone) || (t.zone===8 && r()<.5))fir(m,r,t.zone===8);
-      else if([2,7,10].includes(t.zone))snag(m,r);
+      else if([2,7,10].includes(t.zone)){
+        if(i%6===0)snag(m,r);
+        else if(i%4===0)fir(m,r,false);
+        else m.drum(0,0,-4,9,13,12,t.zone===7?0x65534a:0x455640,6,.83);
+      }
       else if(t.zone===3 && r()<.65){
         m.box(0,0,-6,14,7,39,stone,.81);
         m.box(0,0,23,26,8,7,stone);
@@ -122,8 +151,44 @@ export function ridgeTile(x0:number,y0:number){
   }
   if(continental){
     const place=(x:number,y:number)=>plants.place(x,y,0,1,elevation(x,y));
+    for(let a=Math.floor(x0/cellSize);a<=Math.floor((x0+section)/cellSize);a++)
+      for(let b=Math.floor(y0/cellSize);b<=Math.floor((y0+section)/cellSize);b++){
+        const c=camp(a,b);
+        if(!c || !contains(c.x,c.y))continue;
+        const m=place(c.x,c.y);
+        for(let i=0;i<8;i++)m.drum(15*Math.cos(i*tau/8),15*Math.sin(i*tau/8),-3,6,4,8,stone,5);
+        m.drum(0,0,2,11,0,25,0x1e8732d,6);
+        m.drum(0,0,3,7,0,17,0x1ffca56,5);
+        if(c.champion){
+          m.beam([43,0,-12],[43,0,102],3,0x50342b);
+          m.face([43,0,100],[43,0,59],[82,0,82],0x932e23);
+        }
+        const style=(c.seed>>>5)%4;
+        if(style===1){
+          dolmen(m.place(c.x,c.y-65,0,1,elevation(c.x,c.y-65)));
+          continue;
+        }
+        if(style===2){
+          for(let k=0;k<4;k++){
+            m.box(-46+k*27,-74,-14,25,24,28,0x645d51);
+            if(k!==2)m.box(-46+k*27,-74,14,24,23,21,0x756e63);
+          }
+          m.box(-44,-74,35,20,19,44,0x645d51);
+          continue;
+        }
+        if(style===3){
+          for(const d of [-1,1]){
+            m.box(d*41,-49,-10,28,27,32,0x774f32);
+            m.box(d*41,-49,17,30,29,4,0x996c49);
+            m.drum(d*29,-83,-10,12,15,37,0x635042,8);
+          }
+          continue;
+        }
+        m.face([-44,-30,-12],[0,-30,42],[0,-91,42],0x785736,[-44,-91,-12]);
+        m.face([0,-30,42],[44,-30,-12],[44,-91,-12],0x5d4935,[0,-91,42]);
+      }
     for(let i=-8;i<=8;i++)for(const side of [-1,1]){
-      const x=i*24,y=centre+side*80;
+      const x=bridge+i*24,y=centre+side*80;
       if(!contains(x,y))continue;
       const m=place(x,y);
       m.box(0,0,-6,25,11,25,stone);
@@ -169,9 +234,10 @@ export function ridgeTile(x0:number,y0:number){
 }
 
 export function flatHills(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number){
-  if(y+h<gate.y)return;
-  for(let b=Math.max(gate.y,Math.floor(y/section)*section);b<y+h;b+=section){
+
+  for(let b=Math.floor(y/section)*section;b<y+h;b+=section){
     for(let a=Math.floor(x/section)*section;a<x+w;a+=section){
+      if(b<gate.y && b>=-960 && a>=-960 && a<1920)continue;
       const key=a+100000*b;
       let tile=tiles.get(key);
       if(!tile){
@@ -179,7 +245,7 @@ export function flatHills(c:CanvasRenderingContext2D,x:number,y:number,w:number,
         const g=tile.getContext('2d')!;
         for(let v=0;v<section;v+=10)for(let u=0;u<section;u+=10){
           const t=terrain(a+u,b+v);
-          g.fillStyle=t.edge<0?(b>=northEdge?'#315e70':'#222532'):t.road<51?'#978461':'#'+regions[t.zone].land.toString(16);
+          g.fillStyle=t.edge<0?(outer(a,b)?'#315e70':'#222532'):t.road<51?'#978461':'#'+regions[t.zone].land.toString(16);
           g.fillRect(u,v,10,10);
         }
         if(tiles.size>=32)tiles.delete(tiles.keys().next().value!);

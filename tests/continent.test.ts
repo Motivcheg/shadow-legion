@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {river,edge,sites,roads,centre,landId,patrols} from '../src/domain/continent';
+import {bridge,river,edge,sites,roads,centre,landId,patrols} from '../src/domain/continent';
 import {move,waypoint,inTown} from '../src/domain/atlas';
 import {Field,distance} from '../src/domain/field';
 import {initNewGame} from '../src/app/state';
@@ -8,18 +8,18 @@ import {continentMap} from '../src/ui/continent';
 
 it('every road, camp and landmark lies on land or bridge',()=>{
   for(const p of [...sites,...patrols,...roads.flat()])expect(edge(p.x,p.y)).toBeGreaterThanOrEqual(0);
-  const p={x:-400,y:centre+400};
+  const p={x:bridge-400,y:centre+400};
   move(p,1200,0);
   expect(p.x).toBeLessThanOrEqual(river(p.y)-165);
 });
 it('arrows lead across the bridge from either bank and along the first trail',()=>{
-  for(const [a,b] of [[0,1],[1,2],[2,3],[3,0],[0,11],[4,8],[6,10],[9,5]]){
+  for(const [a,b] of sites.flatMap((_,i)=>sites.map((_,j)=>[i,j]))){
     const p={...sites[a]},q=sites[b];
     for(let i=0;i<60000 && distance(p,q)>=60;i++){
       const n=waypoint(p,q),t=Math.atan2(n.y-p.y,n.x-p.x);
       move(p,10*Math.cos(t),10*Math.sin(t));
     }
-    expect(distance(p,q),a+' to '+b).toBeLessThan(60);
+    expect(distance(p,q),JSON.stringify(p)+a+' to '+b).toBeLessThan(60);
   }
 });
 it('travel respects combat and discovery, returns to town and builds finite meshes',()=>{

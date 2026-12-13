@@ -325,6 +325,10 @@ class FlatView {
       c.fillStyle=m.shield?'#6fd3ff':'#fa735d';c.fillRect(m.x-22,top,44*m.hp/m.def.hp,4);
     }
     const p=f.hero;
+    if(f.mounted){
+      oval(c,p.x,p.y+2,15,23,'#613a29');
+      oval(c,p.x+f.facing.x*21,p.y+f.facing.y*21,8,11,'#aa7850');
+    }
     actor(c,p,f.evade?'#adefff':f.stats.color,false,1.15);
     if(f.state.voyage?.ray){
       line(c,[p.x-55,p.y-17,p.x-42,p.y-13,p.x-30,p.y-17,p.x-42,p.y-5,p.x-55,p.y-17],'#73ffff',2);

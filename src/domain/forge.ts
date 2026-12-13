@@ -1,5 +1,5 @@
 import type { GameState } from '../app/state';
-import { findItem } from '../data/items';
+import { findItem, grades } from '../data/items';
 
 export const stones = {
   split: ['Раскол', 'Обычные удары наносят щиту на 25% больше урона.'],
@@ -22,7 +22,7 @@ export function perkText(w:Weapon) {
 
 export function rollPerks(id:string,random:()=>number):Perks {
   const rarity=findItem(id)?.rarity;
-  const tier=rarity==='epic'?3:rarity==='rare'?2:1;
+  const tier=Math.min(3,1+grades.indexOf(rarity??'common'));
   const result={crit:0,haste:0,leech:0};
   const pool:(keyof Perks)[]=['crit','haste','leech'];
   for(let i=0;i<(tier===3?2:1);i++){
@@ -70,7 +70,7 @@ export function activeWeapon(s: GameState) {
 
 export function sockets(w: Weapon) {
   const rarity = findItem(w.id)?.rarity;
-  return Math.min(rarity === 'epic' ? 3 : rarity === 'rare' ? 2 : 1, Math.max(1,Math.ceil(w.level / 2)));
+  return Math.min(1+grades.indexOf(rarity??'common'),3, Math.max(1,Math.ceil(w.level / 2)));
 }
 
 export function toggleStone(s: GameState, key: Stone, uid=forge(s).active) {
@@ -106,8 +106,13 @@ export function offer(s:GameState,uid:number) {
   if (uid!==0 && !weapon) return null;
   const level=weapon?.level ?? armor.a;
   const fails=weapon ? weapon.fails ?? 0 : stock.armorFails;
-  const chance=level>=chances.length ? 0 : Math.min(100,chances[level]+5*fails);
-  return {weapon,armor,level,chance,cost:1+Math.floor(level/2)};
+  const risk=weapon && weapon.id!=='starter';
+  const tier=grades.indexOf(findItem(weapon?.id??'')?.rarity??'common');
+  const base=chances[level]??0;
+  const chance=!base?0:risk?Math.max(1,Math.round(base*(1-tier*.085))):Math.min(100,base+5*fails);
+  const destroy=risk && base && level>=Math.max(2,5-tier)?Math.min(100-chance,2+tier*2+(level-2)):0;
+  const reset=risk && base && level>=Math.max(1,3-tier)?Math.min(100-chance-destroy,7+tier*3+level):0;
+  return {weapon,armor,level,chance,destroy,reset,cost:1+Math.floor(level/2)};
 }
 
 // uid 0 refers to the hero's armor slot. Weapons have individual positive ids.
@@ -117,7 +122,22 @@ export function enhance(s:GameState,uid:number,random=Math.random) {
   if (!plan || !plan.chance || stock.runes<plan.cost) return null;
   const {weapon,armor,cost,chance}=plan;
   stock.runes-=cost;
-  const success=random()*100<chance;
+  const roll=random()*100;
+  const success=roll<chance;
+  if(weapon && !success && roll<chance+plan.destroy+plan.reset){
+    const f=forge(s);
+    for(const key of weapon.gems)f.gems[key]++;
+    weapon.gems=[];weapon.level=0;weapon.fails=0;
+    if(roll<chance+plan.destroy){
+      if(f.active===uid){
+        const backup=f.weapons.find(w=>w.id==='starter')??createWeapon(f,'starter');
+        f.active=backup.uid;
+        if(s.equipped)delete s.equipped.w;
+      }else if(s.inventory?.[weapon.id] && --s.inventory[weapon.id]===0)delete s.inventory[weapon.id];
+      f.weapons.splice(f.weapons.indexOf(weapon),1);
+    }
+    return false;
+  }
   if (weapon) {
     if (success) weapon.level++;
     weapon.fails=success ? 0 : (weapon.fails ?? 0)+1;

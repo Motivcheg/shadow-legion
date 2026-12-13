@@ -12,7 +12,30 @@ const boot=0x342634,leather=0x674139,gold=0xbe9a60,steel=0x939c9e,iron=0x424950;
 type Pose={x:number;y:number;stride:number;angle:number;walk:number};
 const color=(s:string)=>parseInt(s.slice(1),16);
 
-function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank=0,equipped?:Field['state']['equipped']){
+function horse(m:Mesh,p:Pose){
+  const coat=0x77412b,mane=0x302423;
+  const phase=p.stride*.4, lift=Math.abs(Math.sin(phase))*p.walk*2;
+  m.beam([0,-16,28+lift],[0,16,29+lift],10,coat,11,8);
+  m.beam([0,13,31+lift],[0,23,48+lift],10,coat,5);
+  m.beam([0,20,48+lift],[0,34,41+lift],6,coat,4);
+  m.beam([0,18,49+lift],[0,6,36+lift],3,mane,4);
+  m.beam([0,-21,31+lift],[0,-30,10+lift],3,mane,5);
+  m.box(0,0,32+lift,23,17,7,0x48322a);
+  for(const d of [-1,1]){
+    m.beam([d*3,22,50+lift],[d*4,20,56+lift],2,coat,.3);
+    m.box(d*5,25,48+lift,1.8,2,2,0x18120d);
+    for(const end of [-1,1]){
+      const stride=Math.sin(phase)*p.walk*d*end;
+      const knee:V=[d*7,end*14+stride*6,14+Math.max(0,stride)*5];
+      const hoof:V=[d*7,end*15+stride*10,3+Math.max(0,stride)*6];
+      m.beam([d*7,end*14,28+lift],knee,4,coat,2.6);
+      m.beam(knee,hoof,2.6,coat,1.9);
+      m.beam(hoof,[hoof[0],hoof[1]+1,hoof[2]-3],2.2,mane,3);
+    }
+  }
+}
+
+function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank=0,equipped?:Field['state']['equipped'],mounted=false){
   const guard=job==='warrior',mage=job==='mage',ranger=job==='ranger';
   const foe=job==='enemy',npc=!guard&&!mage&&!ranger&&!foe;
   const tide=equipped?.a==='tide_shell',breaker=equipped?.w==='wave_breaker';
@@ -31,8 +54,8 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
   const z=Math.cos(t*2.7+p.x*.027)*.65+Math.abs(movement)*1.6;
   for(const d of [-1,1]){
     const hip:V=[d*4.4,0,20+z];
-    const knee:V=[d*5,2+movement*d*4,11+Math.max(0,d*movement)*3];
-    const foot:V=[d*5.6,d*movement*9,3+Math.max(0,d*movement)*4];
+    const knee:V=mounted?[d*14,7,15]:[d*5,2+movement*d*4,11+Math.max(0,d*movement)*3];
+    const foot:V=mounted?[d*15,2,6]:[d*5.6,d*movement*9,3+Math.max(0,d*movement)*4];
     m.beam(hip,knee,4.4,iron,3.8);
     m.beam(foot,knee,3.4,boot,4.2);
     m.box(foot[0],foot[1]+1,foot[2]-2.6,6.8,10,5,boot,.84);
@@ -193,9 +216,13 @@ export class Actors{
       p.angle+=Math.atan2(Math.sin(angle-p.angle),Math.cos(angle-p.angle))*Math.min(1,elapsed*20);
       p.x=body.x;p.y=body.y;
       mesh.place(p.x,p.y,p.angle,scale,elevation(p.x,p.y));
+      if(body===f.hero && f.mounted){
+        horse(mesh,p);
+        mesh.z+=19*scale;
+      }
       if(beast(kind) || echo(kind))wildFigure(mesh,kind,col,t,p.stride,p.walk,attack);
       else if(kind>=14 && kind<firstWild)seaLife(mesh,kind,t+p.x*.003,col,p.stride,attack);
-      else figure(mesh,p,t,col,job,attack,rank,body===f.hero?f.state.equipped:undefined);
+      else figure(mesh,body===f.hero && f.mounted?{...p,walk:0}:p,t,col,job,attack,rank,body===f.hero?f.state.equipped:undefined,body===f.hero && f.mounted);
     };
     for(const n of residents)draw(n,.95,color(n.color),n.id);
     for(const m of f.mobs){
@@ -225,9 +252,9 @@ export class Actors{
   }
 }
 
-export function previewActor(job:string,cloth:string,t:number){
+export function previewActor(job:string,cloth:string,t:number,equipped?:Field["state"]["equipped"]){
   const m=new Mesh().place(450,1395,-.35+Math.sin(t*.65)*.32,1.55);
   const pose={x:450,y:1395,angle:0,stride:0,walk:0};
-  figure(m,pose,t,job==='warrior'?0x702c31:color(cloth),job,0);
+  figure(m,pose,t,job==='warrior'?0x702c31:color(cloth),job,0,0,equipped);
   return m;
 }

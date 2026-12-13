@@ -9,14 +9,14 @@
 <div id="app">
 
 <div id="screen-title" class="screen">
-  <header class="crest"><div aria-hidden="true">✦</div><h1>ТЕНЕВОЙ ЛЕГИОН</h1><p>КАМНЕГРАД</p></header>
+  <header class="crest"><div aria-hidden="true">✦</div><h1>ТЕНЕВОЙ ЛЕГИОН</h1><p>ЗЛАТОГРАД</p></header>
   <div id="class-stage"></div>
   <div class="creation">
     <h2>Выбери класс</h2>
     <div id="class-list"></div>
     <div id="class-info"></div>
-    <button class="btn gold" data-action="pickClass" id="start-game">Войти в Камнеград</button>
-    <p class="statline">Альфа 0.83 · Сохранение на устройстве</p>
+    <button class="btn gold" data-action="pickClass" id="start-game">Войти в Златоград</button>
+    <p class="statline">Альфа 0.84 · Сохранение на устройстве</p>
   </div>
 </div>
 <div id="screen-world" class="screen">
@@ -38,7 +38,11 @@
     <div id="world-menu">
       <button data-action="openInventory" class="map-key"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l2 13H3z M9 9V6a3 3 0 1 1 6 0v3M8 14h8"/></svg>Сумка</button>
     </div>
+    <button class="map-key" id="talk" hidden>Говорить</button>
+    <button class="map-key" id="ride">В седло</button>
     <div id="combat-pad">
+      <button id="first" hidden></button><button id="second" hidden></button>
+      <button id="low"><svg viewBox="0 0 32 32"><path d="M2 25Q18 23 28 5L24 21L29 21L21 28Z"/></svg><span id="low-name"></span></button>
       <button id="ultimate"><svg viewBox="0 0 32 32"><path d="M16 1l4 10 10-5-5 11 5 7-10-1-4 8-4-8-10 1 5-7L2 6l10 5Z"/><path d="M16 9l4 8-4 6-4-6Z"/></svg><span id="ult-name"></span></button><button id="skill"><svg viewBox="0 0 32 32"><path d="M4 23 25 3l-9 16 13-9-9 16L7 29l8-6Z"/></svg><span id="skill-name"></span></button>
       <button id="dash"><svg viewBox="0 0 32 32"><path d="M1 7h8l9 9-9 9H1l9-9ZM14 7h8l9 9-9 9h-8l9-9Z"/></svg><span id="dash-name">Рывок</span></button>
       <button id="attack"><svg viewBox="0 0 32 32"><path d="M9 19 24 3l6-1-1 6-16 15ZM5 16l11 11M3 29l8-8M2 26l4 4M6 3l7 7-4 4-6-6-1-6Zm12 19 4-4 6 8-2 2Z"/></svg>Атака</button>
@@ -93,17 +97,19 @@
     </select>
   </label>
   <details><summary>Маршруты и управление</summary>
+  <div class="card"><b>Континент</b><p>Минуй рынок на восток и езжай дальше Медных копей. На карте города можно сразу перейти к восточным воротам. В седле скорость выше в 3,5 раза. При вступлении в бой герой спешивается.</p>
+  <p>Подойди к жителю и нажми «Говорить». Кузнец создаёт снаряжение и принимает руны. При заточке можно потерять все улучшения или само оружие. Шансы указаны перед попыткой.</p></div>
   <div class="card"><b>Южный предел</b>
   <p>Пройди между лавками на юг. У каждого камня открывается переход. Вне боя открой карту у камня или в городе. Число рядом с именем врага показывает его уровень. Босс защищён, пока ты ниже его уровня.</p></div>
-  <div class="card"><b>Из Камнеграда</b>
+  <div class="card"><b>Из Златограда</b>
   <p>На западе ловчие оставляют осколки, на востоке рудокопы дают знаки кузнеца. Обе дороги поворачивают к крепости. Нажми на название локации сверху, чтобы выбрать маршрут.</p>
   <p>Пепельный тракт · грабители и разведчики. Каждый враг даёт руну заточки, каждый пятый — талисман. За литейной стоят ворота крепости. Ещё севернее начинается Ледяной перевал.</p>
-  <p>В Камнеграде безопасно. Для торговли и заточки коснись купца или кузнеца на площади. После трёх секунд вне боя восстанавливается здоровье.</p></div>
+  <p>В Златограде безопасно. Для торговли и заточки коснись купца или кузнеца на площади. После трёх секунд вне боя восстанавливается здоровье.</p></div>
   <div class="card"><b>Управление</b>
   <p>Веди пальцем в левой нижней части карты. Правой рукой можно одновременно атаковать и делать рывки. Коснись врага, чтобы выбрать цель. Коснись пустой земли для отмены.</p>
   <p>Нажми «Атака» один раз или удерживай для серии. Базовая перезарядка навыка 4 секунды. Главный навык требует 100 ярости.</p>
   <p>Красный круг показывает место удара. Рывок идёт по направлению движения.</p>
-  <p>На ПК — WASD, пробел, Q, E и левый Shift.</p></div>
+  <p>На ПК — WASD, пробел и левый Shift. R — конь. С 5-го уровня F — выпад, с 10-го Q — удар по сектору, с 15-го E — ульта. На 20-м и 30-м открой в городе «Персонаж → Профессии и таланты». Новые удары на клавишах 1 и 2.</p></div>
   </details>
   <button class="btn small" data-action="hardReset">Сбросить прогресс</button>
 </div>

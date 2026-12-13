@@ -1,4 +1,4 @@
-import { countryside,northEdge } from './continent';
+import { countryside,outer } from './continent';
 import type { Point } from './atlas';
 
 export const frontierStart=11;
@@ -79,8 +79,21 @@ const nearby=(x:number,y:number)=>grid.get(cell(x)+1000*cell(y))??empty;
 export function rim(i:number,a:number){
   return regions[i].r*(1+.085*Math.cos(a*3+i)+.046*Math.sin(a*7+i*.8)+.02*Math.sin(a*13));
 }
+// The ridge narrows into two saddles with open ground around the ice guardian.
+export function passWalls(y:number){
+  const k=Math.max(0,Math.min(1,(220-y)/170));
+  const saddle=Math.exp(-(((y+394)/92)**2));
+  return {west:k*(21+16*Math.sin(y*.018)),east:900-k*(62+47*Math.sin(y*.022)+201*saddle)};
+}
 export function terrain(x:number,y:number){
-  if(y>=northEdge-4000)return countryside(x,y);
+  if(outer(x,y))return countryside(x,y);
+  if(y<=1920 && y> -961){
+    const road=Math.abs(x-450-44*Math.sin(y/105));
+    const side=Math.min(Math.abs(y-385),Math.abs(y-1450),Math.abs(Math.abs(x-450)-895));
+    const wall=passWalls(y);
+    const edge=x>=0 && x<=900 && y<220?Math.min(x-wall.west,wall.east-x,y+820):100;
+    return {edge,zone:y<0?8:x>900?7:x<0?1:0,road:y>255?Math.min(side,road):road,closest:-1};
+  }
   let edge=-300,zone=0,road=9999,closest=-1;
   for(const i of nearby(x,y)){
     const n=nodes[i],dx=x-n.x,dy=y-n.y,d=Math.sqrt(dx*dx+dy*dy);
@@ -91,7 +104,10 @@ export function terrain(x:number,y:number){
   return {edge,zone,road,closest};
 }
 export function elevation(x:number,y:number){
-  if(y<=gate.y)return 0;
+  if(y<=gate.y){
+    const blend=Math.min(1,Math.max(0,(Math.abs(x)-1800)/600,(-y-960)/600));
+    return blend*(44*Math.sin(x*.0035+y*.0018)+32*Math.cos(y*.0053)+13*Math.cos(x*.009-y*.004));
+  }
   const blend=Math.min(1,(y-gate.y)/590);
   return blend*(44*Math.sin(x*.0035+y*.0018)+32*Math.cos(y*.0053)+13*Math.cos(x*.009-y*.004));
 }

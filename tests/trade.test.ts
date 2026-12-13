@@ -66,7 +66,7 @@ it('награды в столбик видны семь секунд незав
   f.tell('Уклонение');
   f.hero.y=1370;
   for(let i=0;i<138;i++) f.step(.05,0,0,false);
-  expect(f.loot.split('\n')).toEqual(['Руны +1','Золото +12','Опыт +16']);
+  expect(f.loot.split('\n')).toEqual(['Железо +1','Руны +1','Золото +12','Опыт +16']);
   for(let i=0;i<4;i++) f.step(.05,0,0,false);
   expect(f.loot).toBe('');
 });

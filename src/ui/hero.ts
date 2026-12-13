@@ -1,3 +1,6 @@
+import { previewActor } from '../game/realm/actors';
+import { icon } from './hunt';
+import { careers } from '../domain/mastery';
 import { available,training } from '../domain/talents';
 import { bonuses, perkText, activeWeapon } from '../domain/forge';
 // Экран персонажа: статы, снаряжение, классовые навыки. Только отображение:
@@ -40,10 +43,18 @@ export function openHero(): void {
       <div style="text-align:right"><b>Ур. ${s.level}</b><div class="statline">Сила: ${powerOf(id)}</div></div>
     </div>
     <div class="xpbar"><i style="width:${pct}%"></i></div>
-    <p class="statline">Опыт: ${s.xp} / ${need}</p>
+    <p class="statline">${s.level>=50?'Максимальный уровень':'Опыт '+s.xp+' / '+need}</p>
   </div>`);
 
-  parts.push(`<button class="btn gold" data-action="talents">Таланты · Свободно очков ${available(s)}</button>`);
+  const worn=equippedOf();
+  parts.push(`<div class="paperdoll"><canvas id="doll" width="300" height="360" aria-label="Герой"></canvas><div>
+    ${(['w','a','t'] as const).map((slot,i)=>{
+      const item=findItem(worn[slot]??'');
+      return `<button data-action="openInventory" style="color:${item?.color??'#dfc99e'}">${icon(item?.id??['rust_blade','worn_mail','wooden_charm'][i])}<span>${['Оружие','Броня','Амулет'][i]}<br>${item?.name??(i?'Пусто':'Стартовое')}${i===0?' +'+w.level:''}</span></button>`;
+    }).join('')}</div></div>
+    <p class="statline">Ур. 5 · Выпад ×1,28　 Ур. 10 · Сектор 90°　 Ур. 15 · Ульта</p>
+    <p>${s.profession?careers[s.cls][s.profession-1]:'Ученик'} · профессии на 20 и 30 ур.</p>`);
+  parts.push(`<button class="btn gold" data-action="talents">Профессии и таланты · Свободно очков ${available(s)}</button>`);
   if(s.voyage?.ray!==undefined)parts.push(`<div class="card"><div class="row"><b>Спутник · Скатёнок</b>
     <button class="btn small" id="ray-toggle">${s.voyage.ray?'Оставить дома':'Позвать'}</button></div>
     <p class="statline">За победу без попаданий Левиафана. Сопровождает героя и не участвует в бою.</p></div>`);
@@ -89,6 +100,21 @@ export function openHero(): void {
   </div>`);
 
   el<HTMLElement>('hero-body').innerHTML = parts.join('');
+  const canvas=el<HTMLCanvasElement>('doll');
+  if(canvas.getContext){
+    const c=canvas.getContext('2d')!;
+    const mesh=previewActor(s.cls,st.color,0,worn).data;
+    const faces=[];
+    for(let i=0;i<mesh.length;i+=18)faces.push(i);
+    const depth=(i:number)=>mesh[i+1]+mesh[i+7]+mesh[i+13]+.18*(mesh[i+2]+mesh[i+8]+mesh[i+14]);
+    for(const i of faces.sort((a,b)=>depth(a)-depth(b))){
+      c.beginPath();
+      for(const j of [i,i+6,i+12])c.lineTo(150+(mesh[j]-450)*3.1,324-mesh[j+2]*3.1+(mesh[j+1]-1395)*.55);
+      c.closePath();
+      c.fillStyle=c.strokeStyle='rgb('+mesh.slice(i+3,i+6).map(v=>Math.round(v*270)).join(',')+')';
+      c.lineWidth=.9;c.fill();c.stroke();
+    }
+  }
   if(s.voyage?.ray!==undefined)el('ray-toggle').onclick=()=>{
     s.voyage!.ray=!s.voyage!.ray;
     persist(s);

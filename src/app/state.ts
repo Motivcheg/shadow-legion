@@ -9,6 +9,8 @@ export interface GameState {
   v: number;
   vault?: {id:string; weapon?:import('../domain/forge').Weapon}[];
   stonesFound?:number[];
+  profession?:number;
+  materials?:Record<string,number>;
   landmarks?:number[];
   wardens?:Record<number,number>;
   voyage?: import('../domain/harbor').Voyage;
@@ -140,11 +142,12 @@ export function addXp(v: number): string[] {
   const s = getGame();
   s.xp += v;
   const ups: string[] = [];
-  while (s.xp >= needXp() && s.level < 60) {
+  while (s.xp >= needXp() && s.level < 50) {
     s.xp -= needXp();
     s.level++;
     ups.push('Герой повышен до уровня ' + s.level + '!');
   }
+  if(s.level>=50)s.xp=0;
   return ups;
 }
 export function addGold(v: number): void { getGame().gold += v; }
@@ -185,7 +188,7 @@ function takeWeapon(s: GameState, id: string, uid?: number) {
 export function salvageValue(id:string) {
   const item=findItem(id);
   if (!item || (id==='frost_heart' || id==='root_crown')) return 0;
-  return {common:2,rare:5,epic:10}[item.rarity];
+  return {common:2,rare:5,epic:10,legend:18,crimson:32}[item.rarity];
 }
 
 export function salvage(id:string,uid?:number,confirmed=false) {
@@ -228,7 +231,7 @@ export function equipItem(id: string, uid?: number): boolean {
   const prev = s.equipped[d.slot];
   if (d.slot === 'w') {
     const w = takeWeapon(s, id, uid);
-    if (!w) return false;
+    if (!w || (d.required??1)>s.level || (id.startsWith('arm_') && !id.startsWith('arm_'+s.cls+'_'))) return false;
     forge(s).active = w.uid;
   }
   if (prev !== id) {

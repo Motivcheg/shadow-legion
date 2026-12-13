@@ -13,7 +13,7 @@ attribute vec3 col;
 uniform vec4 eye;
 uniform float heightAtEye;
 float altitude(vec2 p){
-  if(p.y<=${gate.y}.)return 0.;
+  if(p.y<=${gate.y}.)return clamp(max(abs(p.x)-1800.,-p.y-960.)/600.,0.,1.)*(44.*sin(p.x*.0035+p.y*.0018)+32.*cos(p.y*.0053)+13.*cos(p.x*.009-p.y*.004));
   return min(1.,(p.y-${gate.y}.)/590.)*(44.*sin(p.x*.0035+p.y*.0018)+32.*cos(p.y*.0053)+13.*cos(p.x*.009-p.y*.004));
 }
 uniform float wind;
@@ -107,11 +107,12 @@ export class Renderer {
   private visibleHills(cam:Camera,w:number,h:number,chunks:Batch[]){
     const land:Batch[]=[];
     const size=section,used=new Set<number>();
-    for(let y=Math.max(gate.y,Math.floor((cam.y-2150)/size)*size);y<cam.y+1250;y+=size){
+    for(let y=Math.floor((cam.y-2150)/size)*size;y<cam.y+1250;y+=size){
       const p=cam.project(cam.x,y+size*.5);
       if(p.y< -700*p.k || p.y>h+820*p.k || y>cam.y+cam.depth)continue;
       const reach=Math.min(3000,w*.5/p.k+550);
       for(let x=Math.floor((cam.x-reach)/size)*size;x<=cam.x+reach;x+=size){
+        if(y>=-960 && y<gate.y && x>=-960 && x<1920 && (y>=960 || (x>=960 && y<480) || (x<0 && y<480)))continue;
         const id=x+100000*y;
         used.add(id);
         let tile=this.hills.get(id);

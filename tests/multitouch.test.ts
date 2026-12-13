@@ -56,7 +56,7 @@ it('палец на джойстике не блокирует второе ка
   const now=performance.now();
   frame(now);
   const f=scene.field!;
-  f.hero={x:488,y:1080};
+  f.state.level=10; f.refresh();f.hero={x:488,y:1080};
   const canvas=get('field');
   canvas.touch('pointerdown',1,80,600);
   expect(get('world-stick').held).toBe(false);

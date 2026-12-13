@@ -1,12 +1,12 @@
-import { mainland,bearing,march,sites,district,landId,northEdge } from './continent';
-import { frontierStart,gate,pathAcross,regions,southern,terrain,travel } from './frontier';
+import { mainland,bearing,march,sites,district,landId,outer,exitLane } from './continent';
+import { frontierStart,gate,passWalls,pathAcross,regions,southern,terrain,travel } from './frontier';
 import { coast,harborId,pierX } from './harbor';
 import { hunts } from './seals';
 export type Point={x:number;y:number};
 export const width=900, height=1610, north=820, wing=720, pass=255;
-export const areas=['Камнеград','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name),'Грозовая гавань',...regions.map(r=>r.name)];
+export const areas=['Златоград','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name),'Грозовая гавань',...regions.map(r=>r.name)];
 sites.forEach((s,i)=>areas[landId+i]=s.name);
-export const area=(y:number,x=450)=>y>=northEdge?landId+district(x,y):y>gate.y?frontierStart+terrain(x,y).zone:x<0?(y<pass?7:5):x>width?(y<pass?harborId:6):y>1350?0:y>910?1:y>475?2:y>0?3:4;
+export const area=(y:number,x=450)=>outer(x,y)?landId+district(x,y):y>gate.y?frontierStart+terrain(x,y).zone:x<0?(y<pass?7:5):x>width?(y<pass?harborId:6):y>1350?0:y>910?1:y>475?2:y>0?3:4;
 export const inTown=(p:Point)=>area(p.y,p.x)===0;
 export const inHarbor=(p:Point)=>area(p.y,p.x)===harborId;
 export const residents=[
@@ -33,7 +33,7 @@ export const trails=[-445,1345].map(x=>[450,1450,x,1450,x,385,450,385]);
 // Slide along the forest edge, even during a diagonal dash.
 export const caveWall=-260;
 export const caveTop=-530;
-export const inCave=(p:Point)=>p.x<0 && p.y<pass;
+export const inCave=(p:Point)=>!mainland(p) && p.x<0 && p.y<pass;
 // Mirror the city footprints about the centre of the north gate.
 export const cityBlocks=[0,1].flatMap(side=>[
   [0,1280,380,1331],[293,1254,384,1346],
@@ -42,6 +42,9 @@ export const cityBlocks=[0,1].flatMap(side=>[
 ].map(([l,t,r,b])=>side?[900-r,t,900-l,b]:[l,t,r,b]));
 export function move(p:Point,dx:number,dy:number,open=false) {
   if(mainland(p))return march(p,dx,dy);
+  if(exitLane(p.y+dy) && (p.x+dx>width+wing || p.x+dx< -wing)){
+    p.x+=dx;p.y+=dy;return;
+  }
   if(southern(p)){travel(p,dx,dy);return;}
   if(p.y+Math.abs(dy)>=1254){
     for(const [l,t,r,b] of cityBlocks){
@@ -64,10 +67,23 @@ export function move(p:Point,dx:number,dy:number,open=false) {
   const top=p.x>=coast.left?coast.top:open && p.x<=caveWall ? caveTop : p.x<0 || p.x>width ? pass : -north;
   const south=p.x>=142 && p.x<=758;
   p.y=Math.max(top,Math.min(south?gate.y:height,p.y+dy));
+  if(p.y<220 && p.x>=0 && p.x<=width){
+    const walls=passWalls(p.y);
+    p.x=Math.max(walls.west,Math.min(walls.east,p.x));
+  }
   if(p.y===gate.y && dy>0 && Math.abs(p.x-450)<=78)travel(p,0,Math.min(dy,14));
 }
 export function waypoint(from:Point,to:Point) {
-  if(mainland(from))return mainland(to)?bearing(from,to):from;
+  if(mainland(from)){
+    if(mainland(to))return bearing(from,to);
+    return {x:from.x<0?-650:1550,y:1450};
+  }
+  if(mainland(to)){
+    if(southern(from))return waypoint(from,places[0]);
+    if(inTown(from) && from.y>1495)return waypoint(from,places[0]);
+    if(Math.abs(from.y-1450)>35)return waypoint(from,{x:450,y:1450});
+    return {x:1710,y:1450};
+  }
   if(southern(from)){
     if(!southern(to) && from.y<gate.y+100 && Math.abs(from.x-450)<75)return {x:450,y:1810};
     return pathAcross(from,southern(to)?to:gate);

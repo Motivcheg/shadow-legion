@@ -1,5 +1,9 @@
+import { residents } from '../domain/atlas';
+import { distance } from '../domain/field';
+import { careers,learned } from '../domain/mastery';
 import { inTown } from '../domain/atlas';
-import { visit, atlas } from './town';
+import { continentMap } from './continent';
+import { visit, atlas,panel } from './town';
 import { bounties } from '../domain/bounties';
 import { updateBounties } from './bounties';
 import { supplies } from '../domain/forge';
@@ -18,6 +22,7 @@ let world:Field | undefined;
 
 export function town(id:string,arg=''){
   if(!world) return;
+  if(id==='overview')return panel('Златоград · континент',continentMap(world));
   if(id==='mainland'){
     if(world.voyageTo(Number(arg)))openWorld();
     else el('town-title').textContent='Переход недоступен в бою';
@@ -96,6 +101,11 @@ function mount(field:Field) {
   const attack=el('attack');
   const skill=el<HTMLButtonElement>('skill');
   const ultimate=el<HTMLButtonElement>('ultimate');
+  const low=el<HTMLButtonElement>('low'),first=el<HTMLButtonElement>('first'),second=el<HTMLButtonElement>('second');
+  const ride=el('ride'),talk=el('talk');
+  const nearby=()=>inTown(field.hero)?residents.filter(p=>distance(p,field.hero)<128).sort((a,b)=>distance(a,field.hero)-distance(b,field.hero))[0]:undefined;
+  talk.onclick=()=>{const p=nearby();if(p && active())visit(field,p.id);};
+  ride.onclick=()=>{if(active())field.ride();};
   const dash=el<HTMLButtonElement>('dash');
   let held:number|null=null;
   const taps=new Map<number,{x:number;y:number;npc?:string}>();
@@ -136,7 +146,7 @@ function mount(field:Field) {
   }
   attack.onclick=e=>{if (!e.detail) field.act('attack');};
   canvas.oncontextmenu=attack.oncontextmenu=e=>e.preventDefault();
-  for (const [button,action] of [[skill,'skill'],[ultimate,'ultimate'],[dash,'dash']] as const) {
+  for (const [button,action] of [[low,'low'],[first,'first'],[second,'second'],[skill,'skill'],[ultimate,'ultimate'],[dash,'dash']] as const) {
     button.onpointerdown=e=>{
       if(e.button!==0 || !active()) return;
       e.preventDefault();
@@ -155,6 +165,10 @@ function mount(field:Field) {
     keys.add(e.code);
     if(e.repeat) return;
     if(e.code==='Space') field.act('attack');
+    if(e.code==='KeyR') field.ride();
+    if(e.code==='KeyF') field.act('low');
+    if(e.code==='Digit1') field.act('first');
+    if(e.code==='Digit2') field.act('second');
     if(e.code==='KeyQ') field.act('skill');
     if(e.code==='KeyE') field.act('ultimate');
     if(e.code==='ShiftLeft') field.act('dash');
@@ -191,13 +205,24 @@ function mount(field:Field) {
     }
     const focused=field.target;
     text(el('notice'),field.charging?field.portHint:field.notice>0?field.message:
-      focused?focused.def.name+' · '+focused.hp+' ОЗ':
+      focused?focused.def.name+' · ур. '+focused.level+' · '+focused.hp+' ОЗ':
       field.portHint || (field.destination!==undefined?'◆ '+areas[field.destination]:inTown(field.hero)?'↑ Тракт · ↓ Южный предел':''));
-    skill.disabled=field.skill>0;
-    ultimate.disabled=field.rage<100;
+    const npc=nearby();
+    talk.hidden=!npc;
+    if(npc)text(talk,'Говорить · '+npc.name);
+    text(ride,field.mounted?'Спешиться':'В седло');
+    const career=careers[field.state.cls];
+    for(const [b,key,title] of [[first,'first',career[2]],[second,'second',career[3]],[low,'low','Выпад']] as const){
+      const timer=field.timers[key];
+      b.hidden=key!=='low' && !learned(field.state,key);
+      b.disabled=!learned(field.state,key) || timer>0;
+      text(key==='low'?el('low-name'):b,timer>0?timer.toFixed(1):b.disabled?'Ур. 5':title);
+    }
+    skill.disabled=!learned(field.state,'skill') || field.skill>0;
+    ultimate.disabled=field.state.level<15 || field.rage<100;
     dash.disabled=field.dash>0;
-    text(el('skill-name'),field.skill>0?field.skill.toFixed(1):hero.skill2!.name);
-    text(el('ult-name'),field.rage<100?field.rage+'%':hero.skill.name);
+    text(el('skill-name'),field.state.level<10?'Ур. 10':field.skill>0?field.skill.toFixed(1):hero.skill2!.name);
+    text(el('ult-name'),field.state.level<15?'Ур. 15':field.rage<100?field.rage+'%':hero.skill.name);
     text(el('dash-name'),field.dash>0?field.dash.toFixed(1):'Рывок');
     attack.classList.toggle('charging',field.attack>0);
   }

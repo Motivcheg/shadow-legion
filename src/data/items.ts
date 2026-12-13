@@ -1,13 +1,14 @@
 // Предметы: статы, редкость, цена продажи и вес в лут-таблице.
 // Экипировка в слоты — следующий шаг (M4b); сейчас предметы падают в сумку и продаются.
 
-export type Rarity = 'common' | 'rare' | 'epic';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legend' | 'crimson';
 
 export interface ItemDef {
   id: string;
   name: string;
   slot: 'w' | 'a' | 't'; // оружие, броня, амулет
   rarity: Rarity;
+  required?:number; family?:string;
   atk?: number;
   hp?: number;
   def?: number;
@@ -19,7 +20,7 @@ export interface ItemDef {
 export const RARITY_LABEL: Record<Rarity, string> = {
   common: 'обычный',
   rare: 'редкий',
-  epic: 'эпический',
+  epic: 'эпический', legend:'легендарный', crimson:'багровый',
 };
 
 export const SLOT_LABEL: Record<'w' | 'a' | 't', string> = {
@@ -31,14 +32,15 @@ export const SLOT_LABEL: Record<'w' | 'a' | 't', string> = {
 const RARITY_COLOR: Record<Rarity, string> = {
   common: '#ffffff',
   rare: '#7fc7ff',
-  epic: '#d78cff',
+  epic: '#d78cff', legend:'#ffba48', crimson:'#ff525e',
 };
 
 function item(
   id: string, name: string, slot: 'w' | 'a' | 't', rarity: Rarity,
   stats: { atk?: number; hp?: number; def?: number }, sell: number, weight: number,
 ): ItemDef {
-  return { id, name, slot, rarity, ...stats, sell, weight, color: RARITY_COLOR[rarity] };
+  const family=slot==='w'?id==='bone_dagger'?'Кинжал':id==='moon_lance'?'Копьё':'Клинок':undefined;
+  return { id, name, slot, rarity, family, required:family?1:undefined, ...stats, sell, weight, color: RARITY_COLOR[rarity] };
 }
 
 export const ITEM_DEFS: ItemDef[] = [
@@ -68,7 +70,22 @@ const crown=item('root_crown','Венец корней','t','epic',{hp:180,def:1
 const frostHeart = item('frost_heart', 'Сердце инея', 't', 'epic', { atk: 21, hp: 140, def: 8 }, 450, 0);
 const ashBlade = item('ash_blade', 'Клятва пепла', 'w', 'epic', { atk: 28, hp: 60 }, 300, 0);
 
+export const grades:Rarity[]=['common','rare','epic','legend','crimson'];
+const arms=['Клинок','Лук','Посох'];
+export function weaponId(cls:string,level:number,tier:number){
+  return ['arm',cls,Math.max(1,Math.min(50,Math.floor(level))),Math.min(level<25?2:4,tier)].join('_');
+}
+function crafted(id:string){
+  const m=/^arm_(warrior|ranger|mage)_([1-9]|[1-4]\d|50)_([0-4])$/.exec(id);
+  if(!m)return;
+  const required=Number(m[2]),tier=Number(m[3]);
+  if(required<25 && tier>2)return;
+  const family=arms[['warrior','ranger','mage'].indexOf(m[1])];
+  return {...item(id,family+' '+['дозора','туманов','затмения','древних','алой луны'][tier]+' · ур. '+required,
+    'w',grades[tier],{atk:Math.round((6+required*2.7)*(1+tier*.26))},25+required*6+tier*40,0),family,required};
+}
 export function findItem(id: string): ItemDef | undefined {
+  if(id.startsWith('arm_'))return crafted(id);
   if (id===crown.id) return crown;
   if (id===frostHeart.id) return frostHeart;
   return id === ashBlade.id ? ashBlade : ITEM_DEFS.find((d) => d.id === id) ?? marineItems.find(d=>d.id===id) ?? relics.find(d=>d.id===id);

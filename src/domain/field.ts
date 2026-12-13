@@ -1,5 +1,8 @@
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
-import { mainland,landId,sites,patrols } from './continent';
+import { learned,unlocks,type Action } from './mastery';
+import { harvest } from './workshop';
+import { weaponId } from '../data/items';
+import { mainland,landId,sites,patrols,camp,cellSize } from './continent';
 import { frontierStart,regions,southern } from './frontier';
 import { beacons, chargeRadius, chargeTime, harborId, landing, arena, leviathan, offers, struck, surge, type Beacon, type Surge } from './harbor';
 import { training } from './talents';
@@ -34,11 +37,18 @@ const species = [
   ...southernSpecies,
 ];
 
-function spawn(x:number,y:number,kind:number,storm=false) {
-  const def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
-  return {x,y,kind,def,level:threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
+type Group={key:string;level:number;champion:boolean};
+function spawn(x:number,y:number,kind:number,storm=false,group?:Group) {
+  let def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
+  if(group){
+    const l=group.level;
+    const title=kind===4?'Ратник изгнанников':kind===18?'Стрелок изгнанников':'Заклинатель изгнанников';
+    def={...def,name:group.champion?title:def.name,hp:Math.round((250+l*145+l*l*2)*(group.champion?2.5:1)),
+      atk:Math.round((40+l*14)*(group.champion?1.27:1)),xp:(15+l*10)*(group.champion?3:1)};
+  }
+  return {x,y,kind,def,group,level:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
     storm,landed:false,surge:undefined as Surge|undefined,turn:0,cleave:false,ring:false,
-    elite:kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
+    elite:!!group?.champion || kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
     shield:kind===14?130:kind===12?350:kind===3?200:kind===7?420:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
@@ -59,7 +69,7 @@ function wander(m:Mob,dt:number,random:()=>number) {
     m.wait=1+random()*2;
     return;
   }
-  const stride=Math.min(d,dt*29);
+  const stride=Math.min(d,dt*29*.85);
   const x=m.x,y=m.y;
   move(m,(m.goal.x-x)*stride/d,(m.goal.y-y)*stride/d,m.kind===13);
   if(m.x===x && m.y===y)m.goal={...m.home};
@@ -129,7 +139,7 @@ export class Field {
     this.evade=0;
     this.effects=[];
     this.destination=town?harborId:undefined;
-    this.tell(town?'Иди на север · встань в круг маяка':'Камнеград · купец принимает жемчуг');
+    this.tell(town?'Иди на север · встань в круг маяка':'Златоград · купец принимает жемчуг');
     return true;
   }
 
@@ -147,11 +157,12 @@ export class Field {
     if(!this.hp || this.mobs.some(m=>m.aggro && m.hp>0) || (!away && !inTown(this.hero)))return false;
     if(index===-1 && !away)return false;
     if(index!==-1 && (!sites[index] || (index!==0 && !this.state.landmarks?.includes(index))))return false;
+    this.mounted=false;
     const site=index===-1?places[0]:sites[index];
     this.hero={x:site.x,y:site.y+60};
     this.effects=[];this.evade=0;this.target=null;
     this.destination=index===0?landId+1:undefined;
-    this.tell(index===-1?'Камнеград':sites[index].name);
+    this.tell(index===-1?'Златоград':sites[index].name);
     return true;
   }
   get resting(){
@@ -175,7 +186,7 @@ export class Field {
     spawn(205,680,3),spawn(460,605,3),spawn(705,560,2),spawn(313,395,4),
     spawn(621,365,4),spawn(450,165,5),
     spawn(352,-90,6),spawn(580,-132,6),spawn(175,-251,6),spawn(450,-278,7),
-    spawn(721,-313,6),spawn(321,-405,7),spawn(635,-445,7),spawn(450,-658,8),
+    spawn(695,-313,6),spawn(321,-405,7),spawn(635,-445,7),spawn(450,-658,8),
     ...[9,10].flatMap(kind=>[[375,1490],[510,1290],[530,1090],[310,980],[465,800],[260,610],[435,416],[125,380]]
       .map(([x,y])=>spawn(kind===9?-x:900+x,y,kind))),
     spawn(1180,37,14),spawn(1540,37,14),spawn(1225,-246,15),spawn(1495,-246,15),
@@ -199,7 +210,7 @@ export class Field {
   vow = true;
   hits = 0;
   effects: Effect[] = [];
-  message = 'Южные ворота ↓ Волчий луг · ур. 1';
+  message = 'Златоград · восточная дорога → мост · ↓ Волчий луг';
   notice = 7;
   lootTime=0;
   loot='';
@@ -211,7 +222,7 @@ export class Field {
 
   private finishHall(){
     if(!closeHall(this.state)) return;
-    this.mobs=this.mobs.filter(m=>m.kind!==13 && !m.elite);
+    this.mobs=this.mobs.filter(m=>m.kind!==13 && (!m.elite || !!m.group));
     if(this.destination!==undefined && this.destination>=7 && this.destination<harborId) this.destination=undefined;
     this.tell('Зал закрыт · собери печати заново');
     this.save();
@@ -231,7 +242,8 @@ export class Field {
   }
 
   canVisit(index:number) {
-    if(mainland(this.hero))return !!sites[index-landId];
+    if(index>=landId)return !!sites[index-landId];
+    if(mainland(this.hero))return false;
     return !!places[index] && (index>=harborId || index<7 || (index===7 ? unlocked(this.state) : ready(this.state,hunts[index-8].elite)));
   }
 
@@ -259,8 +271,43 @@ export class Field {
     return best;
   }
 
+  private sector='';
+  private elapsed=0;
+  private waiting=new Map<string,number>();
+  private populate(){
+    const a=Math.floor(this.hero.x/cellSize),b=Math.floor(this.hero.y/cellSize);
+    const id=mainland(this.hero)?a+','+b:'';
+    if(id===this.sector)return;
+    this.sector=id;
+    const keep=new Set<string>();
+    for(const [key,until] of this.waiting)if(this.elapsed>=until)this.waiting.delete(key);
+    this.mobs=this.mobs.filter(m=>{
+      if(!m.group)return true;
+      if(!id || Math.abs(Math.floor(m.home.x/cellSize)-a)>1 || Math.abs(Math.floor(m.home.y/cellSize)-b)>1){
+        if(m===this.target)this.target=null;
+        return false;
+      }
+      keep.add(m.group.key);return true;
+    });
+    if(!id)return;
+    for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
+      const c=camp(i,j);
+      if(!c)continue;
+      for(let n=0;n<3;n++){
+        const key=i+','+j+','+n;
+        if(keep.has(key))continue;
+        const mob=spawn(c.x+(n-1)*108,c.y+(n===1?-82:36),n===1?c.kind:17+c.seed%11,false,
+          {key,level:c.level,champion:n===1 && c.champion});
+        const until=this.waiting.get(key);
+        if(until){mob.hp=0;mob.respawn=until-this.elapsed;}
+        this.mobs.push(mob);
+      }
+    }
+  }
+
   private reward(m:Mob) {
-    m.respawn = m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
+    m.respawn = m.group?(m.elite?55:22):m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
+    if(m.group)this.waiting.set(m.group.key,this.elapsed+m.respawn);
     this.target = null;
     const f = forge(this.state);
     const gold = Math.round(m.def.xp*.75);
@@ -273,6 +320,15 @@ export class Field {
     this.recordLoot('Опыт',m.def.xp);
     this.recordLoot('Золото',gold);
     this.recordLoot('Руны',count);
+    this.recordLoot(harvest(this.state,m.kind,m.elite,m.boss));
+    if(stock.kills%12===0 || (mainland(m) && m.elite)){
+      const roll=this.random();
+      const rank=m.level>=25 && roll<.006?4:m.level>=25 && roll<.035?3:roll<.13?2:roll<.4?1:0;
+      const id=weaponId(this.state.cls,m.level,rank);
+      addItem(id,1,this.random);
+      const item=findItem(id)!;
+      this.recordLoot(item.name,1,item.color);
+    }
     if(stock.kills%5===0 || m.boss) {
       const key=keys[Math.floor(this.random()*keys.length)];
       f.gems[key]++;
@@ -333,8 +389,22 @@ export class Field {
     this.save();
   }
 
-  act(move:'attack'|'skill'|'ultimate'|'dash') {
+  mounted=false;
+  timers={low:0,first:0,second:0};
+  ride(){
+    if(!this.hp || this.evade>0 || this.mobs.some(m=>m.hp>0 && m.aggro)){
+      this.tell('В седло можно сесть вне боя');return;
+    }
+    this.mounted=!this.mounted;
+    this.target=null;
+  }
+  act(move:Action) {
     if (this.hp<=0 || this.evade>0) return;
+    if(!learned(this.state,move)){
+      this.tell('Доступно с ур. '+unlocks[move]+(unlocks[move]>=20?' · нужна профессия':''));
+      return;
+    }
+    this.mounted=false;
     if (move==='dash') {
       if (this.dash>0) return;
       this.dodge={...this.facing};
@@ -350,8 +420,10 @@ export class Field {
     }
     const basic=move==='attack', special=move==='skill', ultimate=move==='ultimate';
     if ((basic && this.attack>0) || (special && this.skill>0) || (ultimate && this.rage<100)) return;
+    const strike=move==='low'||move==='first'||move==='second'?move:undefined;
+    if(strike && this.timers[strike]>0)return;
     const cls=this.state.cls, warrior=cls==='warrior';
-    const range=warrior ? (ultimate?144:76) : this.build.has('reach')?219:184;
+    const range=warrior ? (ultimate?144:special?115:76) : this.build.has('reach')?219:184;
     const enemy=this.target ?? this.nearest(this.hero,range);
     if (!enemy || distance(enemy,this.hero)>range || distance(enemy.home,this.hero)>leash(enemy.kind)) {
       if (this.notice<=0) this.tell('Подойди ближе к цели');
@@ -371,6 +443,10 @@ export class Field {
       this.hits++;
       this.rage=clamp(this.rage+this.build.attackRage+(this.hits%4===0 && gems.includes('echo')?10:0),100);
     }
+    if(strike){
+      this.timers[strike]={low:2.5,first:7,second:12}[strike];
+      this.rage=clamp(this.rage+8,100);
+    }
     if (special) {
       this.skill=this.build.cooldown;
       if(this.state.equipped?.t==='storm_eye')this.rage=clamp(this.rage+12,100);
@@ -378,10 +454,17 @@ export class Field {
     }
     if (ultimate) this.rage=this.build.has('embers')?30:0;
     const center=warrior ? this.hero : enemy;
-    const targets=ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=this.build.radius && distance(m.home,this.hero)<=leash(m.kind) && (!m.boss || m.level<=this.state.level)) : [enemy];
+    const targets=special?this.mobs.filter(m=>{
+      if(m===enemy)return true;
+      const d=distance(m,this.hero),e=distance(enemy,this.hero);
+      if(!m.hp || d>range || distance(m.home,this.hero)>leash(m.kind) || (m.boss && m.level>this.state.level))return false;
+      const aim=e?enemy:this.facing;
+      const ax=e?aim.x-this.hero.x:aim.x,ay=e?aim.y-this.hero.y:aim.y;
+      return (m.x-this.hero.x)*ax+(m.y-this.hero.y)*ay>=.707107*d*(e||1);
+    }):ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=this.build.radius && distance(m.home,this.hero)<=leash(m.kind) && (!m.boss || m.level<=this.state.level)) : [enemy];
     if (ultimate) this.fx(center,center,'#ffca65','',this.build.radius);
     if (special && cls==='mage') enemy.root=this.build.root;
-    let mult=ultimate ? ultimatePower[cls] :
+    let mult=strike?{low:1.28,first:2.7,second:4.1}[strike]:ultimate ? ultimatePower[cls] :
       special ? (warrior?2.2:cls==='mage'?1.6:1.8) : 1;
     if(special && this.build.has('spark'))mult*=1.25;
     if(basic){
@@ -443,6 +526,7 @@ export class Field {
       this.lootRows=[];
       this.loot='';
     }
+    for(const k of ['low','first','second'] as const)this.timers[k]=Math.max(0,this.timers[k]-dt);
     this.attack=Math.max(0,this.attack-dt);
     this.skill=Math.max(0,this.skill-dt);
     this.dash=Math.max(0,this.dash-dt);
@@ -450,10 +534,13 @@ export class Field {
     const len=Math.hypot(x,y);
     if (len) this.facing={x:x/len,y:y/len};
     const h=this.hero;
-    const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
+    const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155*.85*(this.mounted?3.5:1)/Math.max(1,len);
     const wasPort=inHarbor(h);
     move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta,unlocked(this.state));
+    this.elapsed+=dt;
+    this.populate();
     if(mainland(h)){
+      if(this.destination!==undefined && this.destination<landId)this.destination=undefined;
       const i=sites.findIndex(p=>distance(h,p)<100);
       if(i>=0 && !this.state.landmarks?.includes(i)){
         (this.state.landmarks??=[]).push(i);
@@ -486,7 +573,7 @@ export class Field {
     let fighting=false;
     for (const m of this.mobs) {
       if (m.hp<=0) {
-        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm));
+        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group));
         continue;
       }
       if(!m.aggro && (Math.abs(m.x-h.x)>850 || Math.abs(m.y-h.y)>1050))continue;
@@ -502,7 +589,7 @@ export class Field {
         continue;
       }
       if (distance(h,m.home)>leash(m.kind) || inTown(h)) {
-        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm));
+        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group));
         if (this.target===m) this.target=null;
         continue;
       }
@@ -544,7 +631,7 @@ export class Field {
         this.notice=m.warning;
       } else if(!m.boss && (ranged(m.kind) || gap>=3) && d<=215){
         if(m.attack<=0){
-          const lead=len?155*.52:0;
+          const lead=len?155*.85*.52:0;
           m.aim={x:h.x+this.facing.x*lead,y:h.y+this.facing.y*lead};
           m.warning=.62;
         }
@@ -559,7 +646,7 @@ export class Field {
         m.warning=1.5;
         this.tell('Ледяное кольцо · встань ближе к боссу!');
       } else if (d>39 && m.root<=0) {
-        const speed=Math.min(d-39,dt*(m.boss?123:beast(m.kind)?180:m.level>=3?143:96));
+        const speed=Math.min(d-39,dt*.85*(m.boss?123:beast(m.kind)?180:m.level>=3?143:96));
         move(m,(h.x-m.x)*speed/d,(h.y-m.y)*speed/d,m.kind===13);
       } else if (d<=43 && m.attack<=0) {
         m.cleave=false;
@@ -568,6 +655,7 @@ export class Field {
         m.warning=m.boss?1.2:.62;
       }
     }
+    if(fighting)this.mounted=false;
     this.safe=fighting?0:this.safe+dt;
     if (this.safe>3) {
       this.hp=Math.min(this.stats.hp,this.hp+dt*this.stats.hp*.09);
@@ -577,13 +665,13 @@ export class Field {
   }
 
   revive() {
-    this.hero={x:450,y:1370};this.destination=undefined;
+    this.mounted=false;this.hero={x:450,y:1370};this.destination=undefined;
     this.hp=this.stats.hp;
     this.effects=[];
     this.facing={x:0,y:-1};
     this.target=null;
     this.rage=this.evade=this.shield=0;
-    this.tell('Камнеград · добыча сохранена');
+    this.tell('Златоград · добыча сохранена');
     this.resetPort();
     this.finishHall();
   }

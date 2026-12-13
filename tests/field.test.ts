@@ -40,11 +40,13 @@ it('маг атакует с дистанции за пределами лаге
   const field=new Field(()=>{},()=>.9);
   field.act('skill');
   expect(field.skill).toBe(0);
+  field.state.level=10;field.refresh();
+  field.mobs[0].hp=1000;
   field.hero.y=1140;
   field.act('skill');
   expect(field.mobs[0].root).toBe(2);
   field.act('skill');
-  expect(field.mobs[0].hp).toBe(104);
+  expect(field.mobs[0].hp).toBe(1000-Math.round(field.stats.atk*1.6));
 });
 
 it('гибель останавливает бой до возвращения в лагерь',()=>{

@@ -6,7 +6,7 @@ import { Field } from '../src/domain/field';
 function setup(cls:string,branch:number){
   initNewGame(cls);
   const s=getGame();
-  s.level=4;
+  s.level=15;
   for(let i=0;i<3;i++) expect(learn(s,branch,i)).toBe(true);
   const f=new Field(()=>{},()=>.95);
   f.hero={x:488,y:1060};

@@ -12,12 +12,12 @@ export function southPage(f:Field){
   }).join(' ');
   const pass=f.resting;
   const {x,y}=f.hero;
-  return `<button class="btn" data-action="town" data-arg1="north">↑ Камнеград и северные земли</button>
+  return `<button class="btn" data-action="town" data-arg1="north">↑ Златоград и северные земли</button>
     <svg viewBox="-6150 770 12500 12400" class="southern-map" aria-label="Южный предел" role="img">
       <g fill="none" stroke="#424c42" stroke-width="370" stroke-linecap="round" stroke-linejoin="round">${roadLines}</g>
       ${regions.map((r,i)=>`<polygon points="${outline(i)}" fill="#${r.land.toString(16)}" stroke="${f.destination===i+frontierStart?'#95fff4':'#857a61'}" stroke-width="55"/>`).join('')}
       <g fill="none" stroke="#dbc294" stroke-width="55" stroke-dasharray="112 72">${roadLines}</g>
-      <text x="450" y="1460">Камнеград</text>
+      <text x="450" y="1460">Златоград</text>
       ${regions.map((r,i)=>`<g transform="translate(${r.x} ${r.y})">
         <path d="M0 -180L135 0 0 180 -135 0Z" fill="${found(i)?'#8af8ea':'#e2cb94'}" stroke="#172330" stroke-width="42"/>
         <text y="${i===5?540:-320}">${r.name}</text>
@@ -28,8 +28,8 @@ export function southPage(f:Field){
     <p class="statline">Белая точка — герой. Подойди к камню в центре области, чтобы открыть его. Вне боя у камня или в городе можно перейти к любому открытому камню.</p>
     <div class="row"><b>Открыто · ${f.state.stonesFound?.length??0} / ${regions.length}</b>
       ${f.destination!==undefined?'<button class="btn small" data-action="route" data-arg1="-1">Убрать путь</button>':''}</div>
-    ${y>1920?`<button class="btn" data-action="route" data-arg1="0">Камнеград · пешком</button>
-      ${pass?'<button class="btn gold" data-action="town" data-arg1="cross" data-arg2="0">Перейти в Камнеград</button>':''}`:''}
+    ${y>1920?`<button class="btn" data-action="route" data-arg1="0">Златоград · пешком</button>
+      ${pass?'<button class="btn gold" data-action="town" data-arg1="cross" data-arg2="0">Перейти в Златоград</button>':''}`:''}
     ${regions.map((r,i)=>{
       const lord=wardens.findIndex(w=>w.zone===i),b=wardens[lord];
       const id=frontierStart+i;
