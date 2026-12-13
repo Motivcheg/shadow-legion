@@ -9,6 +9,7 @@ export interface GameState {
   v: number;
   vault?: {id:string; weapon?:import('../domain/forge').Weapon}[];
   stonesFound?:number[];
+  landmarks?:number[];
   wardens?:Record<number,number>;
   voyage?: import('../domain/harbor').Voyage;
   expedition?: import('../domain/seals').SealProgress;

@@ -1,3 +1,4 @@
+import { sites,mainland } from '../../domain/continent';
 import { regions,frontierStart } from '../../domain/frontier';
 import { markings } from './port';
 import { harborId } from '../../domain/harbor';
@@ -99,7 +100,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
       ring(m.aim,Math.max(0,1-m.warning/(m.boss?1.2:.62))*r,'#ff533744','#fe333955');
     }
   }
-  const task=bounties.find(b=>b.id===f.tracked);
+  const task=mainland(f.hero)?undefined:bounties.find(b=>b.id===f.tracked);
   const candidates=task?f.mobs.filter(m=>task.kinds.includes(m.kind)):[];
   const nearest=candidates.filter(m=>m.hp>0).sort((a,b)=>distance(a,f.hero)-distance(b,f.hero))[0];
   const goal=f.goal ?? (task?.id==='tide' && !f.beacon?places[harborId]:nearest);
@@ -119,6 +120,11 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
     }
   }else if(!goal && candidates.some(m=>Number.isFinite(m.respawn)) && !inTown(f.hero)){
     text('Возрождение · '+Math.ceil(Math.min(...candidates.map(m=>m.respawn)))+' с',hero.x,hero.y+52,'#ffeaba');
+  }
+  if(mainland(f.hero))for(const p of sites){
+    if(distance(f.hero,p)>620)continue;
+    const loc=at(p,98);
+    if(on(loc.x,loc.y))text(p.name,loc.x,loc.y,'#ffe5ae',14);
   }
   for(const [i,p] of regions.entries()){
     if(distance(f.hero,p)>620)continue;

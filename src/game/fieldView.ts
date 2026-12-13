@@ -1,3 +1,4 @@
+import { sites,mainland } from '../domain/continent';
 import { flatHills } from './realm/highlands';
 import { frontierStart,regions } from '../domain/frontier';
 import { markings,pier } from './realm/port';
@@ -246,7 +247,8 @@ class FlatView {
       c.restore();
     }
     markings(c,f,p=>p,(s,x,y,color)=>label(c,s,x,y,color));
-    const task=bounties.find(b=>b.id===f.tracked);
+    if(mainland(f.hero))for(const p of sites)label(c,'◆ '+p.name,p.x,p.y-32,'#ffe5ae');
+    const task=mainland(f.hero)?undefined:bounties.find(b=>b.id===f.tracked);
     const guide=(goal:Point,color:string)=>{
       const next=waypoint(f.hero,goal);
       const dx=next.x-f.hero.x,dy=next.y-f.hero.y;

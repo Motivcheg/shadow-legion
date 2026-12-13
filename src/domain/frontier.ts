@@ -1,3 +1,4 @@
+import { countryside,northEdge } from './continent';
 import type { Point } from './atlas';
 
 export const frontierStart=11;
@@ -79,6 +80,7 @@ export function rim(i:number,a:number){
   return regions[i].r*(1+.085*Math.cos(a*3+i)+.046*Math.sin(a*7+i*.8)+.02*Math.sin(a*13));
 }
 export function terrain(x:number,y:number){
+  if(y>=northEdge-4000)return countryside(x,y);
   let edge=-300,zone=0,road=9999,closest=-1;
   for(const i of nearby(x,y)){
     const n=nodes[i],dx=x-n.x,dy=y-n.y,d=Math.sqrt(dx*dx+dy*dy);

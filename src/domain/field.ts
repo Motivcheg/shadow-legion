@@ -1,4 +1,5 @@
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
+import { mainland,landId,sites,patrols } from './continent';
 import { frontierStart,regions,southern } from './frontier';
 import { beacons, chargeRadius, chargeTime, harborId, landing, arena, leviathan, offers, struck, surge, type Beacon, type Surge } from './harbor';
 import { training } from './talents';
@@ -72,6 +73,7 @@ export class Field {
   clearedPort=false;
   get goal(){
     if(this.destination===harborId && this.beacon)return this.clearedPort?landing:arena;
+    if(this.destination!==undefined && this.destination>=landId)return sites[this.destination-landId];
     return this.destination===undefined?undefined:places[this.destination];
   }
 
@@ -140,6 +142,18 @@ export class Field {
     this.save();
     return true;
   }
+  voyageTo(index:number){
+    const away=mainland(this.hero);
+    if(!this.hp || this.mobs.some(m=>m.aggro && m.hp>0) || (!away && !inTown(this.hero)))return false;
+    if(index===-1 && !away)return false;
+    if(index!==-1 && (!sites[index] || (index!==0 && !this.state.landmarks?.includes(index))))return false;
+    const site=index===-1?places[0]:sites[index];
+    this.hero={x:site.x,y:site.y+60};
+    this.effects=[];this.evade=0;this.target=null;
+    this.destination=index===0?landId+1:undefined;
+    this.tell(index===-1?'Камнеград':sites[index].name);
+    return true;
+  }
   get resting(){
     return this.hp>0 && !this.mobs.some(m=>m.hp>0 && m.aggro) &&
       (inTown(this.hero) || regions.some(r=>distance(r,this.hero)<95));
@@ -165,6 +179,7 @@ export class Field {
     ...[9,10].flatMap(kind=>[[375,1490],[510,1290],[530,1090],[310,980],[465,800],[260,610],[435,416],[125,380]]
       .map(([x,y])=>spawn(kind===9?-x:900+x,y,kind))),
     spawn(1180,37,14),spawn(1540,37,14),spawn(1225,-246,15),spawn(1495,-246,15),
+    ...patrols.map(({x,y,kind})=>spawn(x,y,kind)),
     ...wildCamps().map(({x,y,kind})=>spawn(x,y,kind)),
   ];
   state = getGame();
@@ -216,6 +231,7 @@ export class Field {
   }
 
   canVisit(index:number) {
+    if(mainland(this.hero))return !!sites[index-landId];
     return !!places[index] && (index>=harborId || index<7 || (index===7 ? unlocked(this.state) : ready(this.state,hunts[index-8].elite)));
   }
 
@@ -437,7 +453,13 @@ export class Field {
     const delta=this.evade>0 ? Math.min(this.evade,dt)*540 : dt*155/Math.max(1,len);
     const wasPort=inHarbor(h);
     move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta,unlocked(this.state));
-    if(southern(h)){
+    if(mainland(h)){
+      const i=sites.findIndex(p=>distance(h,p)<100);
+      if(i>=0 && !this.state.landmarks?.includes(i)){
+        (this.state.landmarks??=[]).push(i);
+        this.save();this.tell('Открыто · '+sites[i].name);
+      }
+    }else if(southern(h)){
       const zone=regions.findIndex(r=>distance(h,r)<95);
       const index=zone+frontierStart;
       if(zone!==-1 && !this.state.stonesFound?.includes(index)){
@@ -455,7 +477,8 @@ export class Field {
     if(this.destination!==undefined && this.goal && distance(h,this.goal)<68) {
       if(this.destination!==harborId)this.tell(areas[this.destination]+' · цель достигнута');
       else if(!this.beacon)this.notice=0;
-      this.destination=undefined;
+      const next=this.destination+1;
+      this.destination=(next===landId+2 || next===landId+3) && !this.state.landmarks?.includes(next-landId)?next:undefined;
     }
     this.evade=Math.max(0,this.evade-dt);
     if (this.target && distance(h,this.target)>285) this.target=null;
@@ -554,7 +577,7 @@ export class Field {
   }
 
   revive() {
-    this.hero={x:450,y:1370};
+    this.hero={x:450,y:1370};this.destination=undefined;
     this.hp=this.stats.hp;
     this.effects=[];
     this.facing={x:0,y:-1};

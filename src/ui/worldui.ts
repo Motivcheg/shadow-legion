@@ -18,6 +18,11 @@ let world:Field | undefined;
 
 export function town(id:string,arg=''){
   if(!world) return;
+  if(id==='mainland'){
+    if(world.voyageTo(Number(arg)))openWorld();
+    else el('town-title').textContent='Переход недоступен в бою';
+    return;
+  }
   if(id==='south' || id==='north')return atlas(world,id==='south');
   if(id==='cross'){
     if(world.cross(Number(arg)))openWorld();

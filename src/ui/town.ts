@@ -1,3 +1,5 @@
+import { mainland } from '../domain/continent';
+import { continentMap } from './continent';
 import { southPage } from './frontier';
 import { southern } from '../domain/frontier';
 import { harborId, offers } from '../domain/harbor';
@@ -22,6 +24,7 @@ function panel(title:string,html:string){
 }
 
 export function atlas(field:Field,south=southern(field.hero)){
+  if(mainland(field.hero))return panel('Континент · 50 × 50 км',continentMap(field));
   if(south)return panel('Южный предел',southPage(field));
   const {x,y}=field.hero;
   const here=area(y,x);
@@ -29,7 +32,7 @@ export function atlas(field:Field,south=southern(field.hero)){
   const open=unlocked(field.state);
   const voyage=field.state.voyage;
   const port=here===harborId;
-  panel('Карта земель',`<button class="btn gold" data-action="town" data-arg1="south">Южный предел ↓ · 11 областей</button>
+  panel('Карта земель',`${inTown(field.hero)?'<button class="btn gold" data-action="town" data-arg1="mainland" data-arg2="0">В Златоград · новый континент</button>':''}<button class="btn gold" data-action="town" data-arg1="south">Южный предел ↓ · 11 областей</button>
   <svg class="atlas" viewBox="-930 -870 2760 3020" role="img" aria-label="Схема дорог. Белая точка — герой">
     <path d="M0 -820H900V255H1620V1610H-720V255H0Z" fill="#253b38"/>
     <path d="M135 1610H765V1920H135Z" fill="#435056"/>

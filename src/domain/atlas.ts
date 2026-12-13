@@ -1,10 +1,12 @@
+import { mainland,bearing,march,sites,district,landId,northEdge } from './continent';
 import { frontierStart,gate,pathAcross,regions,southern,terrain,travel } from './frontier';
 import { coast,harborId,pierX } from './harbor';
 import { hunts } from './seals';
 export type Point={x:number;y:number};
 export const width=900, height=1610, north=820, wing=720, pass=255;
 export const areas=['Камнеград','Пепельный тракт','Литейная','Ворота крепости','Ледяной перевал','Тихая роща','Медные копи','Зал корней',...hunts.map(h=>h.name),'Грозовая гавань',...regions.map(r=>r.name)];
-export const area=(y:number,x=450)=>y>gate.y?frontierStart+terrain(x,y).zone:x<0?(y<pass?7:5):x>width?(y<pass?harborId:6):y>1350?0:y>910?1:y>475?2:y>0?3:4;
+sites.forEach((s,i)=>areas[landId+i]=s.name);
+export const area=(y:number,x=450)=>y>=northEdge?landId+district(x,y):y>gate.y?frontierStart+terrain(x,y).zone:x<0?(y<pass?7:5):x>width?(y<pass?harborId:6):y>1350?0:y>910?1:y>475?2:y>0?3:4;
 export const inTown=(p:Point)=>area(p.y,p.x)===0;
 export const inHarbor=(p:Point)=>area(p.y,p.x)===harborId;
 export const residents=[
@@ -39,6 +41,7 @@ export const cityBlocks=[0,1].flatMap(side=>[
   [0,1610,142,1920],[155,1620,284,1745],[148,1800,372,1920],
 ].map(([l,t,r,b])=>side?[900-r,t,900-l,b]:[l,t,r,b]));
 export function move(p:Point,dx:number,dy:number,open=false) {
+  if(mainland(p))return march(p,dx,dy);
   if(southern(p)){travel(p,dx,dy);return;}
   if(p.y+Math.abs(dy)>=1254){
     for(const [l,t,r,b] of cityBlocks){
@@ -64,6 +67,7 @@ export function move(p:Point,dx:number,dy:number,open=false) {
   if(p.y===gate.y && dy>0 && Math.abs(p.x-450)<=78)travel(p,0,Math.min(dy,14));
 }
 export function waypoint(from:Point,to:Point) {
+  if(mainland(from))return mainland(to)?bearing(from,to):from;
   if(southern(from)){
     if(!southern(to) && from.y<gate.y+100 && Math.abs(from.x-450)<75)return {x:450,y:1810};
     return pathAcross(from,southern(to)?to:gate);
