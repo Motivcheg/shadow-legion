@@ -51,12 +51,6 @@ export function chart(f:Field){
     const ground=c.createLinearGradient(30,0,630,520);
     ground.addColorStop(0,'#394b47');ground.addColorStop(.6,'#48513c');ground.addColorStop(1,'#524938');
     c.fillStyle=ground;c.fillRect(0,0,720,520);
-    for(const r of regions){
-      const [a,b]=xy(r),size=1.6*r.r*720/scales[z];
-      const fade=c.createRadialGradient(a,b,0,a,b,size);
-      fade.addColorStop(0,'#'+r.land.toString(16).padStart(6,'0'));fade.addColorStop(1,'#32403400');
-      c.fillStyle=fade;c.fillRect(a-size,b-size,2*size,2*size);
-    }
     if(z<2)for(const [l,t,r,b] of cityBlocks){
       c.fillStyle='#251f19b0';c.fillRect(...xy({x:l,y:t}),(r-l)*720/scales[z],(b-t)*720/scales[z]);
     }

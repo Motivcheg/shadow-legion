@@ -18,6 +18,7 @@ export interface GameState {
   vault?: {id:string; weapon?:import('../domain/forge').Weapon}[];
   stonesFound?:number[];
   orders?:number;
+  veinReadyAt?:number;
   caravan?:'mill'|'fight'|'deliver'|'claim'|'done';
   profession?:number;
   materials?:Record<string,number>;

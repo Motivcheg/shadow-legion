@@ -119,14 +119,12 @@ export function ridgeTile(x0:number,y0:number){
   function vertex(x:number,y:number){
     const t=terrain(x,y);
     const outside=outer(x,y),water=outside && t.edge<0;
-    const cliff=water?0:ramp(-t.edge/170)*ramp(Math.min(y-1920,13440-y,6240-Math.abs(x))/(420+125*Math.sin(x/225+y/187)));
-    const z=elevation(x,y)+cliff*(85+29*Math.cos(x/160+y/94)+9*Math.sin(x/40-y/65));
-    const ground=regions[t.zone];
+    const z=elevation(x,y);
     const variation=Math.sin(x/34+y/43)*4+Math.sin(y/73-x/67)*5;
     const margin='margin' in t?t.margin:t.road-50;
     const road=t.edge<0?0:ramp((19-margin+variation)/36);
     const crossing=continental && crossingGap(y)<=83 && Math.abs(x-river(y))<195;
-    let raw='cover' in t?soil(x,y,z,t.cover):mixLand(ground.land,0x686849,.17);
+    let raw=soil(x,y,z,'cover' in t?t.cover:woodland(x,y));
     if(outside){
       const stream=streamDistance(x,y);
       if(stream<90)raw=mixLand(raw,0x426f74,ramp((87-stream)/54));
@@ -135,12 +133,11 @@ export function ridgeTile(x0:number,y0:number){
         raw=mixLand(raw,0x365555,pool);
       }
     }
-    const color=t.edge<0?(water?mixLand(0x446360,0x263f4c,ramp(-t.edge/121)):
-      mixLand(raw,0x48494a,cliff)):crossing?0x887567:raw;
+    const color=water?mixLand(0x446360,0x263f4c,ramp(-t.edge/121)):crossing?0x887567:raw;
     const ancient='width' in t && (t.width===37 || t.width===30);
     const dirt=ancient?mixLand(0x666356,raw,.32+.28*Math.sin(x/70+y/59)):
       'width' in t && t.width<44?0x817257:0x9a8567;
-    const k=(.92+.05*Math.sin(x*.19+y*.37)+.03*Math.cos(x*.35-y*.23))*(1-.24*cliff);
+    const k=(.92+.05*Math.sin(x*.19+y*.37)+.03*Math.cos(x*.35-y*.23));
     const channel=(shift:number)=>Math.floor(k*((color>>shift&255)*(1-road)+(dirt>>shift&255)*road))/255;
     return {p:[x,y,z] as V,c:[channel(16),channel(8),channel(0)] as V};
   }
@@ -245,7 +242,7 @@ export function ridgeTile(x0:number,y0:number){
       }
     }else{
       if(t.edge<0 || 'margin' in t && t.margin<4)continue;
-      const col=regions[t.zone].accent;
+      const col=mixLand(0x6e754d,0x394e38,ramp(.55+cover*.58));
       for(let j=0;j<4;j++){
         const d=r()*17-9;
         m.face([d,0,-2],[d+2.6,1,-2],[d+3+r()*4,3,4+r()*(t.zone===5?22:10)],col);
@@ -427,7 +424,7 @@ export function flatHills(c:CanvasRenderingContext2D,x:number,y:number,w:number,
         const g=tile.getContext('2d')!;
         for(let v=0;v<section;v+=10)for(let u=0;u<section;u+=10){
           const t=terrain(a+u,b+v);
-          const land='cover' in t?soil(a+u,b+v,elevation(a+u,b+v),t.cover):regions[t.zone].land;
+          const land=soil(a+u,b+v,elevation(a+u,b+v),'cover' in t?t.cover:woodland(a+u,b+v));
           g.fillStyle=t.edge<0?(outer(a+u,b+v)?'#315463':'#222532'):('margin' in t?t.margin<0:t.road<51)?'#978461':'#'+land.toString(16).padStart(6,'0');
           g.fillRect(u,v,10,10);
         }

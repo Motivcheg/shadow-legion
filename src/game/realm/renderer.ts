@@ -1,5 +1,5 @@
 import { ridgeTile,section } from './highlands';
-import { gate,terrain } from '../../domain/frontier';
+import { terrain } from '../../domain/frontier';
 import { waterfront } from './port';
 import { Camera,sin,cos } from './camera';
 import { Mesh } from './mesh';
@@ -53,7 +53,7 @@ uniform float mode;
 varying vec3 tint;
 varying vec2 uv;
 varying float fog;
-varying float cut;
+varying vec3 occlusion;
 varying vec3 worldPos;
 void main(){
   vec3 p=pos-vec3(eye.xy,heightAtEye);
@@ -73,7 +73,7 @@ void main(){
   worldPos=pos;
   uv=(pos.xy-vec2(${left}.,${top}.))/${span}.;
   fog=smoothstep(185.,1170.,-p.y);
-  cut=mode==2. && p.y>12. ? 1.-smoothstep(47.,95.,length(plane+vec2(0.,24.))) : 0.;
+  occlusion=vec3(plane+vec2(0.,24.),p.y);
 }`;
 const fragment=`
 precision highp float;
@@ -82,7 +82,7 @@ varying vec3 worldPos;
 varying vec3 tint;
 varying vec2 uv;
 varying float fog;
-varying float cut;
+varying vec3 occlusion;
 uniform sampler2D ground;
 uniform float wind;
 uniform float mode;
@@ -104,17 +104,22 @@ void main(){
     }
   }
   if(mode==4.){
+    vec2 p=worldPos.xy;
+    float border=max(max(-480.-p.x,p.x-1440.),max(-480.-p.y,(p.y-1870.)*1.36));
+    float blend=smoothstep(35.,775.,border+32.*sin(p.x*.014+p.y*.009));
+    if(p.x>1015. && p.y<255. && p.y>=-960. && p.x<1920.)discard;
+    c=mix(texture2D(ground,uv).rgb,c,blend);
     vec2 cell=floor(worldPos.xy*.39);
     vec3 hash=fract(cell.xyx*vec3(.1031,.1030,.0973));
     hash+=dot(hash,hash.yzx+33.33);
     float rock=fract((hash.x+hash.y)*hash.z);
     float veins=sin(worldPos.y*.022+sin(worldPos.x*.04)*2.);
-    c*=.89+.18*rock+.062*veins;
-    c+=vec3(.045,.037,.015)*smoothstep(.88,1.,rock);
+    c*=1.+blend*(-.11+.18*rock+.062*veins);
+    c+=vec3(.045,.037,.015)*blend*smoothstep(.88,1.,rock);
   }
   vec2 q=gl_FragCoord.xy/viewport-.5;
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-  if(cut>.15 && grain<cut*.92)discard;
+  if(mode==2. && occlusion.z>12. && length(occlusion.xy)<34.+grain*6.)discard;
   if(mode==2. && abs(worldPos.x-7720.)<77. && abs(worldPos.y+1248.)<48. && c.b>c.r*1.12){
     float spray=sin(worldPos.z*.25+worldPos.x*.32+wind*6.);
     c=mix(c,vec3(.71,.81,.79),.21+.15*spray);
@@ -165,7 +170,7 @@ export class Renderer {
       if(p.y< -700*p.k || p.y>h+820*p.k || y>cam.y+cam.depth)continue;
       const reach=Math.min(3000,w*.5/p.k+550);
       for(let x=Math.floor((cam.x-reach)/size)*size;x<=cam.x+reach;x+=size){
-        if(y>=-960 && y<gate.y && x>=-960 && x<1920 && (y>=960 || (x>=960 && y<480) || (x<0 && y<480)))continue;
+        if(y>=-480 && y<1440 && x>=-480 && x<1440)continue;
         const id=x+100000*y;
         used.add(id);
         let tile=this.hills.get(id);

@@ -467,7 +467,31 @@ export class Field {
     const roll=this.random();
     return roll<.65?this.state.cls:['warrior','mage','ranger'].filter(c=>c!==this.state.cls)[roll<.825?0:1];
   }
+  veinKills=0;
+  veinHold=0;
+  get veinCooldown(){return Math.max(0,Math.ceil(((this.state.veinReadyAt??0)-Date.now())/1000));}
+  private veinStep(dt:number){
+    if(!this.veinKills)return;
+    const d=distance(this.hero,places[6]);
+    if(d>360 || !this.hp){this.veinKills=this.veinHold=0;return;}
+    if(this.veinKills<3)return;
+    const contested=this.mobs.some(m=>m.kind===10 && m.hp>0 && distance(m,places[6])<105);
+    if(d>85 || contested){this.veinHold=0;return;}
+    this.veinHold+=dt;
+    if(this.veinHold<8)return;
+    this.veinKills=this.veinHold=0;
+    this.state.veinReadyAt=Date.now()+180000;
+    const bag=this.state.materials??={};
+    for(const [name,count] of [['Железо',6],['Янтарь',2]] as const){
+      bag[name]=(bag[name]??0)+count;
+      this.recordLoot(name,count);
+    }
+    this.tell('Жила под контролем · припасы отправлены в сумку');
+    this.save();
+  }
   private reward(m:Mob) {
+    if(m.kind===10 && !this.veinCooldown && distance(this.hero,places[6])<=360 && distance(m.home,places[6])<=360)
+      this.veinKills=Math.min(3,this.veinKills+1);
     m.respawn = m.raid?Infinity:m.group?(m.elite?70:30):m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
     if(m===this.invader){
       this.state.shortage=false;
@@ -571,7 +595,7 @@ export class Field {
   mounted=false;
   timers={low:0,first:0,second:0};
   readonly guards=[{x:392,y:1210},{x:508,y:1210},{x:395,y:1860},{x:505,y:1860},
-    {x:-45,y:1390},{x:-45,y:1510},{x:945,y:1390},{x:945,y:1510}];
+    {x:-356,y:1408},{x:-356,y:1492},{x:1256,y:1408},{x:1256,y:1492}];
   readonly caches=[{x:626,y:1125},{x:3550,y:1400},{x:470,y:2700},
     ...sites.slice(1).map(p=>({x:p.x+72,y:p.y+105})),...vistas.slice(1).map(p=>({x:p.x+30,y:p.y}))];
   get chest(){return this.caches.find(p=>!this.state.opened?.includes(p.x+','+p.y) && distance(p,this.hero)<94);}
@@ -746,7 +770,7 @@ export class Field {
   }
 
   step(dt:number,x:number,y:number,held:boolean) {
-    if (!this.hp) return;
+    if (!this.hp) {this.veinKills=this.veinHold=0;return;}
     this.drinkDelay=Math.max(0,this.drinkDelay-dt);
     if(inTown(this.hero) && (this.state.flasks??3)<3 && this.freeToTravel){this.state.flasks=3;this.save();}
     this.notice-=dt;
@@ -767,6 +791,7 @@ export class Field {
     const wasPort=inHarbor(h);
     move(h,(this.evade>0?this.dodge.x:x)*delta,(this.evade>0?this.dodge.y:y)*delta,unlocked(this.state));
     this.elapsed+=dt;
+    this.veinStep(dt);
     this.patrol(dt);
     const sector=Math.floor(h.x/1000)+','+Math.floor(h.y/1000);
     if(sector!==this.lastSector){
@@ -841,7 +866,7 @@ export class Field {
           }
           m.attack=m.kind===leviathan?(m.storm?.85:1.35):
             m.kind===firstWarden+1?.75:m.boss?1.45:.95;
-          if (!this.hp) return;
+          if (!this.hp) {this.veinKills=this.veinHold=0;return;}
         }
       } else if(m.kind===leviathan && d<=230 && m.attack<=0){
         m.aim={...h};

@@ -106,7 +106,7 @@ export function terrain(x:number,y:number){
   }
   // Beyond the gate the former island rims are foothills, not barriers.
   // Use the nearest valley for terrain between the old road samples.
-  if(y>2250 || Math.abs(x-450)>1250){
+  if(y>gate.y){
     if(edge<0){
       let min=Infinity;
       for(const [i,r] of regions.entries()){
@@ -126,7 +126,7 @@ export function travel(p:Point,dx:number,dy:number){
   for(let i=0;i<steps;i++){
     const x=p.x+dx/steps,y=p.y+dy/steps;
     if(y<=gate.y){
-      if(Math.abs(x-gate.x)<=81){p.x=x;p.y=y;return;}
+      if(Math.abs(x-gate.x)<=78 || x>=-720 && x<=1620 && Math.abs(x-gate.x)>451){p.x=x;p.y=y;return;}
       p.y=gate.y+.01;continue;
     }
     const t=terrain(x,y);

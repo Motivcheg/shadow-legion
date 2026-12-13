@@ -1,5 +1,5 @@
 import { Mesh,tau,type V } from './mesh';
-import { residents } from '../../domain/atlas';
+import { guilds,residents } from '../../domain/atlas';
 
 const brass=0xb09563,timber=0x49322a,dark=0x2d2627,stone=0x696866,light=0x968d7d,slate=0x35404b;
 export type Light=V;
@@ -129,21 +129,113 @@ function market(m:Mesh,cloth:number,kind:number){
   }
 }
 
-export function buildLandmarks(site:Site,lights:Light[]){
-  for(const d of [-1,1]){
-    for(let i=0;i<5;i++){
-      const m=site(450+d*(169+68*i),1305);
-      m.box(0,0,0,68,31,66,stone);
-      for(let j=0;j<4;j++)m.box(-25+17*j,0,68,10,30,12,light);
-      for(let j=1;j<=5;j++){
-        m.box(0,0,j*13,68,33,1.3,j===5?light:0x555453);
-        for(let k=0;k<3;k++){
-          const x=-29+k*22+(j%2)*9;
-          m.box(x,0,j*13-13,1.3,32,12,0x595959);
+function boroughs(site:Site,lights:Light[]){
+  for(const {x,y,kind} of guilds){
+    const m=site(x,y,y>1450?Math.PI:0);
+    if(kind==='chapel'){
+      m.box(0,0,0,106,86,93,stone);
+      m.box(0,0,92,119,92,64,0x34474a,.32);
+      for(const d of [-1,1]){
+        m.drum(d*43,32,0,17,15,125,light,8);
+        m.drum(d*43,32,124,22,1,73,slate,8);
+        m.drum(d*43,32,196,3,0,16,brass);
+        for(let i=0;i<3;i++){
+          const u=d*(4+8*i);
+          m.box(u,44,55,5,3,34-i*6,0x1e6b767);
         }
       }
-      m.box(0,14,0,11,14,70,0xaca59d,.82);
-      if(i%2===0)pennant(m,0,22,64,18,35,0x87243d);
+      m.box(0,45,0,33,5,44,timber);
+      for(let j=0;j<9;j++){
+        const a=j*Math.PI/8;
+        m.beam([21*Math.cos(a),48,40+21*Math.sin(a)],[27*Math.cos(a),48,40+27*Math.sin(a)],4,light);
+      }
+    }else if(kind==='mill'){
+      m.drum(0,0,0,44,29,109,0x978770,12);
+      m.drum(0,0,108,39,2,42,slate,12);
+      m.beam([0,0,84],[0,54,84],6,timber);
+      for(let i=0;i<4;i++){
+        const a=.58+i*tau/4,u=Math.cos(a),v=Math.sin(a);
+        const at=(r:number,w:number):V=>[r*u-w*v,51,84+r*v+w*u];
+        m.beam(at(0,0),at(79,0),2,timber);
+        m.face(at(17,0),at(77,0),at(77,17),0xc7b697,at(17,9));
+        for(let j=22;j<78;j+=11)m.beam(at(j,0),at(j,7+j*.14),1,timber);
+      }
+    }else if(kind==='garden'){
+      m.drum(0,0,0,40,37,14,light,12);
+      m.drum(0,0,14,34,34,2,0x497578,12);
+      m.drum(0,0,15,9,4,37,stone);
+      m.drum(0,0,48,6,21,9,brass,10);
+      for(let i=0;i<8;i++){
+        const a=i*tau/8;
+        m.beam([19*Math.cos(a),19*Math.sin(a),56],[26*Math.cos(a),26*Math.sin(a),16],1.3,0x96b8ad);
+      }
+    }else if(kind==='yard'){
+      for(const d of [-1,1]){
+        m.box(42*d,0,0,7,70,60,timber);
+        m.box(0,d*31,54,102,7,7,timber);
+      }
+      m.box(0,0,61,116,85,31,0x614a37,.42);
+      for(let i=0;i<5;i++)m.beam([-47,-20+10*i,7],[47,-20+10*i,7],6,0x85623d);
+    }else{
+      house(m,kind==='inn'?0x703f34:0x364447);
+      if(kind==='inn'){
+        m.beam([32,43,63],[32,72,63],2,timber);
+        m.box(32,64,36,5,21,24,brass);
+        m.box(32,64,39,6,17,18,0x53312a);
+      }else pennant(m,0,48,99,26,41,0x30514e);
+    }
+    lamp(site(x-59,y>1450?1513:1387),lights,47);
+  }
+  // Guild clock and bronze bell suspended between the north watchtowers.
+  const m=site(450,1290);
+  m.box(0,0,108,192,32,9,timber);
+  m.box(0,0,117,194,38,4,brass);
+  for(const d of [-1,1]){
+    m.beam([d*82,13,59],[d*41,13,110],5,timber);
+    m.beam([d*83,14,75],[d*20,14,111],3,brass);
+    pennant(m,d*51,19,113,19,29,0x6b2638);
+    m.box(d*20,0,119,5,29,40,light);
+  }
+  m.drum(0,0,125,15,8,18,brass,12);
+  m.drum(0,0,124,16,16,4,brass,12);
+  m.drum(0,0,142,5,3,18,timber);
+  m.box(0,0,157,60,48,45,slate,.1);
+  m.drum(0,0,201,4,0,23,brass);
+  m.beam([0,17,110],[0,23,110],19,brass,19,16);
+  m.beam([0,23,110],[0,24,110],16,dark,16,16);
+  for(let i=0;i<12;i++){
+    const a=i*tau/12;
+    m.beam([12*Math.cos(a),25,110+12*Math.sin(a)],[15*Math.cos(a),25,110+15*Math.sin(a)],1,brass);
+  }
+  m.beam([0,26,110],[8,26,114],1.4,light);
+  m.beam([0,26,110],[-5,26,121],1,light);
+}
+
+export function buildLandmarks(site:Site,lights:Light[]){
+  boroughs(site,lights);
+  const hoist=site(1345,894);
+  for(const d of [-1,1]){
+    hoist.beam([d*39,0,0],[d*28,0,75],4,timber);
+    hoist.beam([d*35,0,38],[0,0,73],3,timber);
+    hoist.box(d*38,0,0,17,16,12,stone);
+  }
+  hoist.box(0,0,73,86,9,7,timber);
+  hoist.beam([0,0,72],[0,0,32],1,brass);
+  hoist.drum(0,0,19,11,14,15,dark,8);
+  hoist.drum(0,0,34,11,3,6,0xdd9745,6);
+  for(const d of [-1,1]){
+    // Open porticos behind the old battlements.
+    for(let i=0;i<8;i++){
+      const m=site(450+d*(160+38*i),1302);
+      m.box(0,-11,0,39,9,64,stone);
+      m.box(0,0,62,39,49,6,light);
+      m.box(0,0,68,39,54,21,i%2?slate:0x404957,.76);
+      m.box(0,0,88,39,13,4,brass);
+      m.box(d*17,16,0,9,12,64,light);
+      m.box(d*17,16,0,13,15,11,stone);
+      for(const sign of [-1,1])m.beam([sign*16,16,41],[0,16,61],3,light);
+      if(i%3===0)pennant(m,0,24,62,15,32,0x642739);
+      else m.box(0,-5,20,11,2,25,0x1e9a955);
     }
     tower(site(450+d*112,1300,0,.92),0x792e39);
     // The same stone plinths and amber beacons continue along the toll road.
@@ -237,7 +329,7 @@ export function buildLandmarks(site:Site,lights:Light[]){
     }
   }
   for(let side of [-1,1]){
-    for(let i=0;i<5;i++){
+    for(let i=0;i<2;i++){
       const m=site(450+side*(143+i*12),1370+i*10,i*.24);
       m.drum(0,0,0,9,10,9,timber);
       m.drum(0,0,9,10,9,10,0x9a6133);

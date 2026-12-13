@@ -1,7 +1,7 @@
 import { pier } from './port';
 import { trails } from '../../domain/atlas';
 import { seed,tau } from './mesh';
-export const left=-1086, top=-1160, span=3072;
+export const left=-1598, top=-1598, span=4096;
 
 export function landscape(){
   const tile=document.createElement('canvas'),rand=seed(831);
@@ -20,9 +20,9 @@ export function landscape(){
     c.beginPath();c.arc(x,y,r,0,tau);c.lineWidth=w;c.strokeStyle=color;c.stroke();
   };
   const gradient=c.createLinearGradient(0,-920,0,1680);
-  ['#788d99','#909da3','#586879','#494453','#645048','#707351','#68724e','#495943'].forEach((col,i)=>gradient.addColorStop(i/7,col));
+  ['#818785','#707b75','#666c5a','#63664f','#69684d','#656749','#64694a','#616549'].forEach((col,i)=>gradient.addColorStop(i/7,col));
   c.fillStyle=gradient;c.fillRect(left,top,span,span);
-  for(const [x,y,r,tint] of [[-480,820,1080,'#354b3edd'],[1370,900,1060,'#795b45cf'],[-470,-280,660,'#3d384ee0']] as const){
+  for(const [x,y,r,tint] of [[-480,820,1080,'#354b3edd'],[1370,900,1060,'#76654668'],[-470,-280,660,'#38443589']] as const){
     const fade=c.createRadialGradient(x,y,0,x,y,r);
     fade.addColorStop(0,tint);fade.addColorStop(1,'#293a2900');
     c.fillStyle=fade;c.fillRect(x-r,y-r,r*2,r*2);
@@ -30,12 +30,12 @@ export function landscape(){
   for(let i=0;i<6500;i++){
     const x=left+rand()*span,y=top+rand()*span,r=10+rand()*86;
     const g=c.createRadialGradient(x,y,1,x,y,r);
-    g.addColorStop(0,i%2?'#f2df8530':'#02192945');g.addColorStop(1,'#17273200');
+    g.addColorStop(0,i%2?'#dfcd9922':'#252b2035');g.addColorStop(1,'#17273200');
     c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
   }
   c.lineJoin='round';
   const road:number[]=[];
-  for(let y=-980;y<1495;y+=18) road.push(450+Math.sin(y/105)*44*Math.min(1,Math.abs(y-1300)/210),y);
+  for(let y=-980;y<2430;y+=18) road.push(450+Math.sin(y/105)*44*Math.min(1,Math.max(0,1300-y)/210),y);
   for(const p of [road,...trails,[-478,385,-478,-350]]){
     const stone=p[0]===-478;
     for(const [w,col] of [[152,'#917d5030'],[119,'#b4a07b40'],[105,'#917b5e66'],[91,stone?'#695776':'#bb9e7388']] as const) path(p,w,col);
@@ -84,12 +84,21 @@ export function landscape(){
   }
   for(const side of [-1,1]){
     const track=[450+side*330,1450,450+side*620,1450,450+side*980,1450,450+side*1490,1450];
-    path(track,134,'#72604c');
-    path(track,113,'#927f65');
-    for(const offset of [-24,24])path(track.map((v,i)=>i%2?v+offset:v),7,'#73624f');
+    for(const w of [158,134,113,88])path(track,w,'#a48c662e');
+    for(const offset of [-24,24])path(track.map((v,i)=>i%2?v+offset:v),6,'#54443445');
     for(let i=0;i<11;i++)for(let j=-2;j<=2;j++)
       pave(450+side*(326+i*22),1450+j*19,22,18);
   }
+  for(const d of [-1,1]){
+    for(let j=-3;j<=3;j++)for(let i=13;i<37;i++){
+      if(i>32 && rand()<(i-32)*.21)continue;
+      pave(450+d*(i*23+Math.abs(j%2)*11)-11,1441+j*17,23,17);
+    }
+    for(const u of [463,638,765])for(let j=-5;j<=5;j++)
+      if(Math.abs(j)>3)pave(450+d*u-16,1441+j*18,32,18);
+  }
+  for(let j=0;j<16;j++)for(let i=-3;i<3;i++)
+    if(rand()>j/16)pave(450+i*22+j%2*10,1918+j*16,22,16);
   // Worn tracks fan out from the market into the eastbound toll road.
   for(const sign of [-1,1]){
     for(const offset of [-14,14]){

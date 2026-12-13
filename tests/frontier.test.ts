@@ -27,12 +27,12 @@ it('все южные маршруты проходимы в обе сторон
   expect(failures.slice(0,12)).toEqual([]);
 },15000);
 
-it('дороги и лагеря находятся на суше, рывок не проходит через скалу',()=>{
+it('дороги и лагеря находятся на суше, за южными воротами можно уйти в поле',()=>{
   for(const p of [...roads.flat(),...wildCamps()])expect(terrain(p.x,p.y).edge).toBeGreaterThanOrEqual(0);
   const p={x:450,y:gate.y+129};
   for(let i=0;i<8;i++)move(p,108,0);
   expect(terrain(p.x,p.y).edge).toBeGreaterThanOrEqual(0);
-  expect(p.x).toBeLessThan(670);
+  expect(p.x).toBe(1314);
 });
 
 it('камни открываются при посещении, запоминаются и не позволяют сбежать из боя',()=>{

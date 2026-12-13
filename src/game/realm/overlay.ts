@@ -100,6 +100,14 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
       ring(m.aim,Math.max(0,1-m.warning/(m.boss?1.2:.62))*r,'#ff533744','#f965552a');
     }
   }
+  const vein=places[6];
+  if(distance(vein,f.hero)<360){
+    const p=at(vein),cool=f.veinCooldown;
+    if(f.veinKills===3)ring(vein,85,'#efbf74','#d7912217');
+    const title=cool?'Жила · '+cool+' с':f.veinKills<3?'Рудокопы · '+f.veinKills+'/3':
+      distance(vein,f.hero)>85?'Войди в круг':f.veinHold?'Удерживай · '+Math.ceil(8-f.veinHold)+' с':'Зачисти круг';
+    text(title,Math.max(95,Math.min(w-95,p.x)),Math.max(85,Math.min(h-105,p.y-76)),'#ffda97');
+  }
   const task=bounties.find(b=>b.id===f.tracked);
   const candidates=task?f.mobs.filter(m=>task.kinds.includes(m.kind)):[];
   const nearest=candidates.filter(m=>m.hp>0).sort((a,b)=>distance(a,f.hero)-distance(b,f.hero))[0];

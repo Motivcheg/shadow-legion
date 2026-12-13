@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import type { GameState } from '../app/state';
 
-const KEY = 'shadow_legion_alpha_094';
+const KEY = 'shadow_legion_alpha_095';
 
 const native = Capacitor.isNativePlatform();
 let snapshot: string | null = null;

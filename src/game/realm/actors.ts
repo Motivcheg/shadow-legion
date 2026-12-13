@@ -153,6 +153,27 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
   m.drum(0,0,41+z,8,6,6,guard?iron:cloth);
   m.drum(0,0,47+z,6,0,mage?12:4,guard?steel:cloth);
   m.drum(0,0,41+z,8.1,8.1,1.5,edge);
+  if(job==='smith'){
+    m.box(0,7,12+z,13,2,19,0x593828,.75);
+    m.box(0,8,22+z,14,2,2,boot);
+    m.drum(0,6,32+z,2,6,6,0x4b352d,7,.65);
+  }else if(job==='shop'){
+    m.drum(0,0,43+z,12,12,1.5,leather,12);
+    m.beam([5,0,45+z],[12,-4,55+z],2.3,0xb67848,.3);
+    m.box(-7,5,18+z,8,6,7,leather,.8);
+  }else if(job==='vault'){
+    m.box(0,-6,19+z,19,9,19,0x65442e);
+    for(const d of [-1,1])m.box(6*d,-6,19+z,2,11,20,gold);
+    m.box(0,8,26+z,10,3,10,0xd6ba83);
+  }else if(job==='jobs'){
+    m.drum(0,6,27+z,1,6,11,0xbeb7a2,8,.65);
+    m.drum(0,0,46+z,7,6,6,cloth,8);
+    m.drum(0,0,51+z,6,6,1,gold,8);
+  }else if(kind===10){
+    m.drum(0,0,43+z,10,8,2,iron,8);
+    m.box(0,8,44+z,5,3,4,0x1ffb345);
+    for(const d of [-1,1])m.drum(d*5,-6,25+z,5,4,12,0x745239,6);
+  }
   if(kind===5||kind===8){
     const ice=kind===8,gem=ice?0x18ed9ff:0x1ff9e48;
     for(let i=-2;i<=2;i++){

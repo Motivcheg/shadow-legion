@@ -54,10 +54,11 @@ it('cross in both directions only at the two intact bridges',()=>{
       move(p,sign*960,0,true);
       expect(sign*(p.x-river(y))).toBeLessThanOrEqual(-165);
     }
-    for(const offset of [-85,0,85,86,-86]){
+    // The town approaches are now open beyond the old 86-unit toll lane.
+    for(const offset of [-330,-86,-85,0,85,86,330]){
       const wall=sign>0?1620:-720,p={x:wall+5*sign,y:centre+offset};
       move(p,-10*sign,0,true);
-      expect(mainland(p)).toBe(Math.abs(offset)>=86);
+      expect(mainland(p)).toBe(false);
       move(p,10*sign,0,true);
       expect(mainland(p)).toBe(true);
     }

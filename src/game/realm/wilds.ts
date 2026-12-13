@@ -9,21 +9,21 @@ export function wilds(site:Site){
     const mine=a>900 && b>=255;
     const snow=b<0 && !cave;
     const outer=a< -720 || a>1620 || b< -820 || b>1610 || (b<255 && (a<0 || a>900) && !cave);
-    const town=Math.abs(a-450)<440 && b>1265 && b<1740;
+    const town=Math.abs(a-450)<846 && b>1240 && b<1730;
     if(Math.abs(b-1450)<110 || a>1620 || a< -720 || b< -960)continue;
     if((b>1600 && Math.abs(a-450)<433) || town || (a>1015 && b<255)) continue;
     const road=Math.abs(a-450-44*Math.sin(b/105))<96 || b>290 && (Math.abs(b-385)<70 || Math.abs(b-1450)<76 || Math.abs(Math.abs(a-450)-895)<70);
     const dist=Math.min(Math.hypot(a-450,b+658),Math.hypot(a-450,b-165),Math.hypot(a+480,b+335));
-    if(!outer && (road || dist<171 || rand()>.32)) continue;
+    if(road || dist<171 || rand()>(outer?.38:.32)) continue;
     const m=site(a,b,rand()*tau,.71+rand()*.36);
     const rock=mine || cave || rand()<.19;
     if(rock){
-      const size=outer?74:25;
+      const size=outer?32:25;
       for(let j=0;j<3;j++){
-        const color=mine?pick([0x975544,0xb2623e,0x694342]):snow?0x72829c:0x565467;
+        const color=mine?pick([0x756455,0x72675b,0x65594c]):snow?0x72829c:0x565467;
         const r=size*(.35+rand()*.7),h=r*(.8+rand());
         m.drum(j*r*.52,0,-2,r,r*.44,h,color,5,.82);
-        if(mine || snow || cave)m.drum(j*r*.52,0,h-2,r*.46,0,h*.45,mine?0xec904e:snow?0xf9fcff:0x9a8fdb,5);
+        if(mine || snow || cave)m.drum(j*r*.52,0,h-2,r*.46,0,h*.45,mine?0x88745e:snow?0xf9fcff:0x9a8fdb,5);
       }
     }else{
       const k=outer?1.32:.88;
@@ -47,7 +47,9 @@ export function wilds(site:Site){
   }
   for(let i=0;i<6100;i++){
     const x=rand()*2340-720,y=rand()*2420-820;
-    if((x>1015 && y<255) || (y>1260 && Math.abs(x-450)<430) || (x<0 && y<255) || (Math.abs(x-450)<83 && rand()>.06)) continue;
+    if(Math.abs(y-1450)<72 || Math.abs(y-385)<65 || Math.abs(x-450-44*Math.sin(y/105))<66 ||
+      Math.abs(Math.abs(x-450)-895)<63 && y>300 || y>1260 && Math.abs(x-450)<815)continue;
+    if((x>1015 && y<255) || (x<0 && y<255)) continue;
     const m=site(x,y,rand()*tau);
     if(y<360 || x>900 || rand()<.16){
       m.drum(0,0,0,rand()*5+2,1,rand()*6+2,y<0?0xc0e1ec:0x8c7971,4);
