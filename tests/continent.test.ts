@@ -1,10 +1,32 @@
 import {it,expect} from 'vitest';
-import {bridge,river,edge,sites,roads,centre,landId,patrols} from '../src/domain/continent';
+import {guardians,bridge,river,edge,sites,roads,centre,landId,patrols} from '../src/domain/continent';
 import {move,waypoint,inTown} from '../src/domain/atlas';
 import {Field,distance} from '../src/domain/field';
 import {initNewGame} from '../src/app/state';
 import {ridgeTile,section} from '../src/game/realm/highlands';
 import {continentMap} from '../src/ui/continent';
+
+it('outpost bosses keep their identity after respawn and guarantee every third relic independently',()=>{
+  initNewGame('warrior');
+  const f=new Field(()=>{},()=>.99);
+  guardians.forEach((g,i)=>{
+    const m=f.mobs.find(v=>v.guardian===i)!;
+    Object.assign(f.hero,sites[12+i]);
+    f.step(.01,0,0,false);
+    expect(m.aggro).toBe(false);
+    expect(continentMap(f)).toContain(g.name);
+    for(let n=1;n<=3;n++){
+      m.hp=0;
+      f['reward'](m);
+      expect(f.state.guardians?.[i]).toBe(n);
+      expect(f.state.inventory?.[g.item]??0).toBe(n===3?1:0);
+      m.respawn=.001;
+      f.step(.02,0,0,false);
+      expect(m.hp).toBeGreaterThan(0);
+      expect(m.def.name).toBe(g.name);
+    }
+  });
+});
 
 it('every road, camp and landmark lies on land or bridge',()=>{
   for(const p of [...sites,...patrols,...roads.flat()])expect(edge(p.x,p.y)).toBeGreaterThanOrEqual(0);

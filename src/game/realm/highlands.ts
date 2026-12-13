@@ -5,6 +5,67 @@ import { Mesh,seed,tau,type V } from './mesh';
 
 export const section=480;
 const stone=0x57595a;
+function outpost(i:number,put:(x:number,y:number)=>Mesh|undefined){
+  const wood=i===12?0x342824:0x684933;
+  if(i===13){
+    // Leave the southern approach and the entire combat floor clear.
+    for(let n=0;n<17;n++){
+      const a=n*.255-.47,m=put(305*Math.cos(a),-350-295*Math.sin(a));
+      if(!m)continue;
+      const h=85+95*Math.sin(n*1.7)**2;
+      m.drum(0,0,-28,71,39,h,0x44434a,7);
+      m.drum(0,0,h-28,39,7,43,0x5d6066,7);
+      for(let j=0;j<3;j++){
+        m.drum(35-j*24,34,h-58,13,9,65-j*12,0x447e90,5);
+        m.drum(35-j*24,34,h+7-j*12,9,0,23,0x180ecec,5);
+      }
+    }
+    const arch=put(0,-95);
+    if(arch){
+      for(const d of [-1,1]){
+        arch.box(d*81,0,-14,14,18,104,wood);
+        arch.beam([d*81,0,50],[d*44,0,90],7,wood);
+      }
+      arch.box(0,0,86,202,22,12,wood);
+    }
+    return;
+  }
+  for(const d of [-1,1])for(let n=0;n<5;n++){
+    const m=put(d*(285+48*Math.cos(n*4)),153-n*166);
+    if(!m)continue;
+    const burnt=i===12;
+    m.box(0,0,-17,112,86,32,stone);
+    m.box(-37,-24,8,18,20,74+n*7,0x534443);
+    if(!burnt){
+      m.box(0,0,14,106,81,48,0xb7aa8c);
+      m.box(0,42,14,21,5,39,wood);
+      for(const side of [-1,1]){
+        m.box(34*side,42,30,17,4,19,0x1ffbd60);
+        m.face([-64,side*52,55],[64,side*52,55],[64,0,99],0x384551,[-64,0,99]);
+        m.face([side*53,-41,61],[side*53,41,61],[side*53,0,99],wood);
+      }
+    }else{
+      for(let k=0;k<6;k++)m.drum(k*13-32,17*Math.sin(k),15,7,0,8+k%3*6,0x1e45520,5);
+    }
+    for(const side of [-1,1])for(const end of [-1,1]){
+      const x=side*52,y=end*41;
+      m.box(x,y,10,7,7,52,wood);
+      m.beam([x,y,61],[x,burnt?y*.48:0,burnt?72:99],4,wood);
+    }
+  }
+  const tower=put(0,-640);
+  if(!tower)return;
+  tower.drum(0,0,-22,65,41,125,stone,8);
+  for(const x of [-32,32])for(const y of [-27,27])tower.box(x,y,95,10,10,81,wood);
+  tower.drum(0,0,172,67,0,87,i===12?wood:0x3e5261,8);
+  if(i===12){
+    tower.drum(0,0,120,31,14,47,0xad7637,10);
+    tower.drum(0,0,111,8,6,15,0x1ff8822,6);
+  }else for(let k=0;k<4;k++){
+    const a=k*tau/4+.37;
+    tower.beam([0,47,137],[106*Math.cos(a),47,137+106*Math.sin(a)],5,0xd3c49e,15,4);
+  }
+}
 function fir(m:Mesh,r:()=>number,snow:boolean){
   const h=82+r()*72;
   m.drum(0,0,-6,5,1.3,h,0x42382d,5);
@@ -80,6 +141,7 @@ export function ridgeTile(x0:number,y0:number){
     const x=x0+(i<30?(i%5+.5)*96+(r()-.5)*14:r()*section);
     const y=y0+(i<30?(Math.floor(i/5)+.5)*80+(r()-.5)*10:r()*section),t=terrain(x,y);
     const z=elevation(x,y);
+    if(i<30 && sites.some((p,j)=>j>=12 && Math.abs(x-p.x)<405 && y>p.y-770 && y<p.y+240))continue;
     if(y<=gate.y && !outer(x,y))continue;
     if((outer(x,y) && (t.edge<0 || (Math.abs(y-centre)<100 && Math.abs(x-bridge)<230))) || t.edge< -63 || t.road<44 || (t.edge<0 && i>=48))continue;
     const m=plants.place(x,y,r()*tau,.7+r()*.29,z);
@@ -231,6 +293,8 @@ export function ridgeTile(x0:number,y0:number){
         m.drum(0,0,7,12,7,50,0x343c40,6);
         m.drum(0,0,57,9,0,21,0x179e0cb,5);
       }
+      if(i>=12 && Math.abs(x-x0)<950 && Math.abs(y-y0)<1300)
+        outpost(i,(a,b)=>contains(x+a,y+b)?place(x+a,y+b):undefined);
       if(![0,2,3,4,7,10].includes(i))return;
       for(const side of [-1,1])for(let j=-2;j<=2;j++){
         const a=x+j*120,b=y+side*(135+Math.abs(j)*17);

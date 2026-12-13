@@ -40,6 +40,7 @@ export interface GameState {
   chapter: number;
   wave: number;
   streak: number;
+  guardians?:Record<number,number>;
   arenaWins: number;
 }
 

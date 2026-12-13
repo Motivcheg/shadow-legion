@@ -1,3 +1,4 @@
+import { guardians } from './continent';
 import { firstWarden,leash,mitigation,ranged,beast,southernSpecies,threat,wildCamps } from './threat';
 import { learned,unlocks,type Action } from './mastery';
 import { harvest,supplyOrder } from './workshop';
@@ -38,8 +39,13 @@ const species = [
 ];
 
 type Group={key:string;level:number;champion:boolean};
-function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=false) {
+function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=false,guardian=-1) {
   let def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
+  const lord=guardians[guardian];
+  if(lord){
+    const {name,item,level}=lord;
+    def={...def,name,item,hp:1200+level*660,atk:76+level*21,xp:level*42,chance:.1};
+  }
   if(raider)def={...def,name:'Ворон · главарь налётчиков',hp:1440,atk:89,xp:95,chance:.12};
   if(group){
     const l=group.level;
@@ -47,9 +53,9 @@ function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=fal
     def={...def,name:group.champion?title:def.name,hp:Math.round((250+l*145+l*l*2)*(group.champion?2.5:1)),
       atk:Math.round((40+l*14)*(group.champion?1.27:1)),xp:(15+l*10)*(group.champion?3:1)};
   }
-  return {x,y,kind,def,group,raider,level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
+  return {x,y,kind,def,group,raider,guardian,level:lord?lord.level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
     storm,landed:false,surge:undefined as Surge|undefined,turn:0,cleave:false,ring:false,
-    elite:raider || !!group?.champion || kind===11 || kind===12,boss:kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
+    elite:raider || !!group?.champion || kind===11 || kind===12,boss:!!lord || kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
     shield:kind===14?130:kind===12?350:kind===3?200:kind===7?420:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
 }
@@ -252,6 +258,7 @@ export class Field {
     ...[9,10].flatMap(kind=>[[375,1490],[510,1290],[530,1090],[310,980],[465,800],[260,610],[435,416],[125,380]]
       .map(([x,y])=>spawn(kind===9?-x:900+x,y,kind))),
     spawn(1180,37,14),spawn(1540,37,14),spawn(1225,-246,15),spawn(1495,-246,15),
+    ...guardians.map((g,i)=>spawn(g.x,g.y,g.kind,false,undefined,false,i)),
     ...patrols.map(({x,y,kind})=>spawn(x,y,kind)),
     ...wildCamps().map(({x,y,kind})=>spawn(x,y,kind)),
   ];
@@ -415,6 +422,11 @@ export class Field {
       this.tell(update);
     }
     let guaranteed=false;
+    if(m.guardian>=0){
+      const wins=this.state.guardians??={};
+      wins[m.guardian]=(wins[m.guardian]??0)+1;
+      guaranteed=wins[m.guardian]%3===0;
+    }
     if(m.kind>=firstWarden){
       const wins=this.state.wardens??={};
       wins[m.kind]=(wins[m.kind]??0)+1;
@@ -640,7 +652,7 @@ export class Field {
     let fighting=false;
     for (const m of this.mobs) {
       if (m.hp<=0) {
-        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider));
+        if ((m.respawn-=dt)<=0) Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider,m.guardian));
         continue;
       }
       if(!m.aggro && (Math.abs(m.x-h.x)>850 || Math.abs(m.y-h.y)>1050))continue;
@@ -656,7 +668,7 @@ export class Field {
         continue;
       }
       if (distance(h,m.home)>leash(m.kind) || inTown(h)) {
-        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider));
+        Object.assign(m,spawn(m.home.x,m.home.y,m.kind,m.storm,m.group,m.raider,m.guardian));
         if (this.target===m) this.target=null;
         continue;
       }
@@ -683,9 +695,9 @@ export class Field {
         m.cleave=true;m.aim={...h};m.warning=rootStrike.delay;
         this.tell('Страж Пепла · уйди с линии удара');
         this.notice=m.warning;
-      } else if(m.kind>=firstWarden && m.attack<=0 && d<=235){
+      } else if((m.guardian>=0 || m.kind>=firstWarden) && m.attack<=0 && d<=235){
         m.aim={...h};m.ring=false;m.cleave=false;
-        const sequence=[[0,1,0,2],[0,2,0,0],[1,2,1,3],[2,1,3,0]][m.kind-firstWarden];
+        const sequence=guardians[m.guardian]?.pattern??[[0,1,0,2],[0,2,0,0],[1,2,1,3],[2,1,3,0]][m.kind-firstWarden];
         const turn=sequence[m.turn++%sequence.length];
         if(turn===0){
           m.cleave=true;m.warning=rootStrike.delay;this.tell('Разлом · шагни в сторону');

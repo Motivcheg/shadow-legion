@@ -18,15 +18,21 @@ export const sites=[
   site('Остберг',150000,0,5),site('Курганы',79000,-142000,3),
   site('Северные Пики',-120000,-166000,8),site('Каменный Форт',-95000,-109000,4),
   site('Древняя Чаща',-154000,1000,1),site('Пепельная чаша',-195000,162000,7),
-  site('Тихая Гавань',-94000,204000,0),site('Солёные топи',100000,167000,2)
+  site('Тихая Гавань',-94000,204000,0),site('Солёные топи',100000,167000,2),
+  site('Погорелое',6500,-1550,7),site('Грот звона',8700,2050,4),site('Белая слобода',5500,4100,5)
 ];
+export const guardians=[
+  {name:'Горелый звонарь',level:4,kind:24,item:'cinder',pattern:[0,0,1]},
+  {name:'Гул под горой',level:6,kind:21,item:'echo',pattern:[2,1,2,0]},
+  {name:'Иней, сборщик дани',level:5,kind:25,item:'tribute',pattern:[1,0,3]},
+].map((g,i)=>({...g,x:sites[12+i].x,y:sites[12+i].y-350}));
 export const wreck={x:Math.round((sites[2].x+sites[3].x)/2),y:centre+465};
 export const wreckId=landId+sites.length;
 export const campLevel=(x:number,y:number)=>Math.min(50,1+Math.floor(Math.hypot(x-450,y-centre)/5000));
-export const coaches=sites.slice(4).map((s,i)=>({
+export const coaches=sites.slice(4,12).map((s,i)=>({
   x:s.x-Math.sign(s.x)*6000,y:s.y,index:i+4,fare:35+5*Math.ceil(Math.hypot(s.x,s.y-centre)/10000)
 }));
-export const links=[[0,1],[1,2],[2,3],[3,4],[1,5],[5,4],[0,7],[7,6],[7,8],[0,8],[8,9],[9,10],[0,10],[4,11],[1,11]];
+export const links=[[0,1],[1,2],[2,3],[3,4],[1,5],[5,4],[0,7],[7,6],[7,8],[0,8],[8,9],[9,10],[0,10],[4,11],[1,11],[3,12],[12,13],[13,14],[14,3]];
 export const roads=links.map(([a,b])=>{
   const p=sites[a],q=sites[b],n=Math.ceil(Math.hypot(p.u-q.u,p.y-q.y)/4000);
   return Array.from({length:n+1},(_,i)=>{
@@ -102,7 +108,7 @@ export function march(p:Point,dx:number,dy:number){
     else if(valid(p.x,y))p.y=y;
   }
 }
-export const patrols=sites.slice(2).flatMap((p,i)=>[-1,1].map(side=>({
+export const patrols=sites.slice(2,12).flatMap((p,i)=>[-1,1].map(side=>({
   x:p.x+side*355,y:p.y+220,kind:17+(i===0?0:p.zone)
 })));
 
@@ -112,7 +118,7 @@ export function camp(a:number,b:number){
   const seed=Math.abs(Math.imul(a,73856093)^Math.imul(b,19349663)^78421);
   const x=a*cellSize+240+seed%700,y=b*cellSize+240+(seed>>>9)%700;
   // Leave intermittent clear stretches between occupied valleys.
-  if((seed>>>12)%7===0 || !outer(x,y) || edge(x,y)<320 || sites.some(p=>Math.hypot(p.x-x,p.y-y)<655))return;
+  if((seed>>>12)%7===0 || !outer(x,y) || edge(x,y)<320 || sites.some((p,i)=>Math.hypot(p.x-x,p.y-y)<(i>=12?920:655)))return;
   if(Math.abs(y-centre)<180 && x> -1700 && x<bridge)return;
   if(Math.hypot(x-wreck.x,y-wreck.y)<720 || coaches.some(p=>Math.hypot(x-p.x,y-p.y)<640))return;
   if(!outer(x-170,y-170) || !outer(x+170,y+170))return;

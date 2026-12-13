@@ -56,6 +56,9 @@ export const ITEM_DEFS: ItemDef[] = [
 ];
 
 const relics=[
+  item('cinder','Уголь кадила','t','epic',{atk:14,hp:65},260,0),
+  item('echo','Доспех эха','a','epic',{hp:190,def:18},330,0),
+  item('tribute','Ледяная подать','t','epic',{hp:130,def:11},290,0),
   item('ossuary','Кость святого','t','epic',{hp:215,def:10,atk:12},395,0),
   item('ember_tooth','Зуб пепельной гончей','w','epic',{atk:45,hp:75},530,0),
   item('requiem','Реквием','t','epic',{atk:32,hp:175,def:10},625,0),
