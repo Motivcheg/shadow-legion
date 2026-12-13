@@ -84,11 +84,13 @@ varying vec2 uv;
 varying float fog;
 varying vec3 occlusion;
 uniform sampler2D ground;
+uniform sampler2D armor;
 uniform float wind;
 uniform float mode;
 uniform vec2 viewport;
 void main(){
   vec3 c=tint;
+  if(mode==3. && tint.x<0.)c=texture2D(armor,vec2(-1.-tint.x,tint.y)).rgb*tint.z;
   if(mode==0.){
     c=texture2D(ground,uv).rgb;
     vec2 p=worldPos.xy;
@@ -235,6 +237,23 @@ export class Renderer {
     gl.generateMipmap(gl.TEXTURE_2D);
     for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.activeTexture(gl.TEXTURE1);
+    const armor=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,armor);
+    gl.uniform1i(gl.getUniformLocation(program,'armor'),1);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([114,121,133,255]));
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.activeTexture(gl.TEXTURE0);
+    const image=new Image();
+    image.onload=()=>{
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D,armor);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.activeTexture(gl.TEXTURE0);
+    };
+    image.src=new URL('./warden.png',import.meta.url).href;
     const floor=new Mesh();
     floor.face([-6500,-6500,0],[6500,-6500,0],[6500,6500,0],0xffffff,[-6500,6500,0]);
     this.floor=this.batch(floor);this.dynamic=this.batch(new Mesh());

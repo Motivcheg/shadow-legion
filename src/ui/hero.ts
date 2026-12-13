@@ -103,7 +103,7 @@ export function openHero(): void {
   const canvas=el<HTMLCanvasElement>('doll');
   if(canvas.getContext){
     const c=canvas.getContext('2d')!;
-    const mesh=previewActor(s.cls,st.color,0,worn).data;
+    const mesh=previewActor(s.cls,st.color,0,worn,true).data;
     const faces=[];
     for(let i=0;i<mesh.length;i+=18)faces.push(i);
     const depth=(i:number)=>mesh[i+1]+mesh[i+7]+mesh[i+13]+.18*(mesh[i+2]+mesh[i+8]+mesh[i+14]);

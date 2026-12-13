@@ -1,3 +1,4 @@
+import {warden} from './warden';
 import { roadAngle } from '../../domain/convoy';
 import { elevation } from '../../domain/frontier';
 import { beast,echo,firstWild } from '../../domain/threat';
@@ -269,7 +270,7 @@ export class Actors{
         this.poses.set(body,p);
       }
       const dx=body.x-p.x,dy=body.y-p.y,dist=Math.hypot(dx,dy);
-      p.stride+=dist*.135;
+      p.stride+=dist*(body===f.hero && job==='warrior' && !f.mounted?.096:.135);
       p.walk+=((dist>.01?1:0)-p.walk)*Math.min(1,elapsed*15);
       const angle=target?Math.atan2(body.x-target.x,target.y-body.y):dist>.01?Math.atan2(-dx,dy):p.angle;
       p.angle+=Math.atan2(Math.sin(angle-p.angle),Math.cos(angle-p.angle))*Math.min(1,elapsed*20);
@@ -278,6 +279,10 @@ export class Actors{
       if(body===f.hero && f.mounted){
         horse(mesh,p);
         mesh.z+=19*scale;
+      }
+      if(body===f.hero && job==='warrior'){
+        warden(mesh,p.stride,p.walk,t,attack,!!f.mounted,f.state.equipped,false,!!f.evade);
+        return;
       }
       if(beast(kind) || echo(kind))wildFigure(mesh,kind,col,t,p.stride,p.walk,attack);
       else if(kind>=14 && kind<firstWild)seaLife(mesh,kind,t+p.x*.003,col,p.stride,attack);
@@ -342,9 +347,10 @@ export class Actors{
   }
 }
 
-export function previewActor(job:string,cloth:string,t:number,equipped?:Field["state"]["equipped"]){
+export function previewActor(job:string,cloth:string,t:number,equipped?:Field["state"]["equipped"],flat=false){
   const m=new Mesh().place(450,1395,-.35+Math.sin(t*.65)*.32,1.55);
   const pose={x:450,y:1395,angle:0,stride:0,walk:0};
-  figure(m,pose,t,job==='warrior'?0x552a2f:color(cloth),job,0,0,equipped);
+  if(job==='warrior')warden(m,0,0,t,0,false,equipped,flat);
+  else figure(m,pose,t,color(cloth),job,0,0,equipped);
   return m;
 }
