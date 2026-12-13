@@ -3,7 +3,8 @@ import type { Point } from './atlas';
 
 // Ten units per metre. The market, northern districts and southern valleys share this plane.
 export const span=500000, northEdge=-218550, centre=northEdge+220000,bridge=8400;
-export const outer=(x:number,y:number)=>y>1920?y>13440 || Math.abs(x)>6240:y< -960 || x< -720 || x>1620;
+const southernWall=6240, southernStart=1920, southernEnd=13440;
+export const outer=(x:number,y:number)=>y>southernStart?y>southernEnd || Math.abs(x)>southernWall:y< -960 || x< -720 || x>1620;
 export const mainland=(p:Point)=>outer(p.x,p.y);
 export const exitLane=(y:number)=>Math.abs(y-centre)<86;
 export const river=(y:number)=>bridge+.22*(y-centre)+4900*Math.sin((y-centre)/12700);
@@ -169,6 +170,13 @@ export function bearing(p:Point,q:Point){
   const across=u*v<0;
   if(!across && Math.abs(u)<250 && Math.abs(v)>350)return {x:river(p.y)+Math.sign(v)*350,y:p.y};
   let goalU=across?Math.sign(u)*300:v,goalY=across?pass:q.y;
+  // Keep a vertical approach beside each gate. Following the river here
+  // would drift into the exit lane and reverse the arrow inside town.
+  if(p.y>=-1100 && p.y<=southernEnd && u<0){
+    const east=p.x>0;
+    if(east && p.x<6500 && goalU< -8000 || !east && p.x> -6500 && goalU>=-8000)
+      return {x:p.x,y:-1250};
+  }
   // Skirt the northern wall instead of cutting through the market or the sealed hall.
   if(u<0 && (u< -8000)!==(goalU< -8000)){
     const west=u< -8000;
@@ -182,6 +190,13 @@ export function bearing(p:Point,q:Point){
         else goalU=u;
       }
     }
+  }
+  // River-relative steering curves east as the river bends. Clear the
+  // south-west corner in world coordinates before turning down the valley.
+  const westLane=-southernWall-240;
+  if(p.x< -720 && p.x>westLane-200 && p.y>=-1100 && p.y<=southernEnd && goalY>southernEnd && goalU< -8000){
+    if(p.x>westLane)return {x:westLane,y:p.y};
+    return {x:Math.min(p.x,westLane),y:southernEnd+150};
   }
   const du=goalU-u,dy=goalY-p.y;
   if(across && Math.abs(dy)<40 && Math.abs(u)<440)return {x:river(pass)+350*Math.sign(v),y:pass};
