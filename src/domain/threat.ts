@@ -25,8 +25,8 @@ export const southernSpecies=[
 const levels=[1,1,3,4,5,5,7,8,9,2,4,4,6,7,3,4,6,...regions.map(r=>r.level),...wardens.map(w=>w.level)];
 export const threat=(kind:number,storm=false)=>storm?12:levels[kind];
 export function mitigation(level:number,enemy:number,boss:boolean){
-  if(boss && level<enemy)return 0;
-  return (boss?.82:1)/(1+.26*Math.max(0,enemy-level));
+  const gap=Math.max(0,enemy-level);
+  return (boss?.82:1)/(1+.26*gap+(boss?.12*gap*gap:0));
 }
 export const ranged=(kind:number)=>[3,7,15,18,19,22,25,26].includes(kind);
 export const beast=(kind:number)=>[17,20,23,27,29].includes(kind);

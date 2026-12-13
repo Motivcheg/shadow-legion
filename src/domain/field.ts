@@ -568,7 +568,7 @@ export class Field {
   }
   get autoTarget(){
     const m=this.target;
-    return this.hp>0 && m && m.hp>0 && (!m.boss || this.state.level>=m.level) ? m : null;
+    return this.hp>0 && m && m.hp>0 ? m : null;
   }
   private repeatAttack(){
     const m=this.autoTarget;
@@ -608,11 +608,6 @@ export class Field {
       return;
     }
     this.target=enemy;
-    if(enemy.boss && this.state.level<enemy.level){
-      this.tell('Защита босса · нужен ур. '+enemy.level);
-      enemy.aggro=true;
-      return;
-    }
     this.mounted=false;
     const weapon=activeWeapon(this.state);
     const gems=weapon.gems;
@@ -636,11 +631,11 @@ export class Field {
     const targets=special?this.mobs.filter(m=>{
       if(m===enemy)return true;
       const d=distance(m,this.hero),e=distance(enemy,this.hero);
-      if(!m.hp || d>range || distance(m.home,this.hero)>leash(m.kind) || (m.boss && m.level>this.state.level))return false;
+      if(!m.hp || d>range || distance(m.home,this.hero)>leash(m.kind))return false;
       const aim=e?enemy:this.facing;
       const ax=e?aim.x-this.hero.x:aim.x,ay=e?aim.y-this.hero.y:aim.y;
       return (m.x-this.hero.x)*ax+(m.y-this.hero.y)*ay>=.707107*d*(e||1);
-    }):ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=this.build.radius && distance(m.home,this.hero)<=leash(m.kind) && (!m.boss || m.level<=this.state.level)) : [enemy];
+    }):ultimate ? this.mobs.filter(m=>m.hp>0 && distance(m,center)<=this.build.radius && distance(m.home,this.hero)<=leash(m.kind)) : [enemy];
     if (ultimate) this.fx(center,center,'#ffca65','',this.build.radius);
     if (special && cls==='mage') enemy.root=this.build.root;
     let mult=strike?{low:1.28,first:2.7,second:4.1}[strike]:ultimate ? ultimatePower[cls] :
@@ -655,7 +650,7 @@ export class Field {
       if(ultimate && this.build.has('winter'))m.root=Math.max(m.root,2);
       m.aggro=true;
       const crit=this.random()<(this.build.crit+perks.crit)/100;
-      let damage=Math.round(this.stats.atk*mult*(crit?1.6:1)*mitigation(this.state.level,m.level,m.boss));
+      let damage=Math.max(1,Math.round(this.stats.atk*mult*(crit?1.6:1)*mitigation(this.state.level,m.level,m.boss)));
       const bonus=basic && gems.includes('split')?1.25:1;
       const absorbed=Math.min(m.shield,Math.round(damage*bonus));
       m.shield-=absorbed;

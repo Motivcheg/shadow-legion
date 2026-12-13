@@ -76,14 +76,15 @@ it('в городе и у выходов нет начальных против�
   }
 });
 
-it.each(['warrior','ranger','mage'])('герой %s не убивает босса раньше срока даже ультой по соседу',cls=>{
+it.each(['warrior','ranger','mage'])('герой %s наносит урон старшим боссам напрямую и по площади',cls=>{
   initNewGame(cls);
   const f=new Field(()=>{},()=>0);
   for(const boss of f.mobs.filter(m=>m.boss)){
     f.hero={x:boss.x,y:boss.y+20};
-    f.target=boss;f.rage=100;
+    f.target=boss;f.rage=100;f.attack=0;
     for(const move of ['skill','attack','ultimate'] as const)f.act(move);
-    expect(boss.hp).toBe(boss.def.hp);
+    const afterHit=boss.hp;
+    expect(afterHit).toBeLessThan(boss.def.hp);
     expect(f.rage).toBe(100);
     f.state.level=15;boss.level=16;
     const add=f.mobs[0];
@@ -91,7 +92,8 @@ it.each(['warrior','ranger','mage'])('герой %s не убивает босс
     f.target=add;f.act('ultimate');
     expect(add.hp).toBeLessThan(5000);
     f.state.level=1;
-    expect(boss.hp).toBe(boss.def.hp);
+    expect(boss.hp).toBeLessThan(afterHit);
+    expect(boss.hp).toBeGreaterThan(0);
   }
 });
 

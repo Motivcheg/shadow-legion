@@ -70,14 +70,16 @@ it('waits for range without chasing, resumes after approach and cancels on retre
   tick(f);
   expect(f.target).toBeNull();
 });
-it('uses ranged distance and respects protected bosses',()=>{
+it('uses ranged distance and damages stronger bosses with a penalty',()=>{
   const {f,m}=setup('ranger');
   f.hero.x+=120;
   m.boss=true;m.level=5;
   f.target=m;
   tick(f);
-  expect(m.hp).toBe(5000);
+  const first=5000-m.hp;
+  expect(first).toBeGreaterThan(0);
   m.level=1;
-  tick(f);
-  expect(m.hp).toBeLessThan(5000);
+  const hp=m.hp;
+  tick(f,20);
+  expect(hp-m.hp).toBeGreaterThan(first);
 });
