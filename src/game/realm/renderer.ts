@@ -20,18 +20,18 @@ float altitude(vec2 p){
   if(fade==0.)return 0.;
   float bank=abs(x-8400.-.22*(y-1450.)-4900.*sin((y-1450.)/12700.))-165.
     -band(y+37200.,4900.)*(1090.+95.*cos(y/443.))
-    -band(y-163000.,18000.)*(470.+95.*sin(y/730.));
-  float divide=y+132000.+.28*x+8000.*sin(x/22000.);
+    -band(y-33900.,6400.)*(470.+95.*sin(y/730.));
+  float divide=y+36400.+.28*x+8000.*sin(x/22000.);
   float ridge=0.;
-  if(abs(divide)<31500.){
-    float saddle=1.-.83*band(x+139000.,6200.)-.72*band(x-68000.,5100.);
+  if(abs(divide)<10500.){
+    float saddle=1.-.83*band(x+25100.,6200.)-.72*band(x-28500.,5100.);
     float fold=divide+840.*sin(x/1550.);
-    ridge=band(divide,31500.)*saddle*(240.+166.*cos(fold/1200.)+53.*cos(fold/490.+x/700.));
+    ridge=band(divide,10500.)*saddle*(240.+166.*cos(fold/1200.)+53.*cos(fold/490.+x/700.));
   }
   float hills=29.*sin(x/394.+y/650.)+20.*cos(y/285.)+8.*cos(x/130.-y/250.);
   float scar=band(x-16900.+430.*sin(y/530.),850.)*band(x-16900.,3900.)*band(y-3650.,4900.);
-  float fen=smoothstep(119000.,162500.,y)*smoothstep(-31000.,37000.,x);
-  float plain=(1.-.86*fen)*(1.-.72*smoothstep(185000.,214500.,y));
+  float fen=smoothstep(25400.,39900.,y)*smoothstep(-4500.,24000.,x);
+  float plain=(1.-.86*fen)*(1.-.72*smoothstep(42000.,50800.,y));
   float ground=plain*(hills+ridge+104.*scar+41.*sin(x/3450.+y/2710.))+4.*cos(y/118.);
   float inland=mix(-24.-(y-1450.)*.00026,ground+55.,smoothstep(0.,1120.,bank));
   if(abs(x-7720.)<1650. && abs(y+1200.)<1700.){
@@ -41,11 +41,11 @@ float altitude(vec2 p){
     if(x>=6620. && x<=7950. && y>=-1510. && y<=-930.)
       inland=mix(inland,-24.-(y-1450.)*.00026+max(0.,x-6920.)*.047,band(channel,196.)*smoothstep(0.,100.,bank));
   }
-  if(abs(x+150037.)<6200. && abs(y-163450.)<6200.){
-    float radius=length(p-vec2(-150037.,163450.))+103.*sin(x/560.+y/670.);
+  if(abs(x+26100.)<6200. && abs(y-32150.)<6200.){
+    float radius=length(p-vec2(-26100.,32150.))+103.*sin(x/560.+y/670.);
     inland+=153.*band(radius-2810.,1680.)-58.*band(radius,2200.);
   }
-  return fade*mix(-79.9,inland,smoothstep(0.,1600.,216450.+10000.*sin(x/26000.)-y));
+  return fade*mix(-37.,inland,smoothstep(0.,1600.,51450.-y));
 }
 uniform float wind;
 uniform vec4 screen;
@@ -133,8 +133,8 @@ void main(){
     c*=.8+.2*smoothstep(-10.,30.,worldPos.z);
   }
   c=mix(c,vec3(dot(c,vec3(.3,.58,.12))),.19);
-  float north=1.-smoothstep(-158000.,-66000.,worldPos.y);
-  float ash=smoothstep(90000.,170000.,worldPos.y)*(1.-smoothstep(-144000.,-62000.,worldPos.x));
+  float north=1.-smoothstep(-45000.,-23500.,worldPos.y);
+  float ash=smoothstep(17000.,36000.,worldPos.y)*(1.-smoothstep(-32000.,-13000.,worldPos.x));
   vec3 mist=mix(vec3(.43,.47,.48),vec3(.55,.61,.67),north);
   mist=mix(mist,vec3(.51,.39,.34),ash);
   mist=mix(mist,vec3(.35,.43,.42),climate.y*.55);

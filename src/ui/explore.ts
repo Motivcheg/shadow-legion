@@ -1,4 +1,4 @@
-import {sites,vistas,river,roads,landId,vistaId,mainland} from '../domain/continent';
+import {span,bridge,centre,sites,vistas,river,roads,landId,vistaId,mainland} from '../domain/continent';
 import {hollows,hollowId} from '../domain/landscape';
 import {regions,frontierStart,roads as southRoads} from '../domain/frontier';
 import {areas,places,inTown,waypoint,cityBlocks,trails,type Point} from '../domain/atlas';
@@ -38,16 +38,22 @@ export function chart(f:Field){
   const root=el('town-body');
   root.insertAdjacentHTML('afterbegin',`<section class="chart"><div class="row"><button class="btn small" id="minus">−</button><button class="btn small" id="locate">К герою</button><button class="btn small" id="plus">+</button></div>
     <canvas id="survey" width="720" height="520"></canvas><div id="selected"></div>
-    <button id="district" class="btn small">Регион · 10 км</button><small> Перетаскивай карту. Бирюзовые камни открыты. Коснись метки, чтобы выбрать путь или переход.</small></section>`);
+    <details><summary>Логова боссов</summary><div id="dens"></div></details>
+    <button id="district" class="btn small">Весь мир · 10 × 10 км</button><small> Перетаскивай карту. Бирюзовые камни открыты. Коснись метки, чтобы выбрать путь или переход.</small></section>`);
   const canvas=el<HTMLCanvasElement>('survey'),c=canvas.getContext('2d')!;
   let x=f.hero.x,y=f.hero.y,z=1;
-  const scales=[2100,6000,20000,100000,500000];
+  const scales=[2100,6000,20000,50000,span*720/520];
   const points=[...places.slice(0,8).map((p,id)=>({...p,id,name:areas[id]})),
     ...regions.map((p,i)=>({...p,id:frontierStart+i})),...sites.map((p,i)=>({...p,id:landId+i})),
-    ...vistas.map((p,i)=>({...p,id:vistaId+i})),...hollows.map((p,i)=>({...p,id:hollowId+i}))];
+    ...vistas.map((p,i)=>({...p,id:vistaId+i})),...hollows.map((p,i)=>({...p,name:p.boss+' · '+p.level,id:hollowId+i}))];
   const xy=(p:Point):[number,number]=>[360+(p.x-x)*720/scales[z],260+(p.y-y)*720/scales[z]];
   const route=(id:number,text:string)=>`<button class="btn" data-action="route" data-arg1="${id}">${text}</button>`;
   function draw(){
+    const clamp=(n:number,mid:number,view:number)=>mid+Math.max(-1,Math.min(1,(n-mid)/Math.max(1,(span-view)/2)))*Math.max(0,(span-view)/2);
+    x=clamp(x,bridge,scales[z]);y=clamp(y,centre,scales[z]*520/720);
+    c.fillStyle='#0a1116';c.fillRect(0,0,720,520);
+    c.save();c.beginPath();
+    c.rect(...xy({x:bridge-span/2,y:centre-span/2}),span*720/scales[z],span*720/scales[z]);c.clip();
     const ground=c.createLinearGradient(30,0,630,520);
     ground.addColorStop(0,'#394b47');ground.addColorStop(.6,'#48513c');ground.addColorStop(1,'#524938');
     c.fillStyle=ground;c.fillRect(0,0,720,520);
@@ -76,6 +82,11 @@ export function chart(f:Field){
       mask.fillRect(u-r,v-r,2*r,2*r);
     }
     c.drawImage(fog,0,0);
+    if(z===4){
+      c.strokeStyle='#716c55';c.lineWidth=3;c.strokeRect(101,1,518,518);
+      for(const road of roads)line(road,'#90836673',1.7);
+      line(Array.from({length:101},(_,i)=>{const y=centre-span/2+i*1000;return {x:river(y),y}}),'#498495',4);
+    }
     const labels:number[][]=[];
     c.font='bold 23px system-ui';c.lineWidth=5;c.strokeStyle='#111d20';
     for(const p of points){
@@ -83,15 +94,26 @@ export function chart(f:Field){
       if(u<0||u>720||v<0||v>520)continue;
       const found=unlocked(p.id);
       const seen=found||distance(p,f.hero)<1100||cells.includes(Math.floor(p.x/1000)+','+Math.floor(p.y/1000));
-      c.fillStyle=found?'#7ce1c7':seen?'#e5b55e':'#738384';
+      c.fillStyle='boss' in p?'#ee835b':found?'#7ce1c7':seen?'#e5b55e':'#738384';
       c.beginPath();c.arc(u,v,found?10:6,0,Math.PI*2);c.fill();
-      if(!seen||labels.some(([a,b])=>Math.abs(a-u)<180&&Math.abs(b-v)<34))continue;
+      if(z===4 && 'boss' in p){
+        c.fillStyle='#ffae73';c.font='bold 20px system-ui';
+        const den=hollows[p.id-hollowId];
+        const title=den.boss.split(' ')[0]+' '+den.level;
+        const lineY=v+[25,25,-14,-13,-13,-14][p.id-hollowId];
+        const tx=Math.max(106,Math.min(613-c.measureText(title).width,u+(p.id===hollowId? -146:10)));
+        c.strokeText(title,tx,lineY);c.fillText(title,tx,lineY);c.font='bold 23px system-ui';
+        continue;
+      }
+      if(z===4 || !seen && !('boss' in p)||labels.some(([a,b])=>Math.abs(a-u)<180&&Math.abs(b-v)<34))continue;
       labels.push([u,v]);c.fillStyle='#faebca';
-      const left=Math.max(5,Math.min(715-c.measureText(p.name).width,u-45));
+      const inset=5;
+      const left=Math.max(inset,Math.min(720-inset-c.measureText(p.name).width,u-45));
       c.strokeText(p.name,left,v-14);c.fillText(p.name,left,v-14);
     }
     c.fillStyle='white';c.beginPath();c.arc(...xy(f.hero),8,0,Math.PI*2);c.fill();
-    c.fillText((scales[z]/10000)+' км',18,504);
+    c.restore();c.fillStyle='#faebca';c.font='bold 20px system-ui';
+    c.fillText(z===4?'10 × 10 км':(scales[z]/10000)+' км',18,504);
     if(z<3)for(const chest of f.caches){
       if(distance(chest,f.hero)>800 || f.state.opened?.includes(chest.x+','+chest.y))continue;
       c.fillStyle='#ffcf69';c.fillRect(...xy(chest),11,11);
@@ -107,6 +129,18 @@ export function chart(f:Field){
     const id=town?(abroad?-1:0):p.id>=landId?p.id-landId:p.id;
     el('selected').innerHTML=`<b>${p.name} · ${Math.round(distance(f.hero,p)/10)} м</b>${route(p.id,'Путь')}${can?'<button class="btn gold" data-action="town" data-arg1="'+action+'" data-arg2="'+id+'">Перейти</button>':''}`;
   }
+  const dens=el('dens');
+  for(const [i,p] of hollows.entries()){
+    const btn=document.createElement('button');
+    btn.className='btn small';
+    btn.textContent=p.boss+' · ур. '+p.level;
+    btn.onclick=()=>{
+      x=p.x;y=p.y;z=1;draw();
+      select(points.find(q=>q.id===hollowId+i)!);
+      dens.closest('details')!.open=false;
+    };
+    dens.append(btn);
+  }
   let start:Point|undefined,ox=0,oy=0;
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);start={x:e.clientX,y:e.clientY};ox=x;oy=y;};
   canvas.onpointermove=e=>{if(start){x=ox-(e.clientX-start.x)*scales[z]/canvas.clientWidth;y=oy-(e.clientY-start.y)*scales[z]/canvas.clientWidth;draw();}};
@@ -118,7 +152,7 @@ export function chart(f:Field){
     const d=(p:Point)=>{const [u,v]=xy(p);return Math.hypot(u-(e.clientX-rect.left)*720/rect.width,v-(e.clientY-rect.top)*520/rect.height);};
     const p=points.slice().sort((a,b)=>d(a)-d(b))[0];if(d(p)<38)select(p);
   };
-  el('district').onclick=()=>{x=450;y=1450;z=3;draw();};
+  el('district').onclick=()=>{x=bridge;y=centre;z=4;draw();};
   el('plus').onclick=()=>{z=Math.max(0,z-1);draw();};
   el('minus').onclick=()=>{z=Math.min(4,z+1);draw();};
   el('locate').onclick=()=>{x=f.hero.x;y=f.hero.y;z=0;draw();};

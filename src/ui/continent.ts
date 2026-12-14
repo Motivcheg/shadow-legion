@@ -43,7 +43,7 @@ export function continentMap(f:Field){
     </details>
     <details class="card"><summary>Опасные тропы · красные знамёна</summary>
       <p>За парой знамён охотится одиночная элита. Стрелка указывает направление к логову.</p>
-      ${hollows.map((p,i)=>`<button class="btn" data-action="route" data-arg1="${hollowId+i}">${p.name} · ур. ${p.level}</button>`).join('')}
+      ${hollows.map((p,i)=>`<button class="btn" data-action="route" data-arg1="${hollowId+i}">${p.boss} · ${p.name} · ур. ${p.level}</button>`).join('')}
     </details>
     ${active!==undefined?'<button class="btn" data-action="route" data-arg1="-1">Убрать путь</button>':''}
     ${[0,1,2,3,12,14,13,4,5,6,7,8,9,10,11].map(i=>{

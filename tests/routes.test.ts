@@ -23,7 +23,7 @@ it('SL-092-01: every directed pair follows the HUD arrow',()=>{
   console.log(JSON.stringify({total:results.length,steps:results.reduce((n,r)=>n+r.steps,0),
     max:Math.max(...results.map(r=>r.steps)),failed,examples:results.filter(r=>
       r.from===sites[0].name && r.to==='Кость прилива'||r.from===vistas[0].name && r.to===sites[10].name)}));
-  expect(results).toHaveLength(506);
+  expect(results).toHaveLength(nodes.length*(nodes.length-1));
   expect(failed).toEqual([]);
 },90000);
 

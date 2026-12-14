@@ -40,7 +40,7 @@ const species = [
   ...southernSpecies,
 ];
 
-type Group={key:string;level:number;champion:boolean;title?:string};
+type Group={key:string;level:number;champion:boolean;title?:string;form?:string};
 function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=false,guardian=-1,raid=0) {
   let def = storm && kind===leviathan?{...species[kind],hp:7800,atk:258,xp:380,chance:.07}:species[kind];
   if(raid===3)def={...def,name:'Князь дорог',hp:4700,atk:161,xp:240,item:'tribute',chance:.18};
@@ -57,11 +57,26 @@ function spawn(x:number,y:number,kind:number,storm=false,group?:Group,raider=fal
     def={...def,name:group.title??(group.champion?title:def.name),hp:Math.round((250+l*145+l*l*2)*Math.pow(1.014,l-1)*(group.champion?2.5:1)),
       atk:Math.round((40+l*14)*(group.champion?1.27:1)),xp:(15+l*10)*(group.champion?3:1)};
   }
+  if(group?.form)def={...def,hp:def.hp*3,xp:def.xp*2,chance:.23};
   return {x,y,kind,def,group,raider,guardian,raid,level:raid===3?5:raid?raid===2?5:3:lord?lord.level:raider?3:group?.level??threat(kind,storm),hp:def.hp,home:{x,y},respawn:0,
     storm,landed:false,surge:undefined as Surge|undefined,turn:0,cleave:false,ring:false,
-    elite:raider || !!group?.champion || kind===11 || kind===12,boss:raid===3 || !!lord || kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
+    elite:raider || !!group?.champion || kind===11 || kind===12,boss:!!group?.form || raid===3 || !!lord || kind===5 || kind===8 || kind===13 || kind===leviathan || kind>=firstWarden,
     shield:kind===14?130:kind===12?350:kind===3?200:kind===7?420:0,
     wait:1+((x+y)%23)/10,goal:{x,y},attack:0,warning:0,aim:{x,y},aggro:false,root:0,flash:0};
+}
+export function beastStrike(form:string,source:Point,target:Point,turn:number):Surge{
+  const a=Math.atan2(target.y-source.y,target.x-source.x);
+  const ray=(r:number,t=a,p=source)=>({x:p.x+r*Math.cos(t),y:p.y+r*Math.sin(t)});
+  const ring=(n:number,r:number)=>Array.from({length:n},(_,i)=>ray(r,a+turn*.43+i*2*Math.PI/n,target));
+  const line=(n:number,gap:number)=>Array.from({length:n},(_,i)=>ray(i*gap));
+  switch(form){
+    case 'dragon':return {centers:[...line(6,47),ray(151,a+.44),ray(151,a-.44),ray(211,a+.44),ray(211,a-.44)],radius:52,delay:1.55,hint:'Дыхание дракона · зайди за спину'};
+    case 'cyclops':return {centers:[{...target}],radius:109,delay:1.62,hint:'Удар дубиной · выйди из круга'};
+    case 'centaur':return {centers:line(8,38),radius:37,delay:.95,hint:'Выпад кентавра · шаг в сторону'};
+    case 'scorpion':return {centers:[{...target},ray(77,a+1.57,target),ray(77,a-1.57,target)],radius:48,delay:1.12,hint:'Ядовитое жало · отойди назад'};
+    case 'spider':return {centers:turn%2?[{...target},...ring(4,106)]:ring(8,117),radius:47,delay:1.25,hint:turn%2?'Укус · уйди от центра':'Паутина · останься внутри'};
+    default:return {centers:[{...target},...ring(6,137)],radius:54,delay:1.65,hint:'Обвал · найди просвет между камнями'};
+  }
 }
 export type Mob = ReturnType<typeof spawn>;
 export type Effect = Point & { to: Point; color:string; text:string; life:number; burst:number };
@@ -432,30 +447,43 @@ export class Field {
   private waiting=new Map<string,number>();
   private populate(){
     const a=Math.floor(this.hero.x/cellSize),b=Math.floor(this.hero.y/cellSize);
-    const id=mainland(this.hero)?a+','+b:'';
+    const id=a+','+b;
     if(id===this.sector)return;
     this.sector=id;
+    // Choose whole packs by distance. Keep fights and nearby packs across town seams.
+    const packs=[];
+    for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
+      const c=camp(i,j);
+      if(c)packs.push({i,j,c,d:distance(c,this.hero),count:c.lair?1:c.settlement?5:3});
+    }
+    const fighting=new Set(this.mobs.filter(m=>m.group && m.hp>0 && (m.aggro || m===this.target))
+      .map(m=>m.group!.key.slice(0,-2)));
+    for(const p of packs)if(fighting.has(p.i+','+p.j))p.d=-1;
+    const selected=new Set<string>();
+    let slots=27;
+    for(const p of packs.sort((a,b)=>a.d-b.d)){
+      if(p.count>slots)continue;
+      slots-=p.count;selected.add(p.i+','+p.j);
+    }
     const keep=new Set<string>();
     for(const [key,until] of this.waiting)if(this.elapsed>=until)this.waiting.delete(key);
     this.mobs=this.mobs.filter(m=>{
       if(!m.group)return true;
-      if(!id || Math.abs(Math.floor(m.home.x/cellSize)-a)>1 || Math.abs(Math.floor(m.home.y/cellSize)-b)>1){
+      if(!selected.has(m.group.key.slice(0,-2))){
         if(m===this.target)this.target=null;
         return false;
       }
       keep.add(m.group.key);return true;
     });
-    if(!id)return;
-    for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
-      const c=camp(i,j);
-      if(!c)continue;
+    for(const {i,j,c} of packs){
+      if(!selected.has(i+','+j))continue;
       for(let n=0;n<(c.settlement?5:3);n++){
         if(c.lair && n!==1)continue;
         const key=i+','+j+','+n;
         if(keep.has(key))continue;
         const offset=n>=3?-118:c.lair?0:n===1?64:n===0?26:-19;
         const mob=spawn(c.x+(n>=3?(n===3?-65:65):(n-1)*108),c.y+offset,n===1?c.kind:17+c.zone,false,
-          {key,level:c.level,title:c.lair?({23:'Вдовий древень',21:'Кремневый исполин',27:'Пожиратель отмелей'} as Record<number,string>)[c.kind]:undefined,champion:n===1 && c.champion});
+          {key,level:c.level,title:'boss' in c?c.boss:undefined,form:'form' in c?c.form:undefined,champion:n===1 && c.champion});
         const until=this.waiting.get(key);
         if(until){mob.hp=0;mob.respawn=until-this.elapsed;}
         this.mobs.push(mob);
@@ -492,7 +520,7 @@ export class Field {
   private reward(m:Mob) {
     if(m.kind===10 && !this.veinCooldown && distance(this.hero,places[6])<=360 && distance(m.home,places[6])<=360)
       this.veinKills=Math.min(3,this.veinKills+1);
-    m.respawn = m.raid?Infinity:m.group?(m.elite?70:30):m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
+    m.respawn = m.raid?Infinity:m.group?(m.boss?120:m.elite?70:30):m.elite || m.kind===13 || m.kind===leviathan ? Infinity : m.boss ? 60 : 16;
     if(m===this.invader){
       this.state.shortage=false;
       this.convoy.result='Груз возвращён';
@@ -881,6 +909,11 @@ export class Field {
             m.kind===firstWarden+1?.75:m.boss?1.45:.95;
           if (!this.hp) {this.veinKills=this.veinHold=0;return;}
         }
+      } else if(m.group?.form && d<=215 && m.attack<=0){
+        m.aim={...h};
+        m.surge=beastStrike(m.group.form,m,h,m.turn++);
+        m.warning=m.surge.delay;
+        this.tell(m.surge.hint);this.notice=m.warning;
       } else if(m.kind===leviathan && d<=230 && m.attack<=0){
         m.aim={...h};
         m.surge=surge(m.aim,m.turn++,m.storm);

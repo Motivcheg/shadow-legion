@@ -2,7 +2,7 @@ import {hollows,nearFarm,riverWidth,woodland,ramp} from './landscape';
 import type { Point } from './atlas';
 
 // Ten units per metre. The market, northern districts and southern valleys share this plane.
-export const span=500000, northEdge=-218550, centre=northEdge+220000,bridge=8400;
+export const span=100000, centre=1450, northEdge=centre-span/2,bridge=8400;
 const southernWall=6240, southernStart=1920, southernEnd=13440;
 export const outer=(x:number,y:number)=>y>southernStart?y>southernEnd || Math.abs(x)>southernWall:y< -960 || x< -720 || x>1620;
 export const mainland=(p:Point)=>outer(p.x,p.y);
@@ -11,7 +11,7 @@ export const river=(y:number)=>bridge+.22*(y-centre)+4900*Math.sin((y-centre)/12
 export const narrows=-31200;
 export const crossings=[centre,narrows];
 export const crossingGap=(y:number)=>Math.min(Math.abs(y-centre),Math.abs(y-narrows));
-export const shore=(x:number)=>northEdge+435000+10000*Math.sin(x/26000);
+export const shore=(_x:number)=>northEdge+span;
 export const landId=100, vistaId=140;
 export const fishingBank=river(-37200)+riverWidth(-37200);
 export const brokenSpan=river(4400);
@@ -20,7 +20,7 @@ export const vistas=[
   {name:'Слёзы утёса',x:7720,y:-1050},
   {name:'Сгоревшая переправа',x:brokenSpan+345,y:4400},
   {name:'Рыбацкий затон',x:fishingBank+220,y:-37200},
-  {name:'Сад безымянных',x:60976+720,y:-140550+1070},
+  {name:'Сад безымянных',x:36720,y:-27500},
 ];
 export function refuge(x:number,y:number){
   return vistas.some((p,i)=>Math.abs(p.x-x+(i===0?(1450-y)*.55:0))<[125,890,855,645,410][i] &&
@@ -33,10 +33,10 @@ function site(name:string,u:number,v:number,zone:number){
 export const sites=[
   site('Восточные ворота',-400,0,0),site('Мост дозора',620,0,0),
   site('Старая мельница',2320,630,5),site('Волчья застава',4260,300,0),
-  site('Остберг',150000,0,5),site('Курганы',79000,-142000,3),
-  site('Северные Пики',-120000,-166000,8),site('Каменный Форт',-95000,-109000,4),
-  site('Древняя Чаща',-154000,1000,1),site('Пепельная чаша',-195000,162000,7),
-  site('Тихая Гавань',-94000,204000,0),site('Солёные топи',100000,167000,2),
+  site('Остберг',35800,0,5),site('Курганы',37100,-30000,3),
+  site('Северные Пики',-27300,-44000,8),site('Каменный Форт',-21000,-22000,4),
+  site('Древняя Чаща',-36500,1000,1),site('Пепельная чаша',-44900,30700,7),
+  site('Тихая Гавань',-24200,42100,0),site('Солёные топи',29600,34200,2),
   site('Погорелое',6500,-1550,7),site('Грот звона',8700,2050,4),site('Белая слобода',5500,4100,5)
 ];
 export const guardians=[
@@ -93,14 +93,14 @@ add(trail([-721,1450],[-2150,1450],[-2850,330],[-4200,-3880]),45);
 add(trail([2650,1450],[2860,1010],[3290,810],[3890,710],[4500,910],[5240,1418]),38);
 add(trail([4500,910],[4710,210],[4960,-160],[4680,-464]),26);
 add(trail([17400,2240],[17940,1980],[18480,2050],[18940,2580]),33);
-add(trace([sites[10],{x:-81800,y:200900},{x:-72270,y:198400}]),31);
-add(trace([sites[8],{x:-118000,y:-34750},sites[7]]),30);
-add(trace([sites[5],{x:33000,y:-82900},{x:river(-37200)+2100,y:-37200},sites[1]]),40);
+add(trace([sites[10],{x:-11400,y:43300},{x:-16200,y:41700}]),31);
+add(trace([sites[8],{x:-30200,y:-12400},sites[7]]),30);
+add(trace([sites[5],{x:22000,y:-39500},{x:river(-37200)+2100,y:-37200},sites[1]]),40);
 add(trail([450,-960],[110,-1960],[-1660,-3400],[-3890,-5220]),48);
 add(trail([3290,810],[2680,-260],[2450,-1200],[2910,-2250]),43);
 add(trail([-4200,-3880],[-4450,-4530],[-3890,-5220]),43);
 const ford=river(narrows);
-add(trace([sites[7],{x:-51800,y:-68600},{x:-25600,y:-39100},{x:ford-480,y:narrows}]),39);
+add(trace([sites[7],{x:-17200,y:-27400},{x:-9900,y:-30300},{x:ford-480,y:narrows}]),39);
 add([{x:ford-480,y:narrows},{x:ford+480,y:narrows}],65);
 add(trail([ford+480,narrows],[ford+2190,-32700],[river(-37200)+2100,-37200]),40);
 add(trail([1500,-7200],[-5100,-16500],[-3940,-26800],[ford-480,narrows]),45);
@@ -110,7 +110,7 @@ add(trail([brokenSpan+225,4400],[brokenSpan+560,4400],[11380,4120],[11540,3000],
 add(trail([9020,1450],[8880,380],[8400,-360],[8040,-980],[7720,-1050]),32);
 add(trail([7720,-1050],[7920,-720],[8340,190],[8770,850],[9020,1450]),22);
 add(trail([river(-37200)+2100,-37200],[fishingBank+430,-37320],[fishingBank+220,-37200]),46);
-add(trace([sites[5],{x:61540,y:-140280},vistas[4],{x:60850,y:-139120},sites[5]]),30);
+add(trace([sites[5],{x:35500,y:-28900},vistas[4],{x:35900,y:-27200},sites[5]]),30);
 add(trail([3500,1450],[3700,1130],[3600,760]),32);
 for(const c of coaches)add(trace([c,sites[c.index]]),49);
 const sectors=new Map<number,[Point,Point,number][]>();
@@ -158,7 +158,7 @@ export function countryside(x:number,y:number){
   else if(x>4000 && x<6900 && y<1150 && y> -2000)zone=1;
   else if((zone===5 || zone===0) && cover>.48)zone=6;
   else if(zone===1 && cover<-.55)zone=0;
-  else if(zone===8 && y> -126000+8500*cover)zone=4;
+  else if(zone===8 && y> -34000+3900*cover)zone=4;
   else if(zone===2 && cover>.48 && bank>740)zone=0;
   return {edge:edge(x,y),zone,road,margin,width,cover,closest:-1};
 }
@@ -223,12 +223,19 @@ export const patrols=sites.slice(2,12).flatMap((p,i)=>[-1,1].map(side=>({
 })));
 
 // Camps are regenerated by location. Only a small neighbourhood is active.
-export const cellSize=1200;
+export const cellSize=800;
+// Packs outside the safe settlements give the first road predictable encounters.
+export const trailPacks=[
+  {x:1960,y:1680},{x:2760,y:1740},{x:3940,y:1740},{x:4470,y:1700},
+  {x:5650,y:1770},{x:6580,y:1230},{x:-1150,y:1700},{x:-1960,y:1180},
+];
 export function camp(a:number,b:number){
+  const watch=trailPacks.find(p=>Math.floor(p.x/cellSize)===a && Math.floor(p.y/cellSize)===b);
+  if(watch)return {...watch,level:2,champion:false,kind:17,zone:0,settlement:false,lair:false,seed:1};
   const den=hollows.find(p=>Math.floor(p.x/cellSize)===a && Math.floor(p.y/cellSize)===b);
   if(den)return {...den,seed:1,champion:true,lair:true,settlement:false};
   const seed=Math.abs(Math.imul(a,73856093)^Math.imul(b,19349663)^78421);
-  const x=a*cellSize+240+seed%700,y=b*cellSize+240+(seed>>>9)%700;
+  const x=a*cellSize+171+seed%456,y=b*cellSize+171+(seed>>>9)%456;
   if(Math.hypot(x-2910,y+2250)<750 || Math.hypot(x+3890,y+5220)<750)return;
   // Leave intermittent clear stretches between occupied valleys.
   if((seed>>>12)%7===0 || !outer(x,y) || edge(x,y)<320 || sites.some((p,i)=>Math.hypot(p.x-x,p.y-y)<(i>=12?920:655)))return;
@@ -244,9 +251,9 @@ export function camp(a:number,b:number){
   const habitat=woodland(x/7,y/7)+.42*terrain.cover;
   const roadside=terrain.road<540;
   const wet=terrain.zone===2;
-  if(!roadside && habitat<(wet?-.18:.19))return;
-  if(!roadside && habitat<.54 && (seed>>>8)%3!==0)return;
-  if(roadside && habitat<-.15 && (seed>>>10)%3!==0)return;
+  if(!roadside && habitat<(wet?-.38:-.25) && seed%4!==0)return;
+  if(!roadside && habitat<.31 && (seed>>>8)%4===0)return;
+  if(roadside && habitat<-.42 && (seed>>>10)%3===0)return;
   const level=campLevel(x,y);
   const champion=(seed>>>12)%(roadside?4:9)===0 && terrain.road>215;
   const settlement=roadside && (champion || [3,4,5,7].includes(terrain.zone));

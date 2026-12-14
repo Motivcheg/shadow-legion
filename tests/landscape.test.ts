@@ -31,20 +31,20 @@ it('walks the full continental road network at one metre intervals',()=>{
     }
   }
   console.log('road count, samples, steepest grade',roads.length,samples,steepest);
-  expect(samples).toBeGreaterThan(100000);
+  expect(samples).toBeGreaterThan(38000);
   expect(steepest).toBeLessThan(.65);
 });
 it('keeps water level continuous, banks clear and the northern lake connected',()=>{
   expect(riverWidth(-37200)).toBeGreaterThan(1000);
   let z=Infinity;
-  for(let y=-215000;y<200000;y+=470){
+  for(let y=-48550;y<51450;y+=470){
     const x=river(y);
     const next=elevation(x,y);
     if(next>z)throw Error('Reverse flow at '+y);
     z=next;
     expect(elevation(x+riverWidth(y)*.85,y)).toBeCloseTo(next);
   }
-  expect(elevation(-120000,shore(-120000)+20)).toBeCloseTo(-79.9);
+  expect(elevation(-12000,shore(-12000)+20)).toBeCloseTo(-37);
 });
 it('reserves rural roads and keeps crowns separated across chunk boundaries',()=>{
   for(const p of farms){
@@ -62,7 +62,7 @@ it('reserves rural roads and keeps crowns separated across chunk boundaries',()=
 });
 it('checks every camp cell for land, road clearance, level and every den for a single champion',()=>{
   let count=0;
-  for(let i=-202;i<216;i++)for(let j=-183;j<190;j++){
+  for(let i=-52;i<=73;i++)for(let j=-61;j<=64;j++){
     const c=camp(i,j);
     if(!c)continue;
     count++;

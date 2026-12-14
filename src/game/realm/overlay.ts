@@ -122,7 +122,7 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
       c.lineWidth=6;c.strokeStyle='#1c2531';c.stroke();
       c.lineWidth=3;c.strokeStyle=f.destination!==undefined?'#76fff5':'#ffd06c';c.stroke();c.restore();
     }
-    if(f.destination!==undefined){
+    if(f.destination!==undefined && !f.mobs.some(m=>m.group?.form && distance(m.home,goal)<1 && m.hp>0)){
       const dest=at(goal,75);
       if(on(dest.x,dest.y))text('◆ '+areas[f.destination],dest.x,dest.y,'#76fff5');
     }
@@ -166,9 +166,14 @@ export function overlay(c:CanvasRenderingContext2D,cam:Camera,f:Field,lights:Lig
   const gate=cam.project(-480,255,68);
   if(on(gate.x,gate.y))text(unlocked(f.state)?'Зал корней':'Печати · '+(f.state.expedition?.seals.length??0)+'/2',gate.x,gate.y,'#fff2b0');
   for(const m of f.mobs){
+    if(m.group?.form && !m.hp && distance(m.home,f.hero)<350){
+      const p=at(m.home,26);
+      text(m.def.name+' · '+Math.ceil(m.respawn)+' с',p.x,p.y,'#efd2a7');
+    }
     if(!m.hp || Math.abs(m.x-f.hero.x)>490 || Math.abs(m.y-f.hero.y)>490) continue;
     const p=at(m,(m.kind===14?41:64)*mobScale(m));
     const d=distance(m,f.hero);
+    if(m.group?.form && p.y<24 && at(m).y>=0)p.y=24;
     if(!on(p.x,p.y) || p.k<.49 || d>470 || (d>250 && !m.elite && !m.boss) || (inTown(f.hero) && !m.aggro))continue;
     if(Math.abs(p.x-hero.x)<55 && p.y>hero.y-65 && p.y<hero.y+17)p.y=hero.y-73;
     if(f.target===m)ring(m,24*mobScale(m),'#ffd976','#ffd46618');

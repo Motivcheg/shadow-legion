@@ -434,7 +434,8 @@ export class FieldView{
       const foot=this.camera.project(p.x,p.y);
       const head=this.camera.project(p.x,p.y,'boss' in p?mobScale(p)*55:58);
       const dx=x-(head.x+foot.x)/2;
-      if(Math.abs(dx)>Math.max(23,26*foot.k) || y<head.y-16 || y>foot.y+13)continue;
+      const large='group' in p && p.group?.form;
+      if(Math.abs(dx)>Math.max(23,(large?62:26)*foot.k) || y<head.y-16 || y>foot.y+(large?33:13))continue;
       const d=Math.hypot(dx,y-(head.y+foot.y)/2);
       if(d<best){best=d;body=p;}
     }

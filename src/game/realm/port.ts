@@ -162,7 +162,7 @@ export function markings(c:CanvasRenderingContext2D,f:Field,project:Project,
       c.lineWidth=1.5;c.strokeStyle=k===1?'#ffc18ab0':'#ffeeb1';c.stroke();
     }
     const q=project(m.aim);
-    label(m.warning.toFixed(1),q.x,q.y+17,'#fff');
+    label(m.warning.toFixed(1),q.x,q.y+(m.group?.form?41:17),'#fff');
   }
   c.restore();
 }

@@ -1,3 +1,4 @@
+import {monster} from './monsters';
 import {warden} from './warden';
 import { roadAngle } from '../../domain/convoy';
 import { elevation } from '../../domain/frontier';
@@ -251,7 +252,7 @@ function figure(m:Mesh,p:Pose,t:number,cloth:number,job:string,swing:number,rank
   }
 }
 
-export const mobScale=(m:Mob)=>m.boss?1.74:m.elite?1.35:.94;
+export const mobScale=(m:Mob)=>m.group?.form?2.12:m.boss?1.74:m.elite?1.35:.94;
 export class Actors{
   private poses=new WeakMap<Point,Pose>();
   private mesh=new Mesh();
@@ -261,7 +262,7 @@ export class Actors{
     const mesh=this.mesh;mesh.data.length=0;
     const elapsed=Math.min(.09,t-this.previous);
     this.previous=t;
-    const draw=(body:Point,scale:number,col:number,job:string,target?:Point,attack=0,rank=0,kind=-1)=>{
+    const draw=(body:Point,scale:number,col:number,job:string,target?:Point,attack=0,rank=0,kind=-1,form?:string)=>{
       const screen=cam.project(body.x,body.y);
       if(screen.x< -110 || screen.x>w+110 || screen.y< -50 || screen.y>h+200)return;
       let p=this.poses.get(body);
@@ -284,7 +285,8 @@ export class Actors{
         warden(mesh,p.stride,p.walk,t,attack,!!f.mounted,f.state.equipped,false,!!f.evade);
         return;
       }
-      if(beast(kind) || echo(kind))wildFigure(mesh,kind,col,t,p.stride,p.walk,attack);
+      if(form)monster(mesh,form,t,p.stride,p.walk,attack,col===0x1ffffff);
+      else if(beast(kind) || echo(kind))wildFigure(mesh,kind,col,t,p.stride,p.walk,attack);
       else if(kind>=14 && kind<firstWild)seaLife(mesh,kind,t+p.x*.003,col,p.stride,attack);
       else figure(mesh,body===f.hero && f.mounted?{...p,walk:0}:p,t,col,job,attack,rank,body===f.hero?f.state.equipped:undefined,body===f.hero && f.mounted,kind);
     };
@@ -324,7 +326,7 @@ export class Actors{
       if(!m.hp || Math.abs(m.x-f.hero.x)>w*1.6+180 || Math.abs(m.y-f.hero.y)>h*1.9+250)continue;
       if(cam.project(m.x,m.y).k<.42 && !m.boss)continue;
       const palette=[0x844832,0x733945,0xa66a40,0x5b589b,0x71354d,0xfd5736,0x77bedb,0x7691cb,0x7ae8fa,0x79a352,0xbc6839,0xf3b441,0xff9833,0x78b770,0xe55537,0x9165c6,m.storm?0x983986:0x1595aa,0x514639,0x513a3c,0x51b9ae,0x968068,0x746e61,0x6e522e,0x434a3c,0x8c3d2c,0x86abd0,0x4c3b4a,0x433949,0xb9a68c,0x983624,0x664361,0x372341];
-      draw(m,m.raid===2?1.38:mobScale(m),m.flash>0?0x1ffffff:m.root>0?0x51cdff:palette[m.kind],'enemy',m.aggro?f.hero:undefined,m.warning>0?.55:m.attack>.79?1:0,m.boss?2:m.elite?1:0,m.kind);
+      draw(m,m.raid===2?1.38:mobScale(m),m.flash>0?0x1ffffff:m.root>0?0x51cdff:palette[m.kind],'enemy',m.aggro?f.hero:undefined,m.warning>0?.55:m.attack>.79?1:0,m.boss?2:m.elite?1:0,m.kind,m.group?.form);
     }
     const hit=f.effects.find(e=>e.life>.29 && !e.burst && e.text && !e.text.startsWith('−') && !e.text.startsWith('+'));
     const target=hit?.to??(inTown(f.hero)?undefined:f.target??undefined);
